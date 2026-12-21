@@ -815,7 +815,7 @@
       </div>
     </section>
 
-    <!-- 3. COMPREHENSIVE ISLAMIC RESEARCHER (ZERO API KEY) -->
+    <!-- 3. COMPREHENSIVE ISLAMIC RESEARCHER  -->
     <section id="tab-ai" class="tab-section">
       <div class="card">
         <h2 class="section-title">🔎 الباحث الشامل داخل التطبيق (100% داخل «منارة» — بدون تحويل لأي موقع)</h2>
@@ -1260,7 +1260,14 @@
       </div>
     </section>
 
-  </main>
+  <button type="button" id="toTop" aria-label="للأعلى" style="display:none;position:fixed;bottom:100px;left:14px;z-index:60;width:44px;height:44px;border-radius:50%;border:0;background:#C89B3C;color:#091522;font-size:20px">↑</button>
+<div id="dhikr" style="text-align:center;padding:14px;color:#C89B3C;font-weight:700"></div>
+<script>
+(()=>{const t=document.getElementById('toTop');addEventListener('scroll',()=>t.style.display=scrollY>500?'block':'none',{passive:true});t.onclick=()=>scrollTo({top:0,behavior:'smooth'});
+const d=['سبحان الله وبحمده، سبحان الله العظيم','لا حول ولا قوة إلا بالله','أستغفر الله وأتوب إليه','اللهم صلِّ وسلم على نبينا محمد','الحمد لله رب العالمين','لا إله إلا الله وحده لا شريك له'];let i=new Date().getDate();const b=document.getElementById('dhikr'),show=()=>b.textContent=d[i++%d.length];show();setInterval(show,20000);
+let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&navigator.onLine&&Date.now()-last>36e5&&window.checkManarahOtaUpdate){last=Date.now();window.checkManarahOtaUpdate(false)}})})();
+</script>
+</main>
 
   <!-- Footer -->
   <footer>
@@ -1303,7 +1310,7 @@
     </div>
   </div>
 
-  <!-- Settings & Auto-Update Modal (Zero API Keys) -->
+  <!-- Settings & Auto-Update Modal  -->
   <div id="settingsModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('settingsModal')">
     <div class="modal" style="max-width:540px;">
       <div class="modal-header">
@@ -1324,7 +1331,7 @@
           </div>
         </div>
         <div class="tool-box" style="box-shadow:none;">
-          <h4 style="font-size:0.95rem;color:var(--gold);">📦 موسوعة منارة تعمل بالكامل بدون أي مفاتيح API</h4>
+          <h4 style="font-size:0.95rem;color:var(--gold);">📦 عن منارة</h4>
           <p class="meta">جميع أدوات البحث والفتاوى الأوفلاين والكتب والتفاسير المقارنة والأحاديث والسير والأذان في الخلفية تعمل مجاناً وبشكل مباشر وموثّق من أمهات الكتب والمصادر الرسمية دون الحاجة لأي مفتاح أو اشتراك.</p>
           <div class="stats-bar" style="margin-top:4px;">
             <span class="badge">⚖️ 133 مسألة فقهية أوفلاين</span>
