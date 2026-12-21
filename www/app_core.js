@@ -780,25 +780,45 @@ async function manarahLiveFetchText(url, timeoutMs = 9500) {
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
     'Accept-Language': 'ar-EG,ar;q=0.9,en;q=0.5'
   };
+  const tryWebFetch = async (targetUrl, ms) => {
+    const ctrl = new AbortController();
+    const id = setTimeout(() => ctrl.abort(), ms);
+    try {
+      const r = await fetch(targetUrl, { signal: ctrl.signal });
+      clearTimeout(id);
+      if (!r.ok) throw new Error('http_' + r.status);
+      const t = await r.text();
+      if (!t || t.length < 100 || /Just a moment\.\.\.|cf-browser-verification/i.test(t)) throw new Error('cf_block');
+      return t;
+    } catch (e) {
+      clearTimeout(id);
+      throw e;
+    }
+  };
+
   const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
   if (H) {
-    const req = H.request({ url, method: 'GET', headers, connectTimeout: timeoutMs, readTimeout: timeoutMs });
-    const timer = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), timeoutMs + 1000));
-    const r = await Promise.race([req, timer]);
-    if (!r || r.status >= 400) throw new Error('http_' + (r && r.status));
-    return typeof r.data === 'string' ? r.data : JSON.stringify(r.data || '');
+    try {
+      const req = H.request({ url, method: 'GET', headers, connectTimeout: timeoutMs, readTimeout: timeoutMs });
+      const timer = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), timeoutMs + 1000));
+      const r = await Promise.race([req, timer]);
+      const dataStr = r && (typeof r.data === 'string' ? r.data : JSON.stringify(r.data || ''));
+      if (r && r.status < 400 && dataStr && dataStr.length > 100 && !/Just a moment\.\.\.|cf-browser-verification/i.test(dataStr)) {
+        return dataStr;
+      }
+    } catch (e) {}
   }
-  const ctrl = new AbortController();
-  const id = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const r = await fetch(url, { signal: ctrl.signal });
-    clearTimeout(id);
-    if (!r.ok) throw new Error('http_' + r.status);
-    return await r.text();
-  } catch (e) {
-    clearTimeout(id);
-    throw e;
+
+  try { return await tryWebFetch(url, Math.min(timeoutMs, 7000)); } catch (e) {}
+
+  const proxies = [
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+    `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
+  ];
+  for (const px of proxies) {
+    try { return await tryWebFetch(px, Math.min(timeoutMs, 8500)); } catch (e) {}
   }
+  throw new Error('all_fetch_failed');
 }
 
 function parseSearchLinksFromHtml(html, baseUrl, label, linkFilterRe) {
@@ -3666,14 +3686,14 @@ switchAzkarSub('sabah');
 
 /* ===== مكتبات الكتب المدمجة داخل منارة (عرض بطاقات احترافي مع أغلفة + قارئ PDF عالي الدقة) ===== */
 window.EMBED_SITES = [
-  { name: 'مكتبة التراث الشاملة', ico: '🏛️', url: 'https://shamela.ws/', search: 'https://shamela.ws/search?q={q}', host: 'shamela.ws' },
-  { name: 'خزانة الكتب المصوّرة', ico: '📄', url: 'https://waqfeya.net/', search: 'https://waqfeya.net/search.php?q={q}', host: 'waqfeya.net' },
-  { name: 'مكتبة هنداوي النصية', ico: '📖', url: 'https://www.hindawi.org/books/', search: 'https://www.hindawi.org/search/keyword/{q}/', host: 'hindawi.org' },
-  { name: 'دار الإسلام للكتب', ico: '🕌', url: 'https://islamhouse.com/ar/', search: 'https://islamhouse.com/ar/search?q={q}', host: 'islamhouse.com' },
-  { name: 'مكتبة طريق الإسلام', ico: '📚', url: 'https://ar.islamway.net/books', search: 'https://ar.islamway.net/search?query={q}&type=book', host: 'islamway.net' },
-  { name: 'مكتبة الدرر العلمية', ico: '📜', url: 'https://dorar.net/feqhia', search: 'https://dorar.net/feqhia/search?q={q}', host: 'dorar.net' },
-  { name: 'مكتبة الألوكة', ico: '✍️', url: 'https://www.alukah.net/library/', search: 'https://www.alukah.net/search/?q={q}', host: 'alukah.net' },
-  { name: 'مكتبة الفتاوى والبحوث', ico: '⚖️', url: 'https://binbaz.org.sa/books', search: 'https://binbaz.org.sa/search?q={q}', host: 'binbaz.org.sa' }
+  { name: 'مكتبة التراث الشاملة', ico: '🏛️', url: 'https://shamela.ws/', search: 'https://shamela.ws/search?q={q}', host: 'shamela.ws', archQ: 'المكتبة الشاملة' },
+  { name: 'خزانة الكتب المصوّرة (الوقفية)', ico: '📄', url: 'https://waqfeya.net/', search: 'https://waqfeya.net/search.php?q={q}', host: 'waqfeya.net', archQ: 'المكتبة الوقفية' },
+  { name: 'مكتبة هنداوي النصية', ico: '📖', url: 'https://www.hindawi.org/books/', search: 'https://www.hindawi.org/search/keyword/{q}/', host: 'hindawi.org', archQ: 'مؤسسة هنداوي' },
+  { name: 'دار الإسلام للكتب', ico: '🕌', url: 'https://islamhouse.com/ar/', search: 'https://islamhouse.com/ar/search?q={q}', host: 'islamhouse.com', archQ: 'دار الإسلام islamhouse' },
+  { name: 'مكتبة طريق الإسلام', ico: '📚', url: 'https://ar.islamway.net/books', search: 'https://ar.islamway.net/search?query={q}&type=book', host: 'islamway.net', archQ: 'طريق الإسلام كتب' },
+  { name: 'مكتبة الدرر العلمية', ico: '📜', url: 'https://dorar.net/feqhia', search: 'https://dorar.net/feqhia/search?q={q}', host: 'dorar.net', archQ: 'الدرر السنية' },
+  { name: 'مكتبة الألوكة', ico: '✍️', url: 'https://www.alukah.net/library/', search: 'https://www.alukah.net/search/?q={q}', host: 'alukah.net', archQ: 'شبكة الألوكة' },
+  { name: 'مكتبة ابن باز والبحوث', ico: '⚖️', url: 'https://binbaz.org.sa/books', search: 'https://binbaz.org.sa/search?q={q}', host: 'binbaz.org.sa', archQ: 'ابن باز' }
 ];
 
 const siteHist = [];
@@ -3918,7 +3938,42 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
   }
 }
 
-async function openEmbeddedSite(url, name, cfgObj) {
+async function renderLibraryArchiveFallback(body, searchBarHtml, queryStr, libName) {
+  const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const one = v => (Array.isArray(v) ? v[0] : v) || '';
+  const E = encodeURIComponent;
+  body.innerHTML = searchBarHtml + `<div class="loader">⏳ جاري جلب كتب «${esc(libName)}» الجاهزة للقراءة (PDF)...</div>`;
+  try {
+    const qExpr = `(${smartQuery(queryStr)}) AND mediatype:texts AND format:("Text PDF" OR "Additional Text PDF" OR "Image Container PDF") AND NOT access-restricted-item:true`;
+    const r = await fetch(`https://archive.org/advancedsearch.php?q=${E(qExpr)}&fl[]=identifier,title,creator&sort[]=downloads+desc&rows=24&output=json`);
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    const docs = ((d && d.response && d.response.docs) || []).filter(x => x.identifier && one(x.title));
+    if (!docs.length) throw 0;
+    body.innerHTML = searchBarHtml +
+      `<div class="fed-box" style="margin-bottom:10px;"><strong style="color:var(--gold);">📚 كتب «${esc(libName)}» الجاهزة للقراءة الفورية (${docs.length} كتاباً — اضغط لفتح PDF):</strong></div>` +
+      `<div class="lib-cards-grid">` +
+      docs.map(x => {
+        const t = one(x.title), by = one(x.creator);
+        return `<div class="lib-card-rich" onclick="openArchiveReader('${escapeJs(x.identifier)}', '${escapeJs(t)}')">
+          <img class="lib-cover" src="https://archive.org/services/img/${encodeURIComponent(x.identifier)}" loading="lazy" alt="" onerror="this.outerHTML='<div class=lib-cover-fallback>📖</div>'" />
+          <div class="lib-card-info">
+            <span class="badge" style="align-self:flex-start;">📄 PDF كامل</span>
+            <div class="lib-card-title">${esc(t)}</div>
+            ${by ? `<div class="lib-card-sub">✍️ ${esc(by)}</div>` : ''}
+          </div>
+        </div>`;
+      }).join('') + `</div>`;
+    body.scrollTop = 0;
+  } catch (e) {
+    body.innerHTML = searchBarHtml + `<div class="fed-box" style="text-align:center;">
+      <p class="meta" style="margin-bottom:10px;">⚠️ تأكد من اتصال الإنترنت ثم أعد المحاولة.</p>
+      <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');document.getElementById('bookSearchInput').focus();">🔎 البحث في قارئ PDF</button>
+    </div>`;
+  }
+}
+
+async function openEmbeddedSite(url, name, cfgObj, fallbackQuery) {
   if (/\.pdf(\?|#|$)/i.test(url)) return openPdfReader(url, name);
   const archMatch = /archive\.org\/(details|stream|embed)\/([^/?#]+)/i.exec(url);
   if (archMatch) return openArchiveReader(archMatch[2], name || 'كتاب');
@@ -3943,8 +3998,11 @@ async function openEmbeddedSite(url, name, cfgObj) {
   openModal('readerModal');
 
   try {
-    let rawHtml; try { rawHtml = await siteFetch(url); } catch (e1) { const rUrl = new URL('/', url).href; if (rUrl !== url) rawHtml = await siteFetch(rUrl); else throw e1; }
+    const rawHtml = await siteFetch(url);
     const parsed = parseEmbeddedLibraryPage(rawHtml, url);
+    if (!parsed.isReadingPage && !parsed.bookCards.length && !parsed.catLinks.length && !parsed.pdfLinks.length) {
+      throw new Error('empty_parsed');
+    }
     const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     let out = searchBarHtml;
 
@@ -4003,14 +4061,6 @@ async function openEmbeddedSite(url, name, cfgObj) {
         </div>`;
     }
 
-    if (!parsed.isReadingPage && !parsed.bookCards.length && !parsed.catLinks.length && !parsed.pdfLinks.length) {
-      const qFallback = (parsed.pageTitle || headerTitle).replace(/مكتبة|منارة/g, '').trim();
-      out += `<div class="fed-box" style="text-align:center;">
-        <p class="meta" style="margin-bottom:10px;">⚠️ لم تُستخرج كتب مباشرة من هذه الصفحة — افتح نسخة PDF للكتاب فوراً:</p>
-        <button type="button" class="btn btn-sm btn-gold" onclick="openBookDirectPdf('${escapeJs(qFallback || 'التفسير')}', '')">📄 ابحث وافتح PDF</button>
-      </div>`;
-    }
-
     if (parsed.navLinks.prev || parsed.navLinks.next) {
       out += `<div class="lib-nav-bar" style="margin-top:16px;">
         ${parsed.navLinks.prev ? `<button type="button" class="btn btn-sm btn-outline" onclick="openEmbeddedSite('${escapeJs(parsed.navLinks.prev)}')">➡️ السابق</button>` : '<span></span>'}
@@ -4024,19 +4074,17 @@ async function openEmbeddedSite(url, name, cfgObj) {
     body.scrollTop = 0;
   } catch (e) {
     siteHist.pop();
-    body.innerHTML = searchBarHtml + `
-      <div class="fed-box" style="text-align:center;">
-        <p class="meta" style="margin-bottom:10px;">⚠️ لم يستجب الخادم لهذه الصفحة الآن — جرّب البحث باسم الكتاب في قارئ PDF المباشر.</p>
-        <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');document.getElementById('bookSearchInput').focus();">🔎 البحث في قارئ PDF</button>
-      </div>`;
+    const fbQ = fallbackQuery || (activeEmbedCfg && activeEmbedCfg.archQ) || headerTitle;
+    await renderLibraryArchiveFallback(body, searchBarHtml, fbQ, headerTitle);
   }
 }
 
 window.runEmbedSiteSearch = function() {
   const inp = document.getElementById('embedSiteSearchInp');
   if (!inp || !inp.value.trim() || !activeEmbedCfg || !activeEmbedCfg.search) return;
-  const target = activeEmbedCfg.search.replace('{q}', encodeURIComponent(inp.value.trim()));
-  openEmbeddedSite(target, 'نتائج: ' + inp.value.trim(), activeEmbedCfg);
+  const q = inp.value.trim();
+  const target = activeEmbedCfg.search.replace('{q}', encodeURIComponent(q));
+  openEmbeddedSite(target, 'نتائج: ' + q, activeEmbedCfg, q);
 };
 
 ;(() => {
