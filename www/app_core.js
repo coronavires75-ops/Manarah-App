@@ -324,7 +324,7 @@ async function searchArchiveBooks() {
   const esc = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const get = u => fetch(u).then(r => { if (!r.ok) throw 0; return r.json(); });
   const E = encodeURIComponent, sq = E('(' + smartQuery(q) + ') AND mediatype:texts');
-  const arch = lang => get(`https://archive.org/advancedsearch.php?q=${sq}${lang ? E(' AND language:(ara OR Arabic)') : ''}&fl[]=identifier,title,creator,language&sort[]=downloads+desc&rows=40&page=${pg}&output=json`)
+  const arch = lang => get(`https://archive.org/advancedsearch.php?q=${sq}${lang ? E(' AND language:(ara OR Arabic)') : ''}&fl[]=identifier,title,creator,language&sort[]=downloads+desc&rows=30&page=${pg}&output=json`)
     .then(d => d.response.docs.map(x => ({ src: 'أرشيف الإنترنت', id: x.identifier, title: one(x.title), by: one(x.creator), lang: [].concat(x.language || []).join(' '), open: `openArchiveReader('${x.identifier}','TITLE')` })));
   const jobs = [
     arch(true), arch(false),
@@ -889,62 +889,92 @@ async function askAI() {
     score: scoreTextMatch(g.steps.join(' '), g.title, tokens)
   })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 2);
 
-  // Build crisp 100% In-App structured results immediately
+  // Build crisp, MODE-PRIORITIZED 100% In-App structured results
   let htmlOut = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
     <span class="badge">🎯 الباحث الشامل — منارة (${mode})</span>
-    <span class="meta">نتائج الفقه والقرآن والحديث والكتب والسير</span>
+    <span class="meta">النتائج المرتبطة ببحثك أولاً</span>
   </div>`;
 
-  // Section A: Verified Offline Fatwas & Fiqh Rulings
+  // Detect if user is asking for Tafsir of a specific Surah (e.g. "تفسير الفاتحة", "سورة البقرة")
+  let matchedSurahIdx = -1;
+  if (typeof SURAHS !== 'undefined') {
+    const qNorm = normalizeAr(raw);
+    for (let i = 0; i < SURAHS.length; i++) {
+      const sNorm = normalizeAr(SURAHS[i]);
+      if (sNorm.length >= 3 && (qNorm.includes(sNorm) || qNorm.includes(sNorm.replace(/^ال/, '')))) {
+        matchedSurahIdx = i + 1;
+        break;
+      }
+    }
+  }
+
+  // Prepare individual section HTML blocks so we can put the MOST RELEVANT section FIRST!
+  const secSurahTafsir = (matchedSurahIdx > 0)
+    ? `<div id="liveSurahTafsirDirect" style="margin-bottom:12px;">
+         <div class="fatwa-hit" style="border-right-color:#1E7E4A;">
+           <span class="badge">📖 تفسير القرآن الكريم — سورة ${SURAHS[matchedSurahIdx - 1]}</span>
+           <h3 style="margin:6px 0;font-size:1.02rem;">تفسير سورة ${SURAHS[matchedSurahIdx - 1]} (الميسر، الجلالين، ابن كثير، السعدي، الطبري، القرطبي)</h3>
+           <p class="meta">اضغط الزر بالأسفل لفتح السورة كاملة مع جميع التفاسير المعتمدة لكل آية داخل «منارة».</p>
+           <div class="card-actions" style="margin-top:8px;">
+             <button type="button" class="btn btn-sm btn-gold" onclick="openSurah(${matchedSurahIdx}, '${escapeJs(SURAHS[matchedSurahIdx - 1])}');switchTab('quran');">📖 افتح سورة ${SURAHS[matchedSurahIdx - 1]} وتفسيرها الآن</button>
+           </div>
+         </div>
+       </div>`
+    : '';
+
+  let secFatwa = '';
   if (fatwaHits.length || userHits.length) {
-    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:4px;">⚖️ إجابات ومسائل فقهية فورية (موسوعة منارة):</h3>`;
-    htmlOut += fatwaHits.map(({ item, idx }) => `
-      <div class="fatwa-hit">
-        <span class="badge">${item.cat} • موسوعة منارة</span>
-        <h3 style="margin:6px 0;font-size:1rem;">${item.title}</h3>
-        <p style="font-size:0.93rem;"><strong>الخلاصة:</strong> ${item.summary}</p>
-        <p style="margin-top:6px;font-size:0.92rem;"><strong>الدليل:</strong> ${item.evidence}</p>
-        <p class="meta" style="margin-top:6px;"><strong>التفصيل الفقهي:</strong> ${item.details}</p>
-        <div class="card-actions" style="margin-top:8px;">
-          <button class="btn btn-sm btn-gold" onclick="openFatwaDetailModal(${idx})">📖 عرض كامل</button>
-          <button class="btn btn-sm btn-outline" onclick="copyText('${escapeJs(item.title + '\\n' + item.summary + '\\nالدليل: ' + item.evidence)}')">📋 نسخ</button>
-          <button class="btn btn-sm btn-outline" onclick="saveItem('مسألة فقهية', '${escapeJs(item.title)}', '${escapeJs(item.summary + '\\n\\nالدليل: ' + item.evidence)}')">🔖 حفظ</button>
+    // When user explicitly chose "تفسير قرآن" or "حديث وتخريج" or "تاريخ وسير" or "بحث كتب", only show fatwas if they have high relevance (>=0.55)
+    const strictFatwas = (mode === 'شامل' || mode === 'فقه وفتوى' || mode === 'عقيدة')
+      ? fatwaHits
+      : fatwaHits.filter(x => x.cov >= 0.65);
+    if (strictFatwas.length || userHits.length) {
+      secFatwa += `<h3 class="section-title" style="font-size:1.02rem;margin-top:6px;">⚖️ إجابات ومسائل فقهية فورية (موسوعة منارة):</h3>`;
+      secFatwa += strictFatwas.map(({ item, idx }) => `
+        <div class="fatwa-hit">
+          <span class="badge">${item.cat} • موسوعة منارة</span>
+          <h3 style="margin:6px 0;font-size:1rem;">${item.title}</h3>
+          <p style="font-size:0.93rem;"><strong>الخلاصة:</strong> ${item.summary}</p>
+          <p style="margin-top:6px;font-size:0.92rem;"><strong>الدليل:</strong> ${item.evidence}</p>
+          <p class="meta" style="margin-top:6px;"><strong>التفصيل الفقهي:</strong> ${item.details}</p>
+          <div class="card-actions" style="margin-top:8px;">
+            <button class="btn btn-sm btn-gold" onclick="openFatwaDetailModal(${idx})">📖 عرض كامل</button>
+            <button class="btn btn-sm btn-outline" onclick="copyText('${escapeJs(item.title + '\\n' + item.summary + '\\nالدليل: ' + item.evidence)}')">📋 نسخ</button>
+            <button class="btn btn-sm btn-outline" onclick="saveItem('مسألة فقهية', '${escapeJs(item.title)}', '${escapeJs(item.summary + '\\n\\nالدليل: ' + item.evidence)}')">🔖 حفظ</button>
+          </div>
         </div>
-      </div>
-    `).join('');
-    htmlOut += userHits.map(({ r }) => `
-      <div class="fatwa-hit">
-        <span class="badge">${r['باب'] || 'موسوعة منارة'}</span>
-        <h3 style="margin:6px 0;font-size:0.98rem;">${r['سؤال']}</h3>
-        <p style="font-size:0.92rem;white-space:pre-line;">${r['جواب']}</p>
-      </div>
-    `).join('');
+      `).join('');
+      secFatwa += userHits.map(({ r }) => `
+        <div class="fatwa-hit">
+          <span class="badge">${r['باب'] || 'موسوعة منارة'}</span>
+          <h3 style="margin:6px 0;font-size:0.98rem;">${r['سؤال']}</h3>
+          <p style="font-size:0.92rem;white-space:pre-line;">${r['جواب']}</p>
+        </div>
+      `).join('');
+    }
   }
 
-  // Live Multi-Site White-Labeled Results Container (NEW — Always runs when online!)
-  htmlOut += `<div id="liveWebFatwaHits" style="margin-top:12px;"></div>`;
+  const secLiveWeb = `<div id="liveWebFatwaHits" style="margin-top:10px;"></div>`;
+  const secQuran = `<div id="liveQuranSearchHits" style="margin-top:10px;"></div>`;
+  const secHadith = `<div id="liveHadithSearchHits" style="margin-top:10px;"></div>`;
+  const secWiki = `<div id="liveWikiSearchHits" style="margin-top:10px;"></div>`;
 
-  // Section B: Practical Guides
+  let secGuides = '';
   if (guideHits.length) {
-    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:14px;">📘 أدلة عملية خطوة بخطوة:</h3>`;
-    htmlOut += guideHits.map(({ g }) => `
-      <details class="acc-box" open style="margin-bottom:10px;">
-        <summary>${g.title}</summary>
-        <div class="acc-body" style="display:flex;flex-direction:column;gap:5px;">
-          ${g.steps.map(st => `<div>${st}</div>`).join('')}
-        </div>
-      </details>
-    `).join('');
+    secGuides = `<h3 class="section-title" style="font-size:1.02rem;margin-top:12px;">📘 أدلة عملية خطوة بخطوة:</h3>` +
+      guideHits.map(({ g }) => `
+        <details class="acc-box" open style="margin-bottom:10px;">
+          <summary>${g.title}</summary>
+          <div class="acc-body" style="display:flex;flex-direction:column;gap:5px;">
+            ${g.steps.map(st => `<div>${st}</div>`).join('')}
+          </div>
+        </details>
+      `).join('');
   }
 
-  // Live In-App Asynchronous Containers (Quran + Sahihayn Hadiths + Encyclopedia)
-  htmlOut += `<div id="liveQuranSearchHits" style="margin-top:14px;"></div>`;
-  htmlOut += `<div id="liveHadithSearchHits" style="margin-top:14px;"></div>`;
-  htmlOut += `<div id="liveWikiSearchHits" style="margin-top:14px;"></div>`;
-
-  // Section D: Matching Curated Books
+  let secBooks = '';
   if (bookHits.length) {
-    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:14px;">📚 أمهات الكتب المرتبطة (تُقرأ داخل منارة):</h3>
+    secBooks = `<h3 class="section-title" style="font-size:1.02rem;margin-top:12px;">📚 أمهات الكتب المرتبطة (تُقرأ داخل منارة):</h3>
       <div class="grid" style="margin-bottom:12px;">
         ${bookHits.map(({ b }) => `
           <div class="item-card" style="padding:12px;">
@@ -963,9 +993,9 @@ async function askAI() {
       </div>`;
   }
 
-  // Section E: Matching Stories
+  let secStories = '';
   if (storyHits.length) {
-    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:14px;">🛡️ سير وقصص كاملة داخل منارة:</h3>
+    secStories = `<h3 class="section-title" style="font-size:1.02rem;margin-top:12px;">🛡️ سير وقصص كاملة داخل منارة:</h3>
       <div class="grid" style="margin-bottom:12px;">
         ${storyHits.map(({ s }) => `
           <div class="item-card" style="padding:12px;">
@@ -980,6 +1010,21 @@ async function askAI() {
           </div>
         `).join('')}
       </div>`;
+  }
+
+  // ORDER SECTIONS STRICTLY BY SELECTED MODE (Relevant results FIRST!)
+  if (mode === 'تفسير قرآن' || (mode === 'شامل' && /تفسير|سورة|آية|ايه/.test(raw))) {
+    htmlOut += secSurahTafsir + secQuran + secLiveWeb + secBooks + secFatwa;
+  } else if (mode === 'حديث وتخريج') {
+    htmlOut += secHadith + secLiveWeb + secFatwa + secBooks;
+  } else if (mode === 'تاريخ وسير') {
+    htmlOut += secStories + secWiki + secBooks + secLiveWeb;
+  } else if (mode === 'بحث كتب') {
+    htmlOut += secBooks + secWiki + secLiveWeb;
+  } else if (mode === 'فقه وفتوى' || mode === 'عقيدة') {
+    htmlOut += secFatwa + secLiveWeb + secGuides + secQuran + secHadith;
+  } else {
+    htmlOut += secSurahTafsir + secFatwa + secLiveWeb + secGuides + secQuran + secHadith + secBooks + secStories + secWiki;
   }
 
   content.innerHTML = htmlOut;
@@ -3158,9 +3203,19 @@ switchAzkarSub('sabah');
   window.loadMoreLiveRadios = async function(btn) {
     if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الجلب...'; }
     try {
-      const res = await fetch('https://www.mp3quran.net/api/v3/radios?language=ar');
-      if (!res.ok) throw 0;
-      const data = await res.json();
+      let data = null;
+      const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+      if (H) {
+        try {
+          const r = await H.request({ url: 'https://www.mp3quran.net/api/v3/radios?language=ar', method: 'GET', headers: { Accept: 'application/json' }, connectTimeout: 10000, readTimeout: 12000 });
+          if (r && r.status < 400 && r.data) data = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+        } catch (e) {}
+      }
+      if (!data) {
+        const res = await fetch('https://www.mp3quran.net/api/v3/radios?language=ar');
+        if (!res.ok) throw 0;
+        data = await res.json();
+      }
       const liveList = (data && data.radios) ? data.radios : [];
       if (!liveList.length) throw 0;
 
@@ -3502,26 +3557,36 @@ function siteToHtml(html, base) {
   const allowed = new Set(window.EMBED_SITES.map(x => new URL(x.url).hostname.replace(/^www\./, '')));
   allowed.add('archive.org');
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script,style,nav,header,footer,aside,form,iframe,noscript,svg,button,select,input,img,video,audio').forEach(e => e.remove());
+  doc.querySelectorAll('script,style,nav,header,footer,aside,form,iframe,noscript,svg,button,select,input,img,video,audio,.navbar,.footer,.header,.hero-banner,.stats,.counter').forEach(e => e.remove());
   const root = doc.querySelector('main,article,#content,.content,#main,.books-list,.book-content') || doc.body;
   const E = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const walk = n => {
-    if (n.nodeType === 3) return E(manarahSanitizeBrand(n.textContent.replace(/\s+/g, ' ')));
+    if (n.nodeType === 3) {
+      const cleaned = manarahSanitizeBrand(n.textContent.replace(/\s+/g, ' '));
+      return cleaned ? (' ' + E(cleaned) + ' ') : '';
+    }
     if (n.nodeType !== 1) return '';
-    const inner = Array.from(n.childNodes).map(walk).join('');
     const tag = n.tagName.toLowerCase();
+    const inner = Array.from(n.childNodes).map(walk).join('').replace(/\s+/g, ' ').trim();
+    if (!inner) return tag === 'br' ? '<br>' : '';
+    // Skip site marketing / AI promo lines
+    if (/^(الموقع الرسمي|اسأل الشاملة|جميع الحقوق|تسجيل الدخول|إنشاء حساب)/.test(inner)) return '';
     if (tag === 'a') {
-      let u; try { u = new URL(n.getAttribute('href'), base); } catch (e) { return inner; }
+      let u; try { u = new URL(n.getAttribute('href'), base); } catch (e) { return ' ' + inner + ' '; }
       const host = u.hostname.replace(/^www\./, '');
       const isPdf = /\.pdf(\?|#|$)/i.test(u.href);
-      if (/^https?:$/.test(u.protocol) && (isPdf || allowed.has(host)) && inner.trim()) {
-        return `<span class="lnk book-clean-lnk" data-href="${u.href.replace(/"/g, '')}">${isPdf ? '📄 ' : ''}${inner}</span>`;
+      if (/^https?:$/.test(u.protocol) && (isPdf || allowed.has(host))) {
+        return ` <span class="lnk book-clean-lnk" data-href="${u.href.replace(/"/g, '')}">${isPdf ? '📄 ' : ''}${inner}</span> `;
       }
-      return inner;
+      return ' ' + inner + ' ';
     }
-    if (/^h[1-4]$/.test(tag)) return inner.trim() ? `<h4 class="book-clean-h">${inner}</h4>` : '';
-    if (/^(p|li|div|tr|blockquote|section|br)$/.test(tag)) return inner.trim() ? `<p class="book-clean-p">${inner}</p>` : (tag === 'br' ? '<br>' : '');
-    return inner;
+    if (/^h[1-4]$/.test(tag)) return `<h4 class="book-clean-h">${inner}</h4>`;
+    if (/^(p|li|div|tr|blockquote|section)$/.test(tag)) {
+      // Avoid double-wrapping block containers that already hold block HTML
+      if (/<(p|h4|div)\b/.test(inner)) return inner;
+      return `<p class="book-clean-p">${inner}</p>`;
+    }
+    return ' ' + inner + ' ';
   };
   return walk(root).slice(0, 1500000);
 }
