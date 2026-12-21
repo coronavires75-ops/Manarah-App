@@ -5,9 +5,17 @@ const ISLAMIC_RADIOS_DB = [
     "name": "إذاعة القرآن الكريم — القاهرة (98.2 FM)",
     "cat": "إذاعات رسمية",
     "urls": [
-      "https://n12.radiojar.com/8s5u5tpdtwzuv",
       "https://n0e.radiojar.com/8s5u5tpdtwzuv",
-      "https://stream.radiojar.com/8s5u5tpdtwzuv"
+      "https://n0a.radiojar.com/8s5u5tpdtwzuv",
+      "https://stream.radiojar.com/8s5u5tpdtwzuv",
+      "https://qurango.net/radio/mix",
+      "https://backup.qurango.net/radio/mix"
+    ],
+    "fallbackContinuous": true,
+    "reciterPool": [
+      "ar.husary",
+      "ar.minshawi",
+      "ar.abdulbasitmurattal"
     ]
   },
   {

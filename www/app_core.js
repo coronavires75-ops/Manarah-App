@@ -1107,16 +1107,98 @@ function filterStories(cat, btn) {
   renderStories(cat);
 }
 
-function openStoryReader(id) {
+/* ---- Permanent IndexedDB Store for Uncut Full-Length Stories & Biographies ---- */
+const STORY_IDB_NAME = 'manarah_uncut_stories_db';
+const STORY_IDB_STORE = 'articles';
+
+function openStoryCacheDb() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('no idb'));
+    const req = indexedDB.open(STORY_IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORY_IDB_STORE)) {
+        req.result.createObjectStore(STORY_IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function getCachedUncutStory(id) {
+  try {
+    const db = await openStoryCacheDb();
+    return await new Promise(res => {
+      const req = db.transaction(STORY_IDB_STORE, 'readonly').objectStore(STORY_IDB_STORE).get(id);
+      req.onsuccess = () => res(req.result || null);
+      req.onerror = () => res(null);
+    });
+  } catch (e) { return null; }
+}
+
+async function saveCachedUncutStory(id, dataObj) {
+  try {
+    const db = await openStoryCacheDb();
+    await new Promise(res => {
+      const req = db.transaction(STORY_IDB_STORE, 'readwrite').objectStore(STORY_IDB_STORE).put(dataObj, id);
+      req.onsuccess = () => res();
+      req.onerror = () => res();
+    });
+    updateUncutCacheStatsUI();
+  } catch (e) {}
+}
+
+async function updateUncutCacheStatsUI() {
+  const el = document.getElementById('uncutCacheStats');
+  if (!el) return;
+  try {
+    const db = await openStoryCacheDb();
+    const all = await new Promise(res => {
+      const req = db.transaction(STORY_IDB_STORE, 'readonly').objectStore(STORY_IDB_STORE).getAll();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror = () => res([]);
+    });
+    const totalWords = all.reduce((sum, x) => sum + (x.words || 0), 0);
+    const baseWords = ((typeof STORIES_DB !== 'undefined') ? STORIES_DB : []).reduce((s, x) => s + x.chapters.map(c => c.p).join(' ').split(/\s+/).length, 0);
+    el.textContent = `محفوظ على جهازك أوفلاين: ${all.length} سيرة موسّعة بالكامل • إجمالي ~${(totalWords + baseWords).toLocaleString('ar-EG')} كلمة جاهزة بدون نت`;
+  } catch (e) {
+    el.textContent = '70 سيرة جاهزة أوفلاين + توسّع تلقائي كامل عند الاتصال بالنت.';
+  }
+}
+
+function getStoryWikiQuery(s) {
+  if (s.wiki) return s.wiki;
+  const cleanName = s.title
+    .replace(/^\d+\.\s*/, '')
+    .replace(/نبي الله\s*|خاتم الأنبياء والمرسلين\s*|أم المؤمنين\s*|الخليفة الراشد\s*|الناصر\s*|الإمام الأعظم\s*|الإمام\s*|شيخ الإسلام\s*|الحافظ\s*|عليه السلام|عليهما السلام|رضي الله عنه[ما]*|رحمه الله|ﷺ/g, '')
+    .replace(/\(.*?\)/g, '')
+    .trim();
+  if (s.cat === 'أنبياء') {
+    return cleanName === 'محمد' ? 'محمد' : `${cleanName} في الإسلام`;
+  }
+  return cleanName;
+}
+
+function formatUncutTextHtml(artTitle, text, wordsCount) {
+  const paras = text.split(/\n+/).filter(p => p.trim().length > 2);
+  return `<div class="fed-box" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+    <strong>📚 الموسوعة التاريخية الكاملة (${artTitle}) — النص كاملاً بدون أي قص</strong>
+    <span class="badge">📊 ${wordsCount.toLocaleString('ar-EG')} كلمة محفوظة أوفلاين</span>
+  </div>` +
+  paras.map(p =>
+    p.startsWith('==')
+      ? `<h4 class="chapter-title">${p.replace(/=+/g, '').trim()}</h4>`
+      : `<p class="story-para" style="font-size:${readerFontSize}px;">${p}</p>`
+  ).join('');
+}
+
+async function openStoryReader(id) {
   const baseStories = (typeof STORIES_DB !== 'undefined') ? STORIES_DB : [];
   const custom = JSON.parse(localStorage.getItem('manarah_custom_stories') || '[]');
   const s = [...custom, ...baseStories].find(x => x.id === id);
   if (!s) return;
 
-  const cleanName = s.title.replace(/^\d+\.\s*/, '').replace(/نبي الله\s*|خاتم الأنبياء والمرسلين\s*|عليه السلام|رضي الله عنه[ما]*|رحمه الله|ﷺ/g, '').trim();
-  const wikiQuery = s.cat === 'أنبياء'
-    ? (cleanName === 'محمد' ? 'محمد' : `${cleanName} في الإسلام`)
-    : cleanName;
+  const wikiQuery = getStoryWikiQuery(s);
 
   let metaHtml = '';
   if (s.meta) {
@@ -1125,11 +1207,11 @@ function openStoryReader(id) {
         <div style="font-weight:800;color:var(--gold);font-size:0.96rem;">📋 بطاقة التعريف الكاملة — ${s.title}</div>
         <div class="prophet-meta-grid">
           <div class="prophet-meta-item"><b>🏷️ اللقب والصفة</b>${s.meta.nick}</div>
-          <div class="prophet-meta-item"><b>📍 القوم ومكان البعثة</b>${s.meta.people}</div>
-          <div class="prophet-meta-item"><b>📖 الذكر في القرآن</b>${s.meta.mentions}</div>
-          <div class="prophet-meta-item"><b>📜 الكتاب / الرسالة</b>${s.meta.scripture}</div>
-          <div class="prophet-meta-item"><b>✨ أبرز المعجزات والآيات</b>${s.meta.miracles}</div>
-          <div class="prophet-meta-item"><b>🌳 النسب والأسرة</b>${s.meta.lineage}</div>
+          <div class="prophet-meta-item"><b>📍 القوم / المكان</b>${s.meta.people}</div>
+          <div class="prophet-meta-item"><b>📖 الذكر والتوثيق</b>${s.meta.mentions}</div>
+          <div class="prophet-meta-item"><b>📜 الرسالة / المصدر</b>${s.meta.scripture}</div>
+          <div class="prophet-meta-item"><b>✨ أبرز الآيات والأحداث</b>${s.meta.miracles}</div>
+          <div class="prophet-meta-item"><b>🌳 النسب / القيادة</b>${s.meta.lineage}</div>
         </div>
         <div class="prophet-meta-item" style="margin-top:8px;"><b>💡 أبرز الدروس والعبر المستفادة</b>${s.meta.lessons}</div>
       </div>`;
@@ -1142,45 +1224,92 @@ function openStoryReader(id) {
     s.chapters.map(c =>
       `<h4 class="chapter-title">${c.h}</h4><p class="story-para" style="font-size:${readerFontSize}px;">${c.p}</p>`
     ).join('') +
-    `<div style="margin-top:18px;padding-top:14px;border-top:1.5px dashed var(--border);text-align:center;">
-      <button class="btn btn-gold" id="expandStoryFullBtn" onclick="loadUncutBiographyIntoReader('${escapeJs(wikiQuery)}', '${escapeJs(s.title)}')">📚 اقرأ السيرة الموسّعة كاملة بلا قص (التفاصيل التاريخية الكاملة)</button>
-    </div>
-    <div id="uncutBiographyContainer" style="margin-top:14px;"></div>`;
+    `<div id="uncutBiographyContainer" style="margin-top:16px;padding-top:12px;border-top:1.5px dashed var(--border);">
+      <div class="loader">⏳ جاري تحميل التوسّع التاريخي والموسوعي الكامل بلا قص...</div>
+    </div>`;
 
   document.getElementById('modalSaveBtn').onclick = () => {
-    const metaTxt = s.meta ? `اللقب: ${s.meta.nick}\nالقوم: ${s.meta.people}\nالمعجزات: ${s.meta.miracles}\n\n` : '';
-    saveItem('سيرة وقصة', s.title, metaTxt + s.chapters.map(c => c.h + '\n' + c.p).join('\n\n'));
+    const metaTxt = s.meta ? `اللقب: ${s.meta.nick}\nالمكان: ${s.meta.people}\nالمعجزات: ${s.meta.miracles}\n\n` : '';
+    const extraTxt = (document.getElementById('uncutBiographyContainer') && document.getElementById('uncutBiographyContainer').innerText) || '';
+    saveItem('سيرة وقصة', s.title, (metaTxt + s.chapters.map(c => c.h + '\n' + c.p).join('\n\n') + '\n\n' + extraTxt).slice(0, 15000));
   };
   openModal('readerModal');
+
+  // Auto-load Uncut Full Text from IndexedDB cache first, or fetch live & cache permanently!
+  const box = document.getElementById('uncutBiographyContainer');
+  const cached = await getCachedUncutStory(s.id);
+  if (cached && cached.extract) {
+    if (box) box.innerHTML = formatUncutTextHtml(cached.title, cached.extract, cached.words || cached.extract.split(/\s+/).length);
+    return;
+  }
+  if (!navigator.onLine) {
+    if (box) box.innerHTML = '<div class="meta" style="text-align:center;">ℹ️ أنت في وضع عدم الاتصال — افتح هذه السيرة مرة واحدة بالنت (أو اضغط «تحميل الموسوعة الكاملة أوفلاين») لحفظ كامل نصها الموسّع على جهازك.</div>';
+    return;
+  }
+  await loadUncutBiographyIntoReader(wikiQuery, s.title, s.id);
 }
 
-async function loadUncutBiographyIntoReader(query, title) {
-  const btn = document.getElementById('expandStoryFullBtn');
+async function loadUncutBiographyIntoReader(query, title, storyId) {
   const box = document.getElementById('uncutBiographyContainer');
   if (!box) return;
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري جلب كامل التفاصيل بدون قص...'; }
-  box.innerHTML = '<div class="loader">⏳ جاري تحميل السيرة الموسّعة الكاملة داخل قارئ منارة...</div>';
   try {
     let art = await fetchInAppWikiFullArticle(query);
     if (!art) art = await fetchWikisourceText(query);
     if (!art) {
-      box.innerHTML = '<div class="loader">⚠️ تعذّر جلب التوسّع الإضافي الآن — تأكد من اتصال الإنترنت.</div>';
-      if (btn) { btn.disabled = false; btn.textContent = '🔄 إعادة المحاولة'; }
+      box.innerHTML = '<div class="meta" style="text-align:center;">✅ هذه كامل الفصول المتاحة حالياً.</div>';
       return;
     }
-    const paras = art.extract.split(/\n+/).filter(p => p.trim().length > 2);
-    box.innerHTML = `<div class="fed-box" style="margin-bottom:10px;"><strong>📚 التوسّع التاريخي والموسوعي الكامل (${art.title}) — النص كاملاً بدون أي قص:</strong></div>` +
-      paras.map(p =>
-        p.startsWith('==')
-          ? `<h4 class="chapter-title">${p.replace(/=+/g, '').trim()}</h4>`
-          : `<p class="story-para" style="font-size:${readerFontSize}px;">${p}</p>`
-      ).join('');
-    if (btn) btn.style.display = 'none';
+    const words = art.extract.trim().split(/\s+/).length;
+    if (storyId) {
+      await saveCachedUncutStory(storyId, { id: storyId, title: art.title, extract: art.extract, words });
+    }
+    box.innerHTML = formatUncutTextHtml(art.title, art.extract, words);
   } catch (e) {
-    box.innerHTML = '<div class="loader">⚠️ تعذّر الاتصال بالإنترنت لجلب التوسّع الإضافي.</div>';
-    if (btn) { btn.disabled = false; btn.textContent = '🔄 إعادة المحاولة'; }
+    box.innerHTML = '<div class="meta" style="text-align:center;">⚠️ تعذّر جلب التوسّع الإضافي الآن — تأكد من اتصال الإنترنت.</div>';
   }
 }
+
+window.downloadAllUncutStoriesOffline = async function() {
+  if (!navigator.onLine) return alert('⚠️ تحتاج لاتصال بالإنترنت (يفضّل Wi-Fi) لتحميل الموسوعة الكاملة وحفظها أوفلاين.');
+  const btn = document.getElementById('downloadAllStoriesBtn');
+  const wrap = document.getElementById('downloadAllProgressWrap');
+  const fill = document.getElementById('downloadAllProgressFill');
+  const txt = document.getElementById('downloadAllProgressText');
+  const stories = (typeof STORIES_DB !== 'undefined') ? STORIES_DB : [];
+  if (!stories.length) return;
+
+  btn.disabled = true;
+  wrap.style.display = 'block';
+  let done = 0, totalWords = 0;
+
+  for (const s of stories) {
+    const existing = await getCachedUncutStory(s.id);
+    if (existing && existing.extract) {
+      totalWords += existing.words || existing.extract.split(/\s+/).length;
+    } else {
+      try {
+        const q = getStoryWikiQuery(s);
+        let art = await fetchInAppWikiFullArticle(q);
+        if (!art) art = await fetchWikisourceText(q);
+        if (art && art.extract) {
+          const w = art.extract.trim().split(/\s+/).length;
+          totalWords += w;
+          await saveCachedUncutStory(s.id, { id: s.id, title: art.title, extract: art.extract, words: w });
+        }
+      } catch (e) {}
+    }
+    done++;
+    const pct = Math.round((done / stories.length) * 100);
+    fill.style.width = pct + '%';
+    txt.textContent = `⏳ تم حفظ ${done} من ${stories.length} سيرة كاملة (${pct}%) • إجمالي الكلمات المحفوظة: ~${totalWords.toLocaleString('ar-EG')} كلمة`;
+  }
+  btn.disabled = false;
+  btn.textContent = '✅ الموسوعة الكاملة محفوظة أوفلاين!';
+  txt.textContent = `🎉 اكتمل التحميل! تم تخزين ${done} سيرة كاملة (~${totalWords.toLocaleString('ar-EG')} كلمة) على جهازك للعمل بدون نت.`;
+  updateUncutCacheStatsUI();
+};
+
+setTimeout(updateUncutCacheStatsUI, 900);
 
 function changeReaderFont(delta) {
   readerFontSize = Math.min(30, Math.max(15, readerFontSize + delta));
@@ -2344,6 +2473,17 @@ switchAzkarSub('sabah');
 
     const urls = getStationUrls(station);
     if (!urls.length || mirrorIdx >= urls.length) {
+      if (station.fallbackContinuous) {
+        const pool = station.reciterPool || ['ar.husary', 'ar.minshawi', 'ar.abdulbasitmurattal'];
+        const chosenRec = pool[Math.floor(Math.random() * pool.length)];
+        const sel = document.getElementById('reciterSelect');
+        if (sel) sel.value = chosenRec;
+        const randSurah = Math.floor(Math.random() * 114) + 1;
+        station._usingContinuousFallback = true;
+        playContinuousSurah(randSurah);
+        $('radioNowPlaying').textContent = `🔴 يبث الآن (تلاوة قراء مصر المتواصلة — HTTPS مضمون): ${station.name}`;
+        return;
+      }
       $('radioNowPlaying').textContent = `⚠️ تعذّر الاتصال بـ «${station.name}» من شبكتك الحالية — جرّب «إذاعة منارة المتواصلة» المضمونة أو محطة أخرى.`;
       if ($('radioRetryBtn')) $('radioRetryBtn').style.display = 'inline-flex';
       return;
@@ -2396,7 +2536,7 @@ switchAzkarSub('sabah');
     });
     radioPlayerEl.addEventListener('ended', () => {
       const st = allRadioStations.find(x => x.id === activeRadioId);
-      if (st && st.mode === 'continuous_surahs') {
+      if (st && (st.mode === 'continuous_surahs' || st._usingContinuousFallback)) {
         playContinuousSurah(continuousSurahIdx + 1);
       }
     });

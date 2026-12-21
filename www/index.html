@@ -621,7 +621,7 @@
         <span class="stat-pill">📚 <span id="statBooks">266</span> كتاباً مرجعياً + Archive.org</span>
         <span class="stat-pill">📖 114 سورة / 6,236 آية</span>
         <span class="stat-pill">📜 +35,000 حديث نبوي</span>
-        <span class="stat-pill">🌟 الأنبياء الـ 25 + 16 سيرة كاملة</span>
+        <span class="stat-pill">🌟 الأنبياء الـ 25 + 45 سيرة وغزوة</span>
       </div>
     </div>
   </header>
@@ -950,20 +950,34 @@
       </div>
     </section>
 
-    <!-- 6. ALL 25 PROPHETS + SAHABA & SCHOLARS COMPLETE ENCYCLOPEDIA -->
+    <!-- 6. ALL 25 PROPHETS + SAHABA + BATTLES + SCHOLARS MASSIVE ENCYCLOPEDIA -->
     <section id="tab-stories" class="tab-section">
       <div class="card">
-        <h2 class="section-title">🌟 موسوعة الأنبياء الـ 25 وسير الصحابة والأعلام (41 سيرة كاملة + قارئ بلا قص)</h2>
-        <p class="section-sub">كل شيء عن كل نبي ذُكر في القرآن الكريم من آدم عليه السلام إلى خاتم الأنبياء محمد ﷺ (اللقب، القوم، عدد الذكر في القرآن، المعجزات، النسب، الدروس، وفصول القصة الكاملة) مع إمكانية جلب النص الموسّع كاملاً بلا قص داخل القارئ.</p>
+        <h2 class="section-title">🌟 الموسوعة الكبرى: الأنبياء الـ 25 والصحابة والغزوات والأئمة (70 سيرة كاملة + توسّع غير محدود)</h2>
+        <p class="section-sub">تضم كل الأنبياء الـ 25 بالترتيب، 24 صحابياً وأم مؤمنين، 9 غزوات ومعارك فاصلة، و12 من الأئمة والعلماء — وبمجرد فتح أي سيرة يُحمَّل نصها التاريخي والموسوعي الكامل بلا أي قص ويُحفظ أوفلاين على جهازك.</p>
+        <div class="fed-box" style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <strong style="color:var(--gold);font-size:0.93rem;">📚 مكتبة القصص والسير الموسّعة أوفلاين (IndexedDB)</strong>
+              <div class="meta" id="uncutCacheStats">جاري فحص المخزون المحفوظ على جهازك...</div>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" id="downloadAllStoriesBtn" onclick="downloadAllUncutStoriesOffline()">📥 تحميل الموسوعة الكاملة أوفلاين (مئات الآلاف من الكلمات)</button>
+          </div>
+          <div id="downloadAllProgressWrap" style="display:none;margin-top:8px;">
+            <div class="progress-track"><div id="downloadAllProgressFill" class="progress-fill" style="width:0%;"></div></div>
+            <div class="meta" id="downloadAllProgressText"></div>
+          </div>
+        </div>
         <div class="search-row">
-          <input id="customStoryInput" class="input" type="text" placeholder="اكتب اسم أي نبي أو صحابي أو عالم أو غزوة للبحث أو قراءة سيرته الكاملة داخل منارة..." onkeydown="if(event.key==='Enter') generateCustomStory()" oninput="renderStories(currentStoryFilter)" />
+          <input id="customStoryInput" class="input" type="text" placeholder="اكتب اسم أي نبي أو صحابي أو عالم أو غزوة للبحث أو قراءة سيرته الكاملة بلا قص..." onkeydown="if(event.key==='Enter') generateCustomStory()" oninput="renderStories(currentStoryFilter)" />
           <button class="btn btn-gold" onclick="generateCustomStory()">📖 اقرأ سيرته كاملة</button>
         </div>
         <div class="chips" id="storyCatChips">
-          <button class="chip active" onclick="filterStories('أنبياء', this)">🌟 كل الأنبياء الـ 25 بالترتيب</button>
-          <button class="chip" onclick="filterStories('all', this)">📚 الكل (41 سيرة)</button>
-          <button class="chip" onclick="filterStories('صحابة', this)">🛡️ الصحابة وأمهات المؤمنين</button>
-          <button class="chip" onclick="filterStories('علماء وقادة', this)">🏛️ علماء وقادة الإسلام</button>
+          <button class="chip active" onclick="filterStories('أنبياء', this)">🌟 كل الأنبياء الـ 25</button>
+          <button class="chip" onclick="filterStories('all', this)">📚 الكل (70 سيرة)</button>
+          <button class="chip" onclick="filterStories('صحابة', this)">🛡️ الصحابة (24)</button>
+          <button class="chip" onclick="filterStories('غزوات', this)">⚔️ الغزوات والفتوحات (9)</button>
+          <button class="chip" onclick="filterStories('علماء وقادة', this)">🏛️ الأئمة والقادة (12)</button>
         </div>
         <div id="storiesGrid" class="grid"></div>
       </div>
