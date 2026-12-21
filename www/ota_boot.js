@@ -232,7 +232,7 @@
       const brokenVer = localStorage.getItem('manarah_ota_broken');
       const isNewerThanBundled = cached && isValidPayload(cached)
         && cached.hash !== BUNDLED.hash
-        && (cached.buildTime || 0) > (BUNDLED.buildTime || 0)
+        && (cached.buildTime || 0) >= (BUNDLED.buildTime || 0)
         && cached.version !== brokenVer;
 
       if (isNewerThanBundled) {
@@ -281,6 +281,5 @@
     });
   }
 
-  window.addEventListener('error', function(){ try { sessionStorage.removeItem('manarah_ota_booting'); } catch(_){} });
   bootManarah();
 })();

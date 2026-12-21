@@ -586,18 +586,9 @@
       margin-bottom: 2px;
     }
 
-
-    /* === V7.6 LAYOUT & ANTI-FREEZE FIX === */
-    html, body { max-width: 100%; overflow-x: hidden; }
-    .topbar { flex-wrap: wrap; }
-    .brand { flex: 1 1 230px; min-width: 0; }
-    .brand > div:last-child { min-width: 0; flex: 1; }
-    .brand h1, .brand small { overflow-wrap: anywhere; word-break: break-word; }
-    .top-actions { flex-wrap: wrap; }
-    .stat-pill { max-width: 100%; white-space: normal; }
-    .bottom-nav button { min-width: 0; }
-
-  </style>
+  .stats-bar{display:none!important}
+@media(max-width:600px){header .brand{width:100%}header .brand h1{font-size:1.05rem}header :has(>.top-actions){flex-wrap:wrap;gap:8px}}
+</style>
 </head>
 <body>
   <!-- Auto-Update Notification Bar (OTA) -->
@@ -619,7 +610,7 @@
           <div class="brand-icon"><img src="icon.png" alt="منارة" onerror="this.style.display='none';this.parentNode.textContent='🕌';" /></div>
           <div>
             <h1>منارة — الموسوعة الإسلامية الشاملة</h1>
-            <small>تطبيق إسلامي متكامل ومستقل • كل الأنبياء الـ 25 • 18 قسم كتب (+266 كتاباً) • فقه • قرآن • حديث • أدوات</small>
+            <small>قرآن • حديث • فقه • كتب • أدوات</small>
           </div>
         </div>
         <div class="top-actions">

@@ -512,8 +512,7 @@ async function openWikisourceBookReader(title) {
       document.getElementById('modalBody').innerHTML = '<div class="loader">⚠️ لم يُعثر على نص مباشر — جرّب زر «افتح واقرأ الكتاب داخل التطبيق» للقراءة المصوّرة من الأرشيف.</div>';
       return;
     }
-    const paras = art.extract.split(/
-+/).filter(p => p.trim().length > 2);
+    const paras = art.extract.split(/\n+/).filter(p => p.trim().length > 2);
     document.getElementById('modalTitle').textContent = '📖 ' + art.title;
     document.getElementById('modalBody').innerHTML = paras.map(p =>
       p.startsWith('==')
@@ -1309,7 +1308,7 @@ window.downloadAllUncutStoriesOffline = async function() {
   updateUncutCacheStatsUI();
 };
 
-setTimeout(() => { if (typeof updateUncutCacheStatsUI === 'function') updateUncutCacheStatsUI(); }, 2200);
+setTimeout(updateUncutCacheStatsUI, 900);
 
 function changeReaderFont(delta) {
   readerFontSize = Math.min(30, Math.max(15, readerFontSize + delta));
@@ -2609,7 +2608,7 @@ switchAzkarSub('sabah');
   renderRadiosList();
   // Silently sync fresh official stream URLs in background on startup
   if (navigator.onLine) {
-    setTimeout(() => { if (typeof requestIdleCallback === 'function') requestIdleCallback(() => loadMoreLiveRadios(null), { timeout: 6000 }); else loadMoreLiveRadios(null); }, 4500);
+    setTimeout(() => loadMoreLiveRadios(null), 3500);
   }
 
   // ---- 6. SHAREABLE ISLAMIC CARD GENERATOR (HTML5 CANVAS) ----
