@@ -919,16 +919,25 @@
         <p id="dayRef" class="meta" style="margin-top:6px;"></p>
       </div>
 
-      <!-- Live Islamic Radio Streams -->
+      <!-- Live Islamic Radio Streams (Multi-Mirror HTTPS + Live MP3Quran API + Guaranteed Fallback) -->
       <div class="card" id="radioToolCard">
-        <h2 class="section-title">📻 إذاعات القرآن الكريم والرقية والسيرة المباشرة (12 محطة)</h2>
-        <p class="section-sub">بث مباشر مجاني على مدار الساعة (إذاعة القاهرة، التلاوات الخاشعة، التفسير، السيرة، الفتاوى، الرقية الشرعية، وكبار القراء).</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+          <h2 class="section-title" style="margin:0;">📻 إذاعات القرآن الكريم المباشرة (<span id="radioCountBadge">13</span> محطة)</h2>
+          <button class="btn btn-sm btn-outline" onclick="loadMoreLiveRadios(this)">🔄 جلب +100 إذاعة حية</button>
+        </div>
+        <p class="section-sub">بث مباشر بروابط HTTPS متعددة مع تبديل تلقائي للخادم الاحتياطي + إذاعة تلاوة متواصلة مضمونة 100% على كل الشبكات.</p>
+        <div class="search-row">
+          <input id="radioSearchInput" class="input" type="text" placeholder="ابحث باسم القارئ أو الإذاعة (مثال: القاهرة، الحصري، المنشاوي، الرقية، تفسير)..." oninput="renderRadiosList()" />
+        </div>
         <div style="background:var(--bg);border:1.5px solid var(--gold);border-radius:12px;padding:12px;margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
             <strong id="radioNowPlaying" style="font-size:0.92rem;color:var(--gold);">🎙️ اختر محطة من الأسفل لبدء البث المباشر</strong>
-            <button class="btn btn-sm btn-outline" onclick="stopIslamicRadio()">⏹️ إيقاف البث</button>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm btn-outline" id="radioRetryBtn" style="display:none;" onclick="retryActiveRadio()">🔁 تجربة خادم آخر</button>
+              <button class="btn btn-sm btn-outline" onclick="stopIslamicRadio()">⏹️ إيقاف البث</button>
+            </div>
           </div>
-          <audio id="radioAudioPlayer" controls style="width:100%;"></audio>
+          <audio id="radioAudioPlayer" controls preload="none" playsinline style="width:100%;"></audio>
         </div>
         <div class="radio-grid" id="radioListGrid"></div>
       </div>

@@ -17,7 +17,12 @@
       "backup.qurango.net",
       "*.qurango.net",
       "stream.radiojar.com",
-      "ar.wikipedia.org"
+      "ar.wikipedia.org",
+      "*.radiojar.com",
+      "qurango.net",
+      "mp3quran.net",
+      "www.mp3quran.net",
+      "api.mp3quran.net"
     ]
   },
   "plugins": {
@@ -26,5 +31,8 @@
       "iconColor": "#C89B3C",
       "sound": "adhan.mp3"
     }
+  },
+  "android": {
+    "allowMixedContent": true
   }
 }

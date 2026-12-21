@@ -100,6 +100,9 @@ def patch_android_manifest(manifest_path: str):
     if inject:
         xml = xml.replace("</manifest>", inject + "</manifest>")
 
+    if "usesCleartextTraffic" not in xml:
+        xml = xml.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
+
     with open(manifest_path, "w", encoding="utf-8") as f:
         f.write(xml)
     print("Patched AndroidManifest.xml with notifications, exact alarm, audio & location permissions.")

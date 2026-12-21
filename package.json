@@ -1,6 +1,6 @@
 {
   "name": "manarah-app",
-  "version": "7.2.0",
+  "version": "7.3.0",
   "private": true,
   "description": "تطبيق منارة v7.2 — تطبيق إسلامي مستقل 100% بدون تحويل لأي مواقع خارجية وبدون مفاتيح API + تحديث تلقائي OTA",
   "dependencies": {
