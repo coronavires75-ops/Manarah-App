@@ -319,7 +319,7 @@ async function searchArchiveBooks() {
   const box = document.getElementById('booksResults');
   box.innerHTML = '<div class="loader">⏳ جاري البحث في أرشيف الكتب الإسلامية...</div>';
   try {
-    const apiUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent('(' + smartQuery(q) + ') AND mediatype:texts AND language:(ara OR Arabic) AND -language:(per OR fas OR Persian OR urd OR Urdu)')}&fl[]=identifier,title,creator,downloads,language&sort[]=downloads+desc&rows=60&page=1&output=json`;
+    const apiUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent('(' + smartQuery(q) + ') AND mediatype:texts AND language:(ara OR Arabic) AND -language:(per OR fas OR Persian OR urd OR Urdu)')}&fl[]=identifier,title,creator,downloads,language&sort[]=downloads+desc&rows=60&page=${window.__bp || 1}&output=json`;
     const res = await fetch(apiUrl);
     const data = await res.json();
     const one = v => (Array.isArray(v) ? v[0] : v) || '';
@@ -351,13 +351,20 @@ async function searchArchiveBooks() {
           </div>
         </div>
       `;
-    }).join('');
+    }).join('') + `<div style="display:flex;gap:8px;justify-content:center;margin:12px 0">${(window.__bp || 1) > 1 ? '<button class="btn btn-sm btn-outline" onclick="bookPage(-1)">السابق</button>' : ''}<button class="btn btn-sm btn-gold" onclick="bookPage(1)">صفحة أخرى من الكتب</button></div>`;
   } catch (e) {
     box.innerHTML = '<div class="loader">⚠️ تعذر الاتصال بـ Archive.org حالياً — يمكنك تصفح فهرس الـ 218 كتاباً أدناه أوفلاين.</div>';
   }
 }
 
+function bookPage(d) {
+  window.__bp = Math.max(1, (window.__bp || 1) + d);
+  searchArchiveBooks();
+  document.getElementById('booksResults').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function openArchiveReader(identifier, title) {
+  try { localStorage.setItem('manarah_last_book', JSON.stringify({ identifier, title })); } catch (e) {}
   document.getElementById('modalTitle').textContent = '📖 ' + title;
   document.getElementById('modalToolbar').style.display = 'none';
   document.getElementById('modalBody').innerHTML = `
@@ -2912,4 +2919,25 @@ switchAzkarSub('sabah');
       alert('تمت الإضافة');
     } catch (e) { alert('تعذّرت الإضافة: تأكد من شكل الملف أو أن حجمه ليس كبيراً'); }
   };
+})();
+
+
+;(() => {
+  const tab = document.getElementById('tab-books');
+  if (!tab || document.getElementById('readShelf')) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'readShelf';
+  wrap.className = 'tool-box';
+  wrap.innerHTML = '<h3>📚 رف القراءة</h3><div class="chips" id="readChips" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>';
+  const cats = [['العقيدة','عقيدة التوحيد'],['التفسير','تفسير القرآن'],['الحديث','شرح الحديث'],['الفقه','الفقه'],['أصول الفقه','أصول الفقه'],['السيرة','السيرة النبوية'],['التاريخ','التاريخ الإسلامي'],['الرقائق','الزهد والرقائق'],['اللغة','النحو واللغة'],['التراجم','تراجم العلماء']];
+  const chips = wrap.querySelector('#readChips');
+  const mk = (t, f) => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = t; b.onclick = f; chips.append(b); };
+  try {
+    const last = JSON.parse(localStorage.getItem('manarah_last_book') || 'null');
+    if (last) mk('▶️ تابع القراءة: ' + last.title.slice(0, 24), () => openArchiveReader(last.identifier, last.title));
+  } catch (e) {}
+  cats.forEach(([t, q]) => mk(t, () => { window.__bp = 1; document.getElementById('bookSearchInput').value = q; searchArchiveBooks(); document.getElementById('booksResults').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+  tab.prepend(wrap);
+  const inp = document.getElementById('bookSearchInput');
+  if (inp) inp.addEventListener('input', () => { window.__bp = 1; });
 })();
