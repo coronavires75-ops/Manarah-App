@@ -3666,10 +3666,10 @@ switchAzkarSub('sabah');
 
 /* ===== مكتبات الكتب المدمجة داخل منارة (عرض بطاقات احترافي مع أغلفة + قارئ PDF عالي الدقة) ===== */
 window.EMBED_SITES = [
-  { name: 'مكتبة التراث الشاملة', ico: '🏛️', url: 'https://shamela.ws/categories', search: 'https://shamela.ws/search?q={q}', host: 'shamela.ws' },
+  { name: 'مكتبة التراث الشاملة', ico: '🏛️', url: 'https://shamela.ws/', search: 'https://shamela.ws/search?q={q}', host: 'shamela.ws' },
   { name: 'خزانة الكتب المصوّرة', ico: '📄', url: 'https://waqfeya.net/', search: 'https://waqfeya.net/search.php?q={q}', host: 'waqfeya.net' },
   { name: 'مكتبة هنداوي النصية', ico: '📖', url: 'https://www.hindawi.org/books/', search: 'https://www.hindawi.org/search/keyword/{q}/', host: 'hindawi.org' },
-  { name: 'دار الإسلام للكتب', ico: '🕌', url: 'https://islamhouse.com/ar/books/', search: 'https://islamhouse.com/ar/search?q={q}', host: 'islamhouse.com' },
+  { name: 'دار الإسلام للكتب', ico: '🕌', url: 'https://islamhouse.com/ar/', search: 'https://islamhouse.com/ar/search?q={q}', host: 'islamhouse.com' },
   { name: 'مكتبة طريق الإسلام', ico: '📚', url: 'https://ar.islamway.net/books', search: 'https://ar.islamway.net/search?query={q}&type=book', host: 'islamway.net' },
   { name: 'مكتبة الدرر العلمية', ico: '📜', url: 'https://dorar.net/feqhia', search: 'https://dorar.net/feqhia/search?q={q}', host: 'dorar.net' },
   { name: 'مكتبة الألوكة', ico: '✍️', url: 'https://www.alukah.net/library/', search: 'https://www.alukah.net/search/?q={q}', host: 'alukah.net' },
@@ -3943,7 +3943,7 @@ async function openEmbeddedSite(url, name, cfgObj) {
   openModal('readerModal');
 
   try {
-    const rawHtml = await siteFetch(url);
+    let rawHtml; try { rawHtml = await siteFetch(url); } catch (e1) { const rUrl = new URL('/', url).href; if (rUrl !== url) rawHtml = await siteFetch(rUrl); else throw e1; }
     const parsed = parseEmbeddedLibraryPage(rawHtml, url);
     const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     let out = searchBarHtml;
