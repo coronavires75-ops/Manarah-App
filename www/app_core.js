@@ -3022,10 +3022,64 @@ function siteToHtml(html, base) {
     if (/^(p|li|div|tr|blockquote|section|br)$/.test(tag)) return inner.trim() ? `<p class="story-para">${inner}</p>` : (tag === 'br' ? '<br>' : '');
     return inner;
   };
-  return walk(root).slice(0, 250000);
+  return walk(root).slice(0, 1500000);
+}
+
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve();
+  return new Promise((ok, no) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(); };
+    sc.onerror = no; document.head.append(sc);
+  });
+}
+
+async function openPdfReader(url, title) {
+  if (!/^https:\/\//.test(url)) return;
+  document.getElementById('modalTitle').textContent = '📄 ' + (title || 'كتاب');
+  document.getElementById('modalToolbar').style.display = 'none';
+  const body = document.getElementById('modalBody');
+  body.innerHTML = '<div class="loader">⏳ جاري تحميل الكتاب، قد يستغرق وقتاً للكتب الكبيرة...</div>';
+  openModal('readerModal');
+  try {
+    await loadPdfJs();
+    const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+    let data;
+    if (H) {
+      const r = await H.request({ url, method: 'GET', responseType: 'arraybuffer' });
+      if (r.status >= 400) throw 0;
+      data = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
+    } else {
+      const r = await fetch(url); if (!r.ok) throw 0;
+      data = new Uint8Array(await r.arrayBuffer());
+    }
+    const pdf = await window.pdfjsLib.getDocument({ data }).promise;
+    body.innerHTML = `<div class="meta" style="text-align:center">عدد الصفحات: ${pdf.numPages}</div>`;
+    const width = Math.min(body.clientWidth || 360, 900) - 8;
+    const obs = new IntersectionObserver(es => es.forEach(async en => {
+      if (!en.isIntersecting) return;
+      const box = en.target; obs.unobserve(box);
+      const page = await pdf.getPage(+box.dataset.n);
+      const vp0 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: (width / vp0.width) * (window.devicePixelRatio || 1) });
+      const cv = document.createElement('canvas');
+      cv.width = vp.width; cv.height = vp.height; cv.style.cssText = 'width:100%;display:block';
+      box.replaceChildren(cv);
+      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+    }), { root: null, rootMargin: '600px' });
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const box = document.createElement('div');
+      box.dataset.n = n; box.style.cssText = 'min-height:420px;margin:6px 0;background:#fff;border-radius:6px';
+      body.append(box); obs.observe(box);
+    }
+  } catch (e) {
+    body.innerHTML = '<div class="loader">تعذر فتح ملف الـ PDF (الملف كبير أو الموقع يمنع تحميله).</div>';
+  }
 }
 
 async function openEmbeddedSite(url, name) {
+  if (/\.pdf(\?|#|$)/i.test(url)) return openPdfReader(url, name);
   if (!/^https:\/\//.test(url)) return;
   if (name) siteHist.length = 0;
   siteHist.push(url);
@@ -3040,7 +3094,7 @@ async function openEmbeddedSite(url, name) {
     body.innerHTML = (siteHist.length > 1 ? '<button type="button" class="btn btn-sm btn-outline" id="siteBack">↩ رجوع</button>' : '') + html;
     const back = document.getElementById('siteBack');
     if (back) back.onclick = () => { siteHist.pop(); openEmbeddedSite(siteHist.pop()); };
-    body.querySelectorAll('.lnk').forEach(l => l.onclick = () => openEmbeddedSite(l.dataset.href));
+    body.querySelectorAll('.lnk').forEach(l => l.onclick = () => /\.pdf(\?|#|$)/i.test(l.dataset.href) ? openPdfReader(l.dataset.href, l.textContent) : openEmbeddedSite(l.dataset.href));
     body.scrollTop = 0;
   } catch (e) {
     siteHist.pop();
