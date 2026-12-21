@@ -964,7 +964,7 @@
         <div class="tool-box">
           <h3>🔔 منبّه الأذان والإقامة (يعمل في الخلفية)</h3>
           <div id="notifModeBadge" class="badge">⏳ جاري فحص وضع الإشعارات...</div>
-          <p class="meta">يستخدم إشعارات أندرويد المحلية (<code>LocalNotifications</code>) بملف أذان مدمج داخل التطبيق ليرن بدقة حتى والتطبيق مغلق تماماً.</p>
+          <p class="meta">يعمل بصوت أذان مدمج داخل التطبيق ليرن بدقة في موعد كل صلاة حتى والتطبيق مغلق تماماً.</p>
           <label class="tool-field">الإقامة بعد الأذان (بالدقائق)<input id="iqMin" class="tool-input" type="number" min="1" max="60" value="10"></label>
           <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;cursor:pointer;">
             <input id="iqEnableChk" type="checkbox" checked /> تفعيل تنبيه الإقامة بعد كل أذان
@@ -1230,17 +1230,6 @@
         <p class="section-sub">أدخل مفتاح <strong>Gemini API Key</strong> لتفعيل الباحث الشرعي وتلخيص الكتب والتفسير المقارن وتوليد السير الكاملة (يُحفظ محلياً على جهازك فقط).</p>
         <input id="apiKeyInput" class="input" type="password" style="width:100%;margin-bottom:12px;" placeholder="AIzaSy..." />
         <button class="btn btn-gold" style="width:100%;" onclick="saveApiKey()">💾 حفظ المفتاح</button>
-        <hr style="border:none;border-top:1px dashed var(--border);margin:16px 0;" />
-        <h4 style="font-size:0.96rem;margin-bottom:6px;color:var(--gold);">🔄 التحديثات التلقائية (OTA عبر GitHub)</h4>
-        <p class="meta" id="otaStatusText" style="margin-bottom:10px;">جاري فحص حالة الإصدار...</p>
-        <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;margin-bottom:10px;cursor:pointer;">
-          <input id="otaAutoReloadChk" type="checkbox" checked onchange="localStorage.setItem('manarah_ota_auto_apply', this.checked ? '1' : '0')" />
-          تطبيق التحديث الجديد تلقائياً فور فتح التطبيق
-        </label>
-        <div class="card-actions">
-          <button class="btn btn-sm btn-gold" onclick="if(window.checkManarahOtaUpdate) window.checkManarahOtaUpdate(true)">🔄 فحص التحديثات الآن</button>
-          <button class="btn btn-sm btn-outline" onclick="if(window.resetManarahOta) window.resetManarahOta()">↩️ استعادة النسخة الأساسية</button>
-        </div>
 
       </div>
     </div>
