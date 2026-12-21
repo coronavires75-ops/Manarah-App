@@ -1,8 +1,8 @@
 {
   "name": "manarah-app",
-  "version": "7.0.0",
+  "version": "7.1.0",
   "private": true,
-  "description": "تطبيق منارة v7 — الموسوعة الإسلامية الشاملة مع التحديث التلقائي المباشر (OTA) وإشعارات الأذان في الخلفية",
+  "description": "تطبيق منارة v7.1 — الموسوعة الإسلامية الشاملة بدون مفاتيح API + تحديث تلقائي OTA + أذان بالخلفية",
   "dependencies": {
     "@capacitor/android": "^6.1.2",
     "@capacitor/app": "^6.0.1",

@@ -135,9 +135,9 @@
 
   window.checkManarahOtaUpdate = async function (manual) {
     if (location.hostname.endsWith('github.io')) {
-      window.MANARAH_OTA_STATE.statusNote = 'تعمل مباشرة على أحدث نسخة ويب ✅';
+      window.MANARAH_OTA_STATE.statusNote = 'تعمل مباشرة على أحدث نسخة ويب من GitHub Pages ✅';
       window.refreshOtaStatusUI();
-      if (manual) alert('✅ أنت تتصفح أحدث نسخة مباشرة Pages.');
+      if (manual) alert('✅ أنت تتصفح أحدث نسخة مباشرة من GitHub Pages.');
       return;
     }
     if (!navigator.onLine) {
@@ -148,14 +148,14 @@
     }
 
     try {
-      window.MANARAH_OTA_STATE.statusNote = '⏳ جاري فحص التحديثات...';
+      window.MANARAH_OTA_STATE.statusNote = '⏳ جاري فحص التحديثات من GitHub...';
       window.refreshOtaStatusUI();
 
       const mRes = await fetch(`${OTA_BASE_URL}ota-manifest.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!mRes.ok) {
         window.MANARAH_OTA_STATE.statusNote = 'بانتظار تفعيل GitHub Pages لأول مرة على المستودع.';
         window.refreshOtaStatusUI();
-        if (manual) alert('ℹ️ لم يتم نشر ملف التحديث بعد — تأكد من تفعيل Pages في إعدادات المستودع.');
+        if (manual) alert('ℹ️ لم يتم نشر ملف التحديث على GitHub Pages بعد — تأكد من تفعيل Pages في إعدادات المستودع.');
         return;
       }
 
@@ -206,9 +206,9 @@
         }
       } else if (autoApply && !sessionStorage.getItem('manarah_ota_reloaded_once')) {
         // Show clear banner with instant apply button (and auto-apply on next open without interrupting user)
-        showOtaBanner("✨ يتوفر تحديث جديد لتطبيق منارة!");
+        showOtaBanner(`✨ تم تحميل تحديث جديد (${payload.version}) تلقائياً!`);
       } else {
-        showOtaBanner("✨ يتوفر تحديث جديد لتطبيق منارة!");
+        showOtaBanner(`✨ تم تحميل تحديث جديد (${payload.version}) تلقائياً!`);
       }
     } catch (err) {
       window.MANARAH_OTA_STATE.statusNote = 'تعمل النسخة المحلية بنجاح (سيُعاد الفحص عند استقرار الإنترنت).';
@@ -220,7 +220,7 @@
   async function bootManarah() {
     // 1. Live Web on GitHub Pages: always load fresh files directly from server
     if (location.hostname.endsWith('github.io')) {
-      window.MANARAH_OTA_STATE.statusNote = 'نسخة ويب حية ✅';
+      window.MANARAH_OTA_STATE.statusNote = 'نسخة ويب حية من GitHub Pages ✅';
       await loadBundledScripts();
       return;
     }

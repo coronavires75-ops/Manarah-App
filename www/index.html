@@ -549,7 +549,7 @@
           </div>
         </div>
         <div class="top-actions">
-          <button class="icon-btn" onclick="openSettingsModal()">⚙️ API</button>
+          <button class="icon-btn" onclick="openSettingsModal()">⚙️ التحديثات</button>
           <button class="icon-btn" id="themeBtn" onclick="toggleTheme()">🌙 ليلي</button>
         </div>
       </div>
@@ -569,7 +569,7 @@
     <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">🏠 يومك</button>
     <button class="nav-btn" data-tab="sites" onclick="switchTab('sites')">🌐 المواقع والبحث</button>
     <button class="nav-btn" data-tab="books" onclick="switchTab('books')">📚 مكتبة الكتب (+218)</button>
-    <button class="nav-btn" data-tab="ai" onclick="switchTab('ai')">✨ الباحث الذكي</button>
+    <button class="nav-btn" data-tab="ai" onclick="switchTab('ai')">🔎 الباحث الشرعي</button>
     <button class="nav-btn" data-tab="quran" onclick="switchTab('quran')">📖 القرآن الكريم</button>
     <button class="nav-btn" data-tab="hadith" onclick="switchTab('hadith')">📜 موسوعة الحديث</button>
     <button class="nav-btn" data-tab="stories" onclick="switchTab('stories')">🛡️ سير الصحابة والأنبياء</button>
@@ -618,7 +618,7 @@
         <button class="shortcut-tile" onclick="jumpToTool('radioToolCard')"><span class="s-ico">📻</span>إذاعات القرآن</button>
         <button class="shortcut-tile" onclick="jumpToTool('cardGenToolCard')"><span class="s-ico">🎨</span>بطاقة مشاركة</button>
         <button class="shortcut-tile" onclick="jumpToTool('quizToolCard')"><span class="s-ico">🧠</span>اختبر معلوماتك</button>
-        <button class="shortcut-tile" onclick="switchTab('ai')"><span class="s-ico">✨</span>الباحث الذكي</button>
+        <button class="shortcut-tile" onclick="switchTab('ai')"><span class="s-ico">🔎</span>الباحث الشرعي</button>
       </div>
 
       <!-- Last Read + Khatmah Quick Card -->
@@ -698,7 +698,7 @@
         <div id="federatedResultsArea" style="display:none;" class="fed-box">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
             <h3 id="fedSearchHeading" class="section-title" style="margin:0;"></h3>
-            <button class="btn btn-sm btn-gold" onclick="synthesizeQueryWithAI()">✨ اجمع ولخّص الإجابة بالذكاء الاصطناعي</button>
+            <button class="btn btn-sm btn-gold" onclick="synthesizeQueryWithAI()">🔎 بحث موسوعي شامل (آيات وكتب وفتاوى)</button>
           </div>
           <div id="fedLocalMatches"></div>
           <h4 style="margin:14px 0 8px;font-size:0.96rem;">🌐 نتائج البحث المباشر داخل كبرى المواقع الإسلامية:</h4>
@@ -741,7 +741,7 @@
 
       <div class="card">
         <h2 class="section-title">🏛️ فهرس وموسوعة أمهات الكتب الإسلامية (<span id="catalogCountBadge">218</span> كتاباً عبر 14 قسماً)</h2>
-        <p class="section-sub">أضخم فهرس مصنف لمؤلفات ابن القيم، وابن الجوزي، وابن تيمية، والتفسير، والحديث، والفقه، والعقيدة، والسيرة، والتاريخ، والرقائق — اضغط على أي كتاب لقراءته في الأرشيف أو تلخيصه بالذكاء الاصطناعي.</p>
+        <p class="section-sub">أضخم فهرس مصنف لمؤلفات ابن القيم، وابن الجوزي، وابن تيمية، والتفسير، والحديث، والفقه، والعقيدة، والسيرة، والتاريخ، والرقائق — اضغط على أي كتاب لقراءته في الأرشيف أو عرض بطاقته المرجعية والكتب المرتبطة به.</p>
         <div class="search-row">
           <input id="catalogFilterInput" class="input" type="text" placeholder="ابحث في الـ 218 كتاباً بالعنوان أو اسم المؤلف أو الموضوع..." oninput="renderBooksCatalog()" />
         </div>
@@ -752,11 +752,11 @@
       </div>
     </section>
 
-    <!-- 3. AI RESEARCHER -->
+    <!-- 3. COMPREHENSIVE ISLAMIC RESEARCHER (ZERO API KEY) -->
     <section id="tab-ai" class="tab-section">
       <div class="card">
-        <h2 class="section-title">✨ الباحث الشرعي الذكي (بمرجعية المواقع وأمهات الكتب)</h2>
-        <p class="section-sub">اسأل بالعامية أو الفصحى لتحصل على الإجابة الموثقة بالأدلة وأقوال المذاهب الأربعة وفتاوى إسلام ويب وابن باز وابن عثيمين.</p>
+        <h2 class="section-title">🔎 الباحث الشرعي والموسوعي الشامل (بدون مفتاح — فوري وموثّق)</h2>
+        <p class="section-sub">ابحث بالعامية أو الفصحى في كامل قواعد البيانات المدمجة (الفتاوى والمسائل، أمهات الكتب الـ 218، السير والأدلة العملية، الأذكار) + البحث الحي في آيات القرآن الكريم والمصادر الرسمية الموثوقة بدون الحاجة لأي مفتاح.</p>
         <div class="chips" id="aiModeChips">
           <button class="chip active" data-mode="شامل" onclick="selectAiMode(this)">شامل</button>
           <button class="chip" data-mode="فقه وفتوى" onclick="selectAiMode(this)">فقه وفتوى</button>
@@ -764,24 +764,26 @@
           <button class="chip" data-mode="حديث وتخريج" onclick="selectAiMode(this)">حديث وتخريج</button>
           <button class="chip" data-mode="تفسير قرآن" onclick="selectAiMode(this)">تفسير قرآن</button>
           <button class="chip" data-mode="تاريخ وسير" onclick="selectAiMode(this)">تاريخ وسير</button>
-          <button class="chip" data-mode="تلخيص كتب" onclick="selectAiMode(this)">تلخيص كتب</button>
+          <button class="chip" data-mode="بحث كتب" onclick="selectAiMode(this)">أمهات الكتب</button>
         </div>
-        <textarea id="aiInput" class="input" rows="3" style="width:100%;margin-bottom:10px;" placeholder="مثال بالعامية: ينفع أجمع الصلاة وأنا مسافر؟ أو لخّص لي كتاب صيد الخاطر لابن الجوزي..."></textarea>
+        <textarea id="aiInput" class="input" rows="2" style="width:100%;margin-bottom:10px;" placeholder="مثال بالعامية أو الفصحى: ينفع أجمع الصلاة وأنا مسافر؟ / فوائد البنك / الداء والدواء / خالد بن الوليد / نصاب الزكاة..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();askAI();}"></textarea>
         <div class="search-row">
-          <button class="btn btn-gold" onclick="askAI()">🔎 ابحث وأجب الآن</button>
+          <button class="btn btn-gold" onclick="askAI()">🔎 ابحث في الموسوعة الآن</button>
           <button class="btn btn-outline" onclick="startVoiceInput()">🎙️ سؤال صوتي</button>
-          <button class="btn btn-outline" onclick="openSettingsModal()">🔑 إعداد مفتاح API</button>
+          <button class="btn btn-outline" onclick="document.getElementById('aiInput').value='';document.getElementById('aiResponseBox').style.display='none';">🧹 مسح</button>
         </div>
         <div class="chips">
-          <button class="chip" onclick="fillAndAsk('ينفع أجمع وأقصر الصلاة وأنا مسافر؟')">ينفع أجمع الصلاة وأنا مسافر؟</button>
-          <button class="chip" onclick="fillAndAsk('نسيت ركعة في الصلاة أعمل إيه؟')">نسيت ركعة في الصلاة أعمل إيه؟</button>
-          <button class="chip" onclick="fillAndAsk('لخص لي كتاب الداء والدواء لابن القيم وأهم فوائده')">تلخيص الداء والدواء</button>
-          <button class="chip" onclick="fillAndAsk('ما صحة حديث اطلبوا العلم ولو في الصين؟')">تخريج حديث</button>
+          <button class="chip" onclick="fillAndAsk('ينفع أجمع وأقصر الصلاة وأنا مسافر')">جمع وقصر المسافر</button>
+          <button class="chip" onclick="fillAndAsk('نسيت ركعة في الصلاة سجود السهو')">نسيت ركعة في الصلاة</button>
+          <button class="chip" onclick="fillAndAsk('حكم فوائد البنوك والربا')">فوائد البنوك</button>
+          <button class="chip" onclick="fillAndAsk('الداء والدواء ابن القيم')">كتاب الداء والدواء</button>
+          <button class="chip" onclick="fillAndAsk('صحة حديث اطلبوا العلم ولو في الصين')">تخريج حديث</button>
+          <button class="chip" onclick="fillAndAsk('شروط التوبة النصوح')">شروط التوبة</button>
         </div>
-        <div id="aiResponseBox" style="display:none;">
-          <div id="aiResponseContent" class="ai-output"></div>
-          <div class="card-actions" style="margin-top:10px;">
-            <button class="btn btn-sm btn-outline" onclick="copyText(document.getElementById('aiResponseContent').innerText)">📋 نسخ الإجابة</button>
+        <div id="aiResponseBox" style="display:none;margin-top:14px;">
+          <div id="aiResponseContent"></div>
+          <div class="card-actions" style="margin-top:12px;">
+            <button class="btn btn-sm btn-outline" onclick="copyText(document.getElementById('aiResponseContent').innerText)">📋 نسخ ملخص النتائج</button>
             <button class="btn btn-sm btn-gold" onclick="saveCurrentAiAnswer()">🔖 حفظ في المحفوظات</button>
           </div>
         </div>
@@ -891,10 +893,10 @@
     <section id="tab-stories" class="tab-section">
       <div class="card">
         <h2 class="section-title">🛡️ سير الصحابة وقصص الأنبياء (19 قصة كاملة مفصّلة)</h2>
-        <p class="section-sub">اقرأ السير الكاملة بفصول سردية داخل القارئ الكتابي (نهاري / ورقي / ليلي)، أو اطلب توليد سيرة كاملة لأي صحابي أو نبي وحفظها.</p>
+        <p class="section-sub">اقرأ السير الكاملة بفصول سردية داخل القارئ الكتابي (نهاري / ورقي / ليلي)، أو ابحث عن سيرة أي صحابي أو نبي أو عالم في السير المدمجة وموسوعة تراجم وسير أعلام النبلاء.</p>
         <div class="search-row">
           <input id="customStoryInput" class="input" type="text" placeholder="اكتب اسم أي صحابي أو نبي أو عالم (مثال: سعد بن أبي وقاص، صلاح الدين)..." />
-          <button class="btn btn-gold" onclick="generateCustomStory()">📖 اقرأ سيرته الكاملة</button>
+          <button class="btn btn-gold" onclick="generateCustomStory()">🔍 ابحث عن سيرته</button>
         </div>
         <div class="chips" id="storyCatChips">
           <button class="chip active" onclick="filterStories('all', this)">الكل</button>
@@ -964,7 +966,7 @@
         <div class="tool-box">
           <h3>🔔 منبّه الأذان والإقامة (يعمل في الخلفية)</h3>
           <div id="notifModeBadge" class="badge">⏳ جاري فحص وضع الإشعارات...</div>
-          <p class="meta">يعمل بصوت أذان مدمج داخل التطبيق ليرن بدقة في موعد كل صلاة حتى والتطبيق مغلق تماماً.</p>
+          <p class="meta">يستخدم إشعارات أندرويد المحلية (<code>LocalNotifications</code>) بملف أذان مدمج داخل التطبيق ليرن بدقة حتى والتطبيق مغلق تماماً.</p>
           <label class="tool-field">الإقامة بعد الأذان (بالدقائق)<input id="iqMin" class="tool-input" type="number" min="1" max="60" value="10"></label>
           <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;cursor:pointer;">
             <input id="iqEnableChk" type="checkbox" checked /> تفعيل تنبيه الإقامة بعد كل أذان
@@ -1192,7 +1194,7 @@
     <button class="active" data-tab="home" onclick="switchTab('home')"><span class="ico">🏠</span>يومك</button>
     <button data-tab="sites" onclick="switchTab('sites')"><span class="ico">🌐</span>المواقع</button>
     <button data-tab="books" onclick="switchTab('books')"><span class="ico">📚</span>الكتب</button>
-    <button data-tab="ai" onclick="switchTab('ai')"><span class="ico">✨</span>الباحث</button>
+    <button data-tab="ai" onclick="switchTab('ai')"><span class="ico">🔎</span>الباحث</button>
     <button data-tab="quran" onclick="switchTab('quran')"><span class="ico">📖</span>القرآن</button>
     <button data-tab="hadith" onclick="switchTab('hadith')"><span class="ico">📜</span>الحديث</button>
     <button data-tab="stories" onclick="switchTab('stories')"><span class="ico">🛡️</span>السير</button>
@@ -1219,18 +1221,38 @@
     </div>
   </div>
 
-  <!-- Settings Modal (Gemini API Key) -->
+  <!-- Settings & Auto-Update Modal (Zero API Keys) -->
   <div id="settingsModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('settingsModal')">
-    <div class="modal" style="max-width:520px;">
+    <div class="modal" style="max-width:540px;">
       <div class="modal-header">
-        <h3>⚙️ إعدادات الباحث الذكي (Gemini API)</h3>
+        <h3>⚙️ الإعدادات والتحديثات التلقائية (منارة)</h3>
         <button class="icon-btn" onclick="closeModal('settingsModal')">✕</button>
       </div>
       <div class="modal-body">
-        <p class="section-sub">أدخل مفتاح <strong>Gemini API Key</strong> لتفعيل الباحث الشرعي وتلخيص الكتب والتفسير المقارن وتوليد السير الكاملة (يُحفظ محلياً على جهازك فقط).</p>
-        <input id="apiKeyInput" class="input" type="password" style="width:100%;margin-bottom:12px;" placeholder="AIzaSy..." />
-        <button class="btn btn-gold" style="width:100%;" onclick="saveApiKey()">💾 حفظ المفتاح</button>
-
+        <div class="fed-box" style="margin-bottom:14px;">
+          <h4 style="font-size:0.98rem;margin-bottom:6px;color:var(--gold);">🔄 التحديثات التلقائية المباشرة (OTA عبر GitHub)</h4>
+          <p class="meta" id="otaStatusText" style="margin-bottom:10px;">جاري فحص حالة الإصدار...</p>
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;margin-bottom:10px;cursor:pointer;">
+            <input id="otaAutoReloadChk" type="checkbox" checked onchange="localStorage.setItem('manarah_ota_auto_apply', this.checked ? '1' : '0')" />
+            تطبيق التحديث الجديد تلقائياً عند توفره
+          </label>
+          <div class="card-actions">
+            <button class="btn btn-sm btn-gold" onclick="if(window.checkManarahOtaUpdate) window.checkManarahOtaUpdate(true)">🔄 فحص التحديثات الآن</button>
+            <button class="btn btn-sm btn-outline" onclick="if(window.resetManarahOta) window.resetManarahOta()">↩️ استعادة النسخة الأساسية</button>
+          </div>
+        </div>
+        <div class="tool-box" style="box-shadow:none;">
+          <h4 style="font-size:0.95rem;color:var(--gold);">📦 موسوعة منارة تعمل بالكامل بدون أي مفاتيح API</h4>
+          <p class="meta">جميع أدوات البحث والفتاوى الأوفلاين والكتب والتفاسير المقارنة والأحاديث والسير والأذان في الخلفية تعمل مجاناً وبشكل مباشر وموثّق من أمهات الكتب والمصادر الرسمية دون الحاجة لأي مفتاح أو اشتراك.</p>
+          <div class="stats-bar" style="margin-top:4px;">
+            <span class="badge">🌐 65 موقعاً موثقاً</span>
+            <span class="badge">📚 218 كتاباً مرجعياً</span>
+            <span class="badge">⚖️ 72 مسألة أوفلاين</span>
+            <span class="badge">🛡️ 19 سيرة كاملة</span>
+            <span class="badge">📻 12 إذاعة مباشرة</span>
+            <span class="badge">🧠 30 سؤالاً</span>
+          </div>
+        </div>
       </div>
     </div>
   </div>
