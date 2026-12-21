@@ -294,7 +294,7 @@ function renderBooksCatalog() {
         <p class="meta">${b.d}</p>
       </div>
       <div class="card-actions">
-        <button class="btn btn-sm" onclick="searchBookFromCatalog('${escapeJs(b.t)}')">📖 اقرأ في الأرشيف</button>
+        <button class="btn btn-sm btn-gold" onclick="openBookDirectPdf('${escapeJs(b.t)}', '${escapeJs(b.a)}')">📄 اقرأ PDF الآن</button>
         <button class="btn btn-sm btn-gold" onclick="summarizeBookAI('${escapeJs(b.t)}', '${escapeJs(b.a)}')">📋 بطاقة الكتاب</button>
         <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب مرجعي', '${escapeJs(b.t)}', '${escapeJs('المؤلف: ' + b.a + '\\nالقسم: ' + b.c + '\\n' + b.d)}')">🔖</button>
       </div>
@@ -308,11 +308,122 @@ function renderBooksCatalog() {
   ` : '';
 }
 
+/* =================== PDF-FIRST BOOK ENGINE + OFFLINE PDF CACHE (IndexedDB) =================== */
+const PDF_IDB_NAME = 'manarah_pdf_books_db';
+const PDF_IDB_STORE = 'pdfs';
+
+function openPdfCacheDb() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no_idb'));
+    const req = indexedDB.open(PDF_IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(PDF_IDB_STORE)) {
+        req.result.createObjectStore(PDF_IDB_STORE);
+      }
+    };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+async function getCachedPdf(key) {
+  try {
+    const db = await openPdfCacheDb();
+    return await new Promise(res => {
+      const r = db.transaction(PDF_IDB_STORE, 'readonly').objectStore(PDF_IDB_STORE).get(key);
+      r.onsuccess = () => res(r.result || null);
+      r.onerror = () => res(null);
+    });
+  } catch (e) { return null; }
+}
+
+async function saveCachedPdf(key, obj) {
+  try {
+    const db = await openPdfCacheDb();
+    await new Promise(res => {
+      const r = db.transaction(PDF_IDB_STORE, 'readwrite').objectStore(PDF_IDB_STORE).put(obj, key);
+      r.onsuccess = () => res();
+      r.onerror = () => res();
+    });
+    return true;
+  } catch (e) { return false; }
+}
+
+async function fetchArchivePdfList(identifier) {
+  const r = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`);
+  if (!r.ok) return [];
+  const meta = await r.json();
+  const files = (meta && Array.isArray(meta.files)) ? meta.files : [];
+  return files
+    .filter(f => f && f.name && /\.pdf$/i.test(f.name) && !/_text\.pdf$/i.test(f.name))
+    .sort((a, b) => (Number(a.size || 0) - Number(b.size || 0)))
+    .map(f => ({
+      name: f.name,
+      sizeMB: f.size ? (Number(f.size) / 1048576).toFixed(1) : '',
+      url: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(f.name).replace(/%2F/g, '/')}`
+    }));
+}
+
+async function openBookDirectPdf(title, author) {
+  const cleanTitle = String(title || '').replace(/\(.*?\)|\[.*?\]/g, '').trim();
+  const cacheKey = 'pdf_' + normalizeAr(cleanTitle).slice(0, 60);
+
+  document.getElementById('modalTitle').textContent = '📄 ' + cleanTitle;
+  document.getElementById('modalToolbar').style.display = 'none';
+  const body = document.getElementById('modalBody');
+  body.innerHTML = '<div class="loader">⏳ جاري تجهيز نسخة الـ PDF الكاملة للكتاب...</div>';
+  openModal('readerModal');
+
+  const cached = await getCachedPdf(cacheKey);
+  if (cached && cached.bytes) {
+    return openPdfReader(cached.url || '', cleanTitle, cached.bytes, cacheKey);
+  }
+
+  if (!navigator.onLine) {
+    body.innerHTML = '<div class="loader">⚠️ أنت غير متصل بالإنترنت — اتصل بالنت مرة واحدة واحفظ الكتاب PDF ليفتح معك أوفلاين دائماً.</div>';
+    return;
+  }
+
+  try {
+    const E = encodeURIComponent;
+    const authorWord = author ? String(author).replace(/الإمام|الحافظ|الشيخ|د\.|ابن /g, '').trim().split(/\s+/)[0] : '';
+    const queries = [
+      `(${smartQuery(cleanTitle)}) AND mediatype:texts AND format:("Text PDF" OR "Additional Text PDF" OR "Image Container PDF") AND NOT access-restricted-item:true`,
+      `(${smartQuery(cleanTitle + (authorWord ? ' ' + authorWord : ''))}) AND mediatype:texts AND NOT access-restricted-item:true`
+    ];
+
+    let docs = [];
+    for (const qStr of queries) {
+      const res = await fetch(`https://archive.org/advancedsearch.php?q=${E(qStr)}&fl[]=identifier,title,creator&sort[]=downloads+desc&rows=8&output=json`);
+      if (!res.ok) continue;
+      const d = await res.json();
+      docs = (d && d.response && d.response.docs) ? d.response.docs : [];
+      if (docs.length) break;
+    }
+
+    if (!docs.length) {
+      body.innerHTML = `<div class="fed-box" style="text-align:center;">
+        <p class="meta" style="margin-bottom:10px;">⚠️ لم يُعثر على نسخة PDF تلقائية بهذا الاسم الدقيق — جرّب البحث باسم مختصر:</p>
+        <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');quickSearchBook('${escapeJs(cleanTitle.split(/\s+/).slice(0, 3).join(' '))}')">🔍 ابحث عن نسخ أخرى للكتاب</button>
+      </div>`;
+      return;
+    }
+
+    for (const doc of docs.slice(0, 4)) {
+      const pdfs = await fetchArchivePdfList(doc.identifier);
+      if (pdfs.length) {
+        return openPdfReader(pdfs[0].url, cleanTitle, null, cacheKey, pdfs, doc.identifier);
+      }
+    }
+
+    openArchiveReader(docs[0].identifier, cleanTitle);
+  } catch (e) {
+    body.innerHTML = '<div class="loader">⚠️ تعذّر الاتصال بأرشيف الكتب الآن — تأكد من الإنترنت وأعد المحاولة.</div>';
+  }
+}
+
 function searchBookFromCatalog(title) {
-  const cleanTitle = title.replace(/\(.*?\)/g, '').trim();
-  document.getElementById('bookSearchInput').value = cleanTitle;
-  searchArchiveBooks();
-  document.getElementById('booksResults').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  openBookDirectPdf(title, '');
 }
 
 function quickSearchBook(q) {
@@ -327,7 +438,7 @@ async function searchArchiveBooks() {
   const pg = window.__bp || 1;
   const box = document.getElementById('booksResults');
   if (!box) return;
-  box.innerHTML = '<div class="loader">⏳ جاري البحث في المكتبات العربية المفتوحة...</div>';
+  box.innerHTML = '<div class="loader">⏳ جاري البحث عن الكتب الكاملة (PDF)...</div>';
 
   const one = v => (Array.isArray(v) ? v[0] : v) || '';
   const ar = t => /[\u0621-\u064A]/.test(t) && !/[\u067E\u0686\u0698\u06AF\u06A9\u06CC\u06C0]/.test(t);
@@ -335,65 +446,37 @@ async function searchArchiveBooks() {
   const get = u => fetch(u).then(r => { if (!r.ok) throw 0; return r.json(); });
   const E = encodeURIComponent;
 
-  // Exclude borrow-only/restricted Archive.org items so EVERY result is 100% freely readable!
-  const freeFilter = ' AND mediatype:texts AND NOT access-restricted-item:true';
-  const sq = E('(' + smartQuery(q) + ')' + freeFilter);
+  const pdfFilter = ' AND mediatype:texts AND format:("Text PDF" OR "Additional Text PDF" OR "Image Container PDF") AND NOT access-restricted-item:true';
+  const anyFreeFilter = ' AND mediatype:texts AND NOT access-restricted-item:true';
 
-  const arch = lang => get(`https://archive.org/advancedsearch.php?q=${sq}${lang ? E(' AND language:(ara OR Arabic)') : ''}&fl[]=identifier,title,creator,language&sort[]=downloads+desc&rows=24&page=${pg}&output=json`)
+  const arch = (filterStr, lang) => get(`https://archive.org/advancedsearch.php?q=${E('(' + smartQuery(q) + ')' + filterStr)}${lang ? E(' AND language:(ara OR Arabic)') : ''}&fl[]=identifier,title,creator,language&sort[]=downloads+desc&rows=25&page=${pg}&output=json`)
     .then(d => (d.response && d.response.docs ? d.response.docs : []).map(x => ({
-      src: '📄 كتاب مصوّر + PDF',
-      priority: 2,
+      src: '📄 كتاب كامل PDF',
       id: x.identifier,
       title: one(x.title),
       by: one(x.creator),
-      lang: [].concat(x.language || []).join(' '),
-      open: `openArchiveReader('${escapeJs(x.identifier)}','TITLE')`
+      lang: [].concat(x.language || []).join(' ')
     })));
 
-  const jobs = [
-    // 1. Arabic Wikisource (Instant Clean Full Arabic Text!)
-    get(`https://ar.wikisource.org/w/api.php?action=query&list=search&srsearch=${E(q)}&srlimit=12&sroffset=${(pg - 1) * 12}&format=json&origin=*`)
-      .then(d => ((d.query && d.query.search) || []).map(x => ({
-        src: '📝 نص عربي كامل فوري',
-        priority: 1,
-        id: x.title,
-        title: x.title,
-        by: '',
-        lang: 'ara',
-        open: `openWikiText('TITLE')`
-      }))),
-    // 2. Archive.org Free Arabic PDFs & Scans
-    arch(true),
-    arch(false),
-    // 3. Google Books Embeddable Previews
-    get(`https://www.googleapis.com/books/v1/volumes?q=${E(q)}&langRestrict=ar&printType=books&maxResults=12&startIndex=${(pg - 1) * 12}`)
-      .then(d => (d.items || []).filter(x => x.accessInfo && x.accessInfo.viewability !== 'NO_PAGES' && x.accessInfo.embeddable)
-        .map(x => ({
-          src: '📖 معاينة كتاب',
-          priority: 3,
-          id: x.id,
-          title: x.volumeInfo.title,
-          by: (x.volumeInfo.authors || []).join('، '),
-          lang: x.volumeInfo.language,
-          open: `openGoogleBook('${escapeJs(x.id)}','TITLE')`
-        })))
-  ];
+  const res = await Promise.allSettled([
+    arch(pdfFilter, true),
+    arch(pdfFilter, false),
+    arch(anyFreeFilter, true)
+  ]);
 
-  const res = await Promise.allSettled(jobs);
   const seen = new Set();
   const items = res.flatMap(r => r.status === 'fulfilled' ? r.value : []).filter(x => {
     const lang = String(x.lang || '').toLowerCase();
     if (!x.title || !ar(x.title + ' ' + x.by) || /per|fas|persian|urd|urdu/.test(lang)) return false;
-    const k = x.src + normalizeAr(x.title).slice(0, 35);
-    if (seen.has(k)) return false;
-    seen.add(k);
+    if (seen.has(x.id)) return false;
+    seen.add(x.id);
     return true;
-  }).sort((a, b) => a.priority - b.priority).slice(0, 36);
+  }).slice(0, 32);
 
   if (!items.length) {
     box.innerHTML = res.every(r => r.status === 'rejected')
-      ? '<div class="loader">⚠️ تعذر الاتصال بالمكتبات، تأكد من اتصال الإنترنت.</div>'
-      : '<div class="loader">لم يتم العثور على كتب عربية مطابقة — جرّب اسم الكتاب مختصراً (مثال: «الرحيق المختوم» أو «الداء والدواء»).</div>';
+      ? '<div class="loader">⚠️ تعذر الاتصال بالمكتبة، تأكد من اتصال الإنترنت.</div>'
+      : '<div class="loader">لم يتم العثور على كتب PDF مطابقة — جرّب اسم الكتاب مختصراً (مثال: «الرحيق المختوم» أو «الداء والدواء»).</div>';
     return;
   }
 
@@ -405,50 +488,11 @@ async function searchArchiveBooks() {
         ${x.by ? `<div class="meta">✍️ ${esc(x.by)}</div>` : ''}
       </div>
       <div class="card-actions">
-        <button class="btn btn-sm btn-gold" onclick="${x.open.replace('TITLE', () => escapeJs(x.title))}">📖 افتح واقرأ الآن</button>
-        <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب من المكتبة', '${escapeJs(x.title)}', '${escapeJs(x.src + (x.by ? ' — ' + x.by : ''))}')">🔖 حفظ</button>
+        <button class="btn btn-sm btn-gold" onclick="openArchiveReader('${escapeJs(x.id)}', '${escapeJs(x.title)}')">📄 افتح واقرأ PDF</button>
+        <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب PDF', '${escapeJs(x.title)}', '${escapeJs('معرّف الكتاب: ' + x.id + (x.by ? ' — المؤلف: ' + x.by : ''))}')">🔖 حفظ</button>
       </div>
     </div>`).join('') +
-    `<div style="grid-column:1/-1;display:flex;gap:8px;justify-content:center;margin:10px 0">${pg > 1 ? '<button class="btn btn-sm btn-outline" onclick="bookPage(-1)">السابق</button>' : ''}<button class="btn btn-sm btn-gold" onclick="bookPage(1)">صفحة أخرى من الكتب ⬅️</button></div>`;
-}
-
-function openGoogleBook(id, title) {
-  document.getElementById('modalTitle').textContent = '📖 ' + title;
-  document.getElementById('modalToolbar').style.display = 'none';
-  document.getElementById('modalBody').innerHTML = `<iframe src="https://books.google.com/books?id=${encodeURIComponent(id)}&output=embed" style="width:100%;height:72vh;border:0;border-radius:12px;background:#fff"></iframe>`;
-  openModal('readerModal');
-}
-
-async function openWikiText(title) {
-  document.getElementById('modalTitle').textContent = '📖 ' + title;
-  document.getElementById('modalToolbar').style.display = 'flex';
-  const body = document.getElementById('modalBody');
-  body.innerHTML = '<div class="loader">⏳ جاري تحميل النص العربي الكامل داخل «منارة»...</div>';
-  openModal('readerModal');
-  try {
-    const ch = await fetchWikisourceChapterExact(title);
-    if (!ch || !ch.extract) {
-      const subLinks = await extractWikisourceIndexLinks(title);
-      if (subLinks.length) {
-        activeClassicalChapters = subLinks;
-        body.innerHTML = `<div class="fed-box" style="margin-bottom:10px;"><strong style="color:var(--gold);">📑 فصول الكتاب (${subLinks.length} فصلاً — اختر للقراءة):</strong></div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;">
-            ${subLinks.map((t, i) => `<button type="button" class="chip" style="text-align:right;white-space:normal;border-radius:10px;padding:8px 10px;" onclick="openClassicalChapterReader(${i})">📖 ${t.includes('/') ? t.split('/').slice(1).join(' — ') : t}</button>`).join('')}
-          </div>`;
-        return;
-      }
-      throw 0;
-    }
-    const paras = ch.extract.split(/\n+/).filter(p => p.trim().length > 2);
-    body.innerHTML = `<div style="margin-bottom:10px;"><span class="badge">📝 نص كامل — ${ch.words.toLocaleString('ar-EG')} كلمة (محفوظ أوفلاين)</span></div>` +
-      paras.map(p => p.startsWith('==')
-        ? `<h4 class="chapter-title">${p.replace(/=+/g, '').trim()}</h4>`
-        : `<p class="story-para" style="font-size:${readerFontSize}px;">${p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`
-      ).join('');
-    document.getElementById('modalSaveBtn').onclick = () => saveItem('كتاب نصي', title, ch.extract.slice(0, 15000));
-  } catch (e) {
-    body.innerHTML = '<div class="loader">⚠️ تعذّر تحميل هذا النص — جرّب نسخة أخرى من الكتاب.</div>';
-  }
+    `<div style="grid-column:1/-1;display:flex;gap:8px;justify-content:center;margin:10px 0">${pg > 1 ? '<button class="btn btn-sm btn-outline" onclick="bookPage(-1)">السابق</button>' : ''}<button class="btn btn-sm btn-gold" onclick="bookPage(1)">المزيد من الكتب ⬅️</button></div>`;
 }
 
 function bookPage(d) {
@@ -458,76 +502,28 @@ function bookPage(d) {
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/* ---- 3-MODE SMART BOOK READER (PDF + PLAIN TEXT + VISUAL EMBED) ---- */
-function openArchiveReader(identifier, title) {
+async function openArchiveReader(identifier, title) {
   try { localStorage.setItem('manarah_last_book', JSON.stringify({ identifier, title })); } catch (e) {}
-  const cleanTitle = String(title || '').replace(/\(.*?\)/g, '').trim();
-  document.getElementById('modalTitle').textContent = '📖 ' + title;
-  document.getElementById('modalToolbar').style.display = 'flex';
+  const cacheKey = 'pdf_id_' + identifier;
+  document.getElementById('modalTitle').textContent = '📄 ' + title;
+  document.getElementById('modalToolbar').style.display = 'none';
   const body = document.getElementById('modalBody');
-  body.innerHTML = `
-    <div id="archReaderTabs" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px;">
-      <button type="button" class="btn btn-sm btn-gold" id="archTabPdf" disabled>⏳ فحص PDF...</button>
-      <button type="button" class="btn btn-sm btn-outline" id="archTabTxt" onclick="openWikisourceBookReader('${escapeJs(cleanTitle)}')">📝 القراءة النصية</button>
-      <button type="button" class="btn btn-sm btn-outline" id="archTabVisual">📖 القارئ المصوّر</button>
-    </div>
-    <div id="archReaderStage">
-      <iframe src="https://archive.org/embed/${encodeURIComponent(identifier)}" style="width:100%;height:68vh;border:none;border-radius:10px;background:#fff;" allowfullscreen></iframe>
-    </div>
-  `;
+  body.innerHTML = '<div class="loader">⏳ جاري فتح ملف الـ PDF مباشرة داخل «منارة»...</div>';
   openModal('readerModal');
 
-  const visBtn = document.getElementById('archTabVisual');
-  if (visBtn) {
-    visBtn.onclick = () => {
-      const stage = document.getElementById('archReaderStage');
-      if (stage) stage.innerHTML = `<iframe src="https://archive.org/embed/${encodeURIComponent(identifier)}" style="width:100%;height:68vh;border:none;border-radius:10px;background:#fff;" allowfullscreen></iframe>`;
-    };
+  const cached = await getCachedPdf(cacheKey);
+  if (cached && cached.bytes) {
+    return openPdfReader(cached.url || '', title, cached.bytes, cacheKey, null, identifier);
   }
 
-  // Auto-discover direct PDF & Plain Text (_djvu.txt) from Archive.org metadata!
-  fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`)
-    .then(r => r.ok ? r.json() : null)
-    .then(meta => {
-      const pdfBtn = document.getElementById('archTabPdf');
-      const txtBtn = document.getElementById('archTabTxt');
-      const files = (meta && Array.isArray(meta.files)) ? meta.files : [];
+  try {
+    const pdfs = await fetchArchivePdfList(identifier);
+    if (pdfs.length) {
+      return openPdfReader(pdfs[0].url, title, null, cacheKey, pdfs, identifier);
+    }
+  } catch (e) {}
 
-      const pdfFile = files.find(f => f && f.name && /\.pdf$/i.test(f.name) && !/_text\.pdf$/i.test(f.name))
-        || files.find(f => f && f.name && /\.pdf$/i.test(f.name));
-      if (pdfBtn) {
-        if (pdfFile) {
-          const pdfUrl = `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(pdfFile.name).replace(/%2F/g, '/')}`;
-          pdfBtn.disabled = false;
-          pdfBtn.textContent = '📄 قراءة PDF داخل منارة';
-          pdfBtn.onclick = () => openPdfReader(pdfUrl, title);
-        } else {
-          pdfBtn.style.display = 'none';
-        }
-      }
-
-      const txtFile = files.find(f => f && f.name && /_djvu\.txt$/i.test(f.name));
-      if (txtBtn && txtFile) {
-        const txtUrl = `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(txtFile.name).replace(/%2F/g, '/')}`;
-        txtBtn.textContent = '📝 نص الكتاب مباشرة';
-        txtBtn.onclick = async () => {
-          const stage = document.getElementById('archReaderStage');
-          if (!stage) return;
-          stage.innerHTML = '<div class="loader">⏳ جاري جلب نص الكتاب...</div>';
-          try {
-            const rawTxt = await manarahLiveFetchText(txtUrl, 12000);
-            if (!rawTxt || rawTxt.trim().length < 80) throw 0;
-            const paras = rawTxt.split(/\n{2,}/).filter(p => p.trim().length > 10).slice(0, 250);
-            stage.innerHTML = paras.map(p => `<p class="story-para" style="font-size:${readerFontSize}px;">${p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('');
-          } catch (e) {
-            openWikisourceBookReader(cleanTitle);
-          }
-        };
-      }
-    }).catch(() => {
-      const pdfBtn = document.getElementById('archTabPdf');
-      if (pdfBtn) pdfBtn.style.display = 'none';
-    });
+  body.innerHTML = `<iframe src="https://archive.org/embed/${encodeURIComponent(identifier)}" style="width:100%;height:72vh;border:none;border-radius:10px;background:#fff;" allowfullscreen></iframe>`;
 }
 
 async function summarizeBookAI(title, author) {
@@ -554,7 +550,7 @@ async function summarizeBookAI(title, author) {
       <div class="meta" style="font-weight:700;margin-bottom:8px;">✍️ المؤلف: ${displayAuthor}</div>
       <p style="font-size:0.95rem;line-height:1.8;"><strong>نبذة وقيمة الكتاب العلمية:</strong> ${displayDesc}</p>
       <div class="card-actions" style="margin-top:12px;">
-        <button class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');searchBookFromCatalog('${escapeJs(cleanTitle)}')">📖 افتح واقرأ الكتاب داخل التطبيق</button>
+        <button class="btn btn-sm btn-gold" onclick="openBookDirectPdf('${escapeJs(cleanTitle)}', '${escapeJs(displayAuthor)}')">📄 اقرأ الكتاب PDF الآن</button>
         <button class="btn btn-sm" onclick="openWikisourceBookReader('${escapeJs(cleanTitle)}')">📑 قراءة نصية فورية</button>
         <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب مرجعي', '${escapeJs(title)}', '${escapeJs('المؤلف: ' + displayAuthor + '\\nالقسم: ' + displayCat + '\\n' + displayDesc)}')">🔖 حفظ في المحفوظات</button>
         <button class="btn btn-sm btn-outline" onclick="closeModal('readerModal');openCardWithText('${escapeJs('📚 ' + title + '\\n✍️ ' + displayAuthor + '\\n' + displayDesc)}', 'مكتبة تطبيق منارة')">🎨 بطاقة للكتاب</button>
@@ -3790,41 +3786,102 @@ function loadPdfJs() {
   });
 }
 
-async function openPdfReader(url, title) {
-  if (!/^https?:\/\//.test(url)) return;
-  document.getElementById('modalTitle').textContent = '📄 ' + (title || 'قارئ الكتب — منارة');
+async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, archiveId) {
+  if (!preloadedBytes && !/^https?:\/\//.test(url)) return;
+  document.getElementById('modalTitle').textContent = '📄 ' + (title || 'قارئ PDF — منارة');
   document.getElementById('modalToolbar').style.display = 'none';
   const body = document.getElementById('modalBody');
-  body.innerHTML = '<div class="loader">⏳ جاري تحميل صفحات الكتاب داخل قارئ منارة...</div>';
+  body.innerHTML = '<div class="loader">⏳ جاري تحميل صفحات الـ PDF داخل قارئ «منارة»...</div>';
   openModal('readerModal');
+
   try {
     await loadPdfJs();
-    const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
-    let data;
-    if (H) {
-      const r = await H.request({
-        url,
-        method: 'GET',
-        responseType: 'arraybuffer',
-        headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36' },
-        connectTimeout: 20000,
-        readTimeout: 35000
-      });
-      if (!r || r.status >= 400 || !r.data) throw new Error('pdf_http');
-      if (typeof r.data === 'string') {
-        const bin = atob(r.data);
-        data = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
-      } else {
-        data = new Uint8Array(r.data);
-      }
+    let pdf = null;
+
+    if (preloadedBytes) {
+      pdf = await window.pdfjsLib.getDocument({ data: preloadedBytes }).promise;
     } else {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error('pdf_fetch');
-      data = new Uint8Array(await r.arrayBuffer());
+      try {
+        pdf = await window.pdfjsLib.getDocument({
+          url,
+          rangeChunkSize: 65536,
+          disableAutoFetch: true,
+          disableStream: false
+        }).promise;
+      } catch (streamErr) {
+        let data;
+        try {
+          const r = await fetch(url);
+          if (!r.ok) throw 0;
+          data = new Uint8Array(await r.arrayBuffer());
+        } catch (fErr) {
+          const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+          if (!H) throw streamErr;
+          const r = await H.request({
+            url, method: 'GET', responseType: 'arraybuffer',
+            headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36' },
+            connectTimeout: 20000, readTimeout: 45000
+          });
+          if (!r || r.status >= 400 || !r.data) throw streamErr;
+          if (typeof r.data === 'string') {
+            const bin = atob(r.data);
+            data = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
+          } else {
+            data = new Uint8Array(r.data);
+          }
+        }
+        pdf = await window.pdfjsLib.getDocument({ data }).promise;
+      }
     }
-    const pdf = await window.pdfjsLib.getDocument({ data }).promise;
-    body.innerHTML = `<div class="meta" style="text-align:center;margin-bottom:8px;">📖 عدد الصفحات: ${pdf.numPages} — مرّر للأسفل للقراءة</div>`;
+
+    const volHtml = (Array.isArray(pdfVolumes) && pdfVolumes.length > 1)
+      ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
+           ${pdfVolumes.slice(0, 12).map((v, idx) => `<button type="button" class="chip ${v.url === url ? 'active' : ''}" onclick="openPdfReader('${escapeJs(v.url)}', '${escapeJs(title + ' — جزء ' + (idx + 1))}', null, '${escapeJs((cacheKey || '') + '_' + idx)}', null, '${escapeJs(archiveId || '')}')">📕 جزء ${idx + 1}${v.sizeMB ? ' (' + v.sizeMB + 'MB)' : ''}</button>`).join('')}
+         </div>`
+      : '';
+
+    body.innerHTML = `
+      <div class="lib-nav-bar" style="position:sticky;top:0;z-index:5;margin-top:0;">
+        <span class="badge">📖 ${pdf.numPages} صفحة${preloadedBytes ? ' • أوفلاين ✅' : ''}</span>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <input id="pdfJumpInp" type="number" min="1" max="${pdf.numPages}" placeholder="صفحة..." style="width:74px;padding:5px 8px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:0.82rem;" onkeydown="if(event.key==='Enter') jumpToPdfPage()" />
+          <button type="button" class="btn btn-sm btn-outline" onclick="jumpToPdfPage()">انتقال</button>
+          ${!preloadedBytes && url ? `<button type="button" class="btn btn-sm btn-gold" id="savePdfOfflineBtn">💾 حفظ أوفلاين</button>` : ''}
+        </div>
+      </div>
+      ${volHtml}
+      <div id="pdfPagesWrap"></div>
+    `;
+
+    const saveBtn = document.getElementById('savePdfOfflineBtn');
+    if (saveBtn && url) {
+      saveBtn.onclick = async () => {
+        saveBtn.disabled = true;
+        saveBtn.textContent = '⏳ جاري الحفظ...';
+        try {
+          const r = await fetch(url);
+          if (!r.ok) throw 0;
+          const bytes = new Uint8Array(await r.arrayBuffer());
+          const ok = await saveCachedPdf(cacheKey || ('pdf_' + normalizeAr(title).slice(0, 60)), { title, url, bytes, savedAt: Date.now() });
+          if (!ok) throw 0;
+          saveBtn.textContent = '✅ محفوظ أوفلاين';
+        } catch (e) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = '⚠️ حاول مجدداً';
+        }
+      };
+    }
+
+    window.jumpToPdfPage = function() {
+      const n = Number((document.getElementById('pdfJumpInp') && document.getElementById('pdfJumpInp').value) || 0);
+      if (n >= 1 && n <= pdf.numPages) {
+        const el = document.querySelector(`#pdfPagesWrap [data-n="${n}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+
+    const wrap = document.getElementById('pdfPagesWrap');
     const width = Math.min(body.clientWidth || 340, 880) - 8;
     const obs = new IntersectionObserver(es => es.forEach(async en => {
       if (!en.isIntersecting) return;
@@ -3839,25 +3896,25 @@ async function openPdfReader(url, title) {
         box.replaceChildren(cv);
         await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
       } catch (e) {}
-    }), { root: null, rootMargin: '500px' });
+    }), { root: null, rootMargin: '600px' });
+
     for (let n = 1; n <= pdf.numPages; n++) {
       const box = document.createElement('div');
       box.dataset.n = n;
-      box.style.cssText = 'min-height:400px;margin:8px 0;background:#fff;border-radius:8px;display:grid;place-items:center;color:#777;font-size:0.85rem;';
-      box.textContent = `جاري تجهيز صفحة ${n}...`;
-      body.append(box);
+      box.style.cssText = 'min-height:420px;margin:8px 0;background:#fff;border-radius:8px;display:grid;place-items:center;color:#777;font-size:0.85rem;';
+      box.textContent = `صفحة ${n} من ${pdf.numPages}...`;
+      wrap.append(box);
       obs.observe(box);
     }
   } catch (e) {
-    const cleanT = String(title || '').replace(/📄|📖/g, '').trim();
-    body.innerHTML = `
-      <div class="fed-box" style="text-align:center;">
-        <p class="meta" style="margin-bottom:10px;">⚠️ تعذّر تحميل ملف الـ PDF مباشرة (قد يكون حجمه كبيراً جداً على الاتصال الحالي).</p>
-        <div class="card-actions" style="justify-content:center;">
-          ${cleanT ? `<button type="button" class="btn btn-sm btn-gold" onclick="openWikisourceBookReader('${escapeJs(cleanT)}')">📑 جرّب القراءة النصية السريعة</button>` : ''}
-          ${cleanT ? `<button type="button" class="btn btn-sm btn-outline" onclick="closeModal('readerModal');switchTab('books');searchBookFromCatalog('${escapeJs(cleanT)}')">🔍 ابحث عن نسخة أخرى أخف</button>` : ''}
-        </div>
+    if (archiveId) {
+      body.innerHTML = `<iframe src="https://archive.org/embed/${encodeURIComponent(archiveId)}" style="width:100%;height:72vh;border:none;border-radius:10px;background:#fff;" allowfullscreen></iframe>`;
+    } else {
+      body.innerHTML = `<div class="fed-box" style="text-align:center;">
+        <p class="meta" style="margin-bottom:10px;">⚠️ تعذّر تحميل ملف الـ PDF الآن — تأكد من سرعة الإنترنت أو جرّب نسخة أخرى من الكتاب.</p>
+        <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');quickSearchBook('${escapeJs(String(title || '').replace(/📄|📖/g, '').trim())}')">🔍 عرض نسخ أخرى للكتاب</button>
       </div>`;
+    }
   }
 }
 
