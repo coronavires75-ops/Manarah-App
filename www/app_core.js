@@ -319,10 +319,17 @@ async function searchArchiveBooks() {
   const box = document.getElementById('booksResults');
   box.innerHTML = '<div class="loader">⏳ جاري البحث في أرشيف الكتب الإسلامية...</div>';
   try {
-    const apiUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent('(' + smartQuery(q) + ') AND mediatype:texts')}&fl[]=identifier,title,creator,downloads&rows=18&page=1&output=json`;
+    const apiUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent('(' + smartQuery(q) + ') AND mediatype:texts AND language:(ara OR Arabic) AND -language:(per OR fas OR Persian OR urd OR Urdu)')}&fl[]=identifier,title,creator,downloads,language&sort[]=downloads+desc&rows=60&page=1&output=json`;
     const res = await fetch(apiUrl);
     const data = await res.json();
-    const docs = data?.response?.docs || [];
+    const one = v => (Array.isArray(v) ? v[0] : v) || '';
+    const bad = /[\u067E\u0686\u0698\u06AF\u06A9\u06CC\u06C0]/;
+    const docs = (data?.response?.docs || []).filter(d => {
+      const t = one(d.title) + ' ' + one(d.creator);
+      const lang = [].concat(d.language || []).join(' ').toLowerCase();
+      return /[\u0621-\u064A]/.test(t) && !bad.test(t) && !/per|fas|persian|urd|urdu/.test(lang);
+    }).slice(0, 24);
+    const esc = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     if (!docs.length) {
       box.innerHTML = '<div class="loader">لم يتم العثور على نتائج مطابقة في الأرشيف، جرّب اسم الكتاب مختصراً.</div>';
       return;
@@ -334,8 +341,8 @@ async function searchArchiveBooks() {
         <div class="item-card">
           <div>
             <span class="badge">Archive.org</span>
-            <h3 style="margin-top:4px;">${title}</h3>
-            <div class="meta">✍️ ${creator}</div>
+            <h3 style="margin-top:4px;">${esc(title)}</h3>
+            <div class="meta">✍️ ${esc(creator)}</div>
           </div>
           <div class="card-actions">
             <button class="btn btn-sm" onclick="openArchiveReader('${d.identifier}', '${escapeJs(title)}')">📖 قراءة مدمجة</button>
