@@ -3534,61 +3534,143 @@ switchAzkarSub('sabah');
   if (inp) inp.addEventListener('input', () => { window.__bp = 1; });
 })();
 
-/* ===== مكتبات الكتب المدمجة داخل منارة (مع بحث مباشر + قارئ PDF داخلي) ===== */
+/* ===== مكتبات الكتب المدمجة داخل منارة v9.0.7 (عرض بطاقات منظّم + قارئ نصوص وPDF فوري) ===== */
 window.EMBED_SITES = [
-  { name: 'مكتبة التراث الشاملة', url: 'https://shamela.ws/', search: 'https://shamela.ws/search?q={q}' },
-  { name: 'خزانة الكتب المصوّرة', url: 'https://waqfeya.net/', search: 'https://waqfeya.net/search.php?q={q}' },
-  { name: 'مكتبة هنداوي النصية', url: 'https://www.hindawi.org/books/', search: 'https://www.hindawi.org/search/keyword/{q}/' },
-  { name: 'دار الإسلام للكتب', url: 'https://islamhouse.com/ar/books/', search: 'https://islamhouse.com/ar/search?q={q}' },
-  { name: 'مكتبة طريق الإسلام', url: 'https://ar.islamway.net/books', search: 'https://ar.islamway.net/search?query={q}&type=book' },
-  { name: 'مكتبة الدرر العلمية', url: 'https://dorar.net/', search: 'https://dorar.net/feqhia/search?q={q}' },
-  { name: 'مكتبة الألوكة', url: 'https://www.alukah.net/library/', search: 'https://www.alukah.net/search/?q={q}' },
-  { name: 'مكتبة الفتاوى والبحوث', url: 'https://binbaz.org.sa/books', search: 'https://binbaz.org.sa/search?q={q}' }
+  { name: 'مكتبة التراث الشاملة', ico: '🏛️', url: 'https://shamela.ws/', search: 'https://shamela.ws/search?q={q}', host: 'shamela.ws' },
+  { name: 'خزانة الكتب المصوّرة', ico: '📄', url: 'https://waqfeya.net/', search: 'https://waqfeya.net/search.php?q={q}', host: 'waqfeya.net' },
+  { name: 'مكتبة هنداوي النصية', ico: '📖', url: 'https://www.hindawi.org/books/', search: 'https://www.hindawi.org/search/keyword/{q}/', host: 'hindawi.org' },
+  { name: 'دار الإسلام للكتب', ico: '🕌', url: 'https://islamhouse.com/ar/books/', search: 'https://islamhouse.com/ar/search?q={q}', host: 'islamhouse.com' },
+  { name: 'مكتبة طريق الإسلام', ico: '📚', url: 'https://ar.islamway.net/books', search: 'https://ar.islamway.net/search?query={q}&type=book', host: 'islamway.net' },
+  { name: 'مكتبة الدرر العلمية', ico: '📜', url: 'https://dorar.net/feqhia', search: 'https://dorar.net/feqhia/search?q={q}', host: 'dorar.net' },
+  { name: 'مكتبة الألوكة', ico: '✍️', url: 'https://www.alukah.net/library/', search: 'https://www.alukah.net/search/?q={q}', host: 'alukah.net' },
+  { name: 'مكتبة الفتاوى والبحوث', ico: '⚖️', url: 'https://binbaz.org.sa/books', search: 'https://binbaz.org.sa/search?q={q}', host: 'binbaz.org.sa' }
 ];
 
 const siteHist = [];
 let activeEmbedCfg = null;
 
-async function siteFetch(url) {
-  return await manarahLiveFetchText(url, 12000);
+function isAllowedLibraryHost(hostname) {
+  const h = String(hostname || '').toLowerCase().replace(/^www\./, '');
+  if (h === 'archive.org' || h.endsWith('.archive.org')) return true;
+  return window.EMBED_SITES.some(cfg => h === cfg.host || h.endsWith('.' + cfg.host));
 }
 
-function siteToHtml(html, base) {
-  const allowed = new Set(window.EMBED_SITES.map(x => new URL(x.url).hostname.replace(/^www\./, '')));
-  allowed.add('archive.org');
+async function siteFetch(url) {
+  return await manarahLiveFetchText(url, 13000);
+}
+
+function parseEmbeddedLibraryPage(html, baseUrl) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script,style,nav,header,footer,aside,form,iframe,noscript,svg,button,select,input,img,video,audio,.navbar,.footer,.header,.hero-banner,.stats,.counter').forEach(e => e.remove());
-  const root = doc.querySelector('main,article,#content,.content,#main,.books-list,.book-content') || doc.body;
-  const E = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const walk = n => {
-    if (n.nodeType === 3) {
-      const cleaned = manarahSanitizeBrand(n.textContent.replace(/\s+/g, ' '));
-      return cleaned ? (' ' + E(cleaned) + ' ') : '';
-    }
-    if (n.nodeType !== 1) return '';
-    const tag = n.tagName.toLowerCase();
-    const inner = Array.from(n.childNodes).map(walk).join('').replace(/\s+/g, ' ').trim();
-    if (!inner) return tag === 'br' ? '<br>' : '';
-    // Skip site marketing / AI promo lines
-    if (/^(الموقع الرسمي|اسأل الشاملة|جميع الحقوق|تسجيل الدخول|إنشاء حساب)/.test(inner)) return '';
-    if (tag === 'a') {
-      let u; try { u = new URL(n.getAttribute('href'), base); } catch (e) { return ' ' + inner + ' '; }
-      const host = u.hostname.replace(/^www\./, '');
-      const isPdf = /\.pdf(\?|#|$)/i.test(u.href);
-      if (/^https?:$/.test(u.protocol) && (isPdf || allowed.has(host))) {
-        return ` <span class="lnk book-clean-lnk" data-href="${u.href.replace(/"/g, '')}">${isPdf ? '📄 ' : ''}${inner}</span> `;
+  doc.querySelectorAll('script,style,nav,header,footer,aside,form,iframe,noscript,svg,select,input,video,audio,.navbar,.footer,.header,.hero-banner,.stats,.counter,.ads,.ad,.social,.share,.comments,.breadcrumb').forEach(e => e.remove());
+
+  const pageTitle = manarahSanitizeBrand((doc.querySelector('h1') && doc.querySelector('h1').textContent) || doc.title || '');
+  const root = doc.querySelector('main,article,#content,.content,#main,.books-list,.book-content,.nass') || doc.body;
+
+  const pdfLinks = [];
+  const bookCards = [];
+  const catLinks = [];
+  const navLinks = { next: '', prev: '' };
+  const seenUrls = new Set();
+
+  // 1. Extract all actionable links (PDFs, Books, Categories, Next/Prev pages)
+  const anchors = root.querySelectorAll('a[href]');
+  for (const a of anchors) {
+    const rawHref = (a.getAttribute('href') || '').trim();
+    if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) continue;
+    let u;
+    try { u = new URL(rawHref, baseUrl); } catch (e) { continue; }
+    if (!/^https?:$/.test(u.protocol)) continue;
+    const href = u.href;
+    const text = manarahSanitizeBrand((a.textContent || a.getAttribute('title') || '').replace(/\s+/g, ' ').trim());
+    const isPdf = /\.pdf(\?|#|$)/i.test(href) || /archive\.org\/download\/.+\.pdf/i.test(href);
+    const isArchiveItem = /archive\.org\/(details|stream|embed)\/([^/?#]+)/i.exec(href);
+
+    if (isPdf) {
+      if (!seenUrls.has('pdf:' + href)) {
+        seenUrls.add('pdf:' + href);
+        pdfLinks.push({ url: href, label: text && text.length > 3 ? text : 'قراءة نسخة PDF الكاملة' });
       }
-      return ' ' + inner + ' ';
+      continue;
     }
-    if (/^h[1-4]$/.test(tag)) return `<h4 class="book-clean-h">${inner}</h4>`;
-    if (/^(p|li|div|tr|blockquote|section)$/.test(tag)) {
-      // Avoid double-wrapping block containers that already hold block HTML
-      if (/<(p|h4|div)\b/.test(inner)) return inner;
-      return `<p class="book-clean-p">${inner}</p>`;
+
+    if (isArchiveItem) {
+      const archId = isArchiveItem[2];
+      if (!seenUrls.has('arch:' + archId)) {
+        seenUrls.add('arch:' + archId);
+        pdfLinks.push({ archiveId: archId, url: href, label: text && text.length > 3 ? text : 'فتح الكتاب في قارئ منارة' });
+      }
+      continue;
     }
-    return ' ' + inner + ' ';
+
+    if (!isAllowedLibraryHost(u.hostname)) continue;
+    if (!text || text.length < 2) continue;
+
+    // Detect Next / Previous chapter or page links
+    if (/^(التالي|الصفحة التالية|الفصل التالي|الجزء التالي|»|›|next)$/i.test(text) || /next/i.test(a.getAttribute('rel') || '')) {
+      if (!navLinks.next) navLinks.next = href;
+      continue;
+    }
+    if (/^(السابق|الصفحة السابقة|الفصل السابق|الجزء السابق|«|‹|prev|previous)$/i.test(text) || /prev/i.test(a.getAttribute('rel') || '')) {
+      if (!navLinks.prev) navLinks.prev = href;
+      continue;
+    }
+
+    if (/^(الرئيسية|اتصل بنا|عن الموقع|تسجيل|دخول|حساب|الشروط|الخصوصية|المزيد|تطبيق|تويتر|فيسبوك|تيليجرام|يوتيوب|الموقع الرسمي|اسأل الشاملة)/.test(text)) continue;
+    if (seenUrls.has(href)) continue;
+    seenUrls.add(href);
+
+    // Classify as Book/Article vs Category
+    const isBookUrl = /\/(book|books|fatwa|article|feqhia|library|read|download|item|page)\b/i.test(u.pathname) || /\/\d+\/?$/.test(u.pathname);
+    const isCatUrl = /\/(category|categories|section|sections|cat|tag|author|authors)\b/i.test(u.pathname) || text.length <= 26;
+
+    // Look for short description/author near the link
+    let sub = '';
+    const cardWrap = a.closest('article, .book, .card, .item, .book_item, .media, li, tr');
+    if (cardWrap) {
+      const pEl = cardWrap.querySelector('p, .author, .desc, .summary, small, .meta');
+      if (pEl && pEl !== a) {
+        const st = manarahSanitizeBrand(pEl.textContent || '');
+        if (st && st !== text && st.length > 4) sub = st.slice(0, 140);
+      }
+    }
+
+    if (isBookUrl && text.length >= 6) {
+      bookCards.push({ title: text.slice(0, 160), sub, url: href });
+    } else if (isCatUrl && text.length >= 3 && text.length <= 48) {
+      catLinks.push({ title: text, url: href });
+    } else if (text.length >= 10) {
+      bookCards.push({ title: text.slice(0, 160), sub, url: href });
+    }
+  }
+
+  // 2. Extract clean reading paragraphs (for actual book/chapter reading pages)
+  const paragraphs = [];
+  const seenP = new Set();
+  // Prefer dedicated book text containers (e.g., Shamela .nass, Hindawi .chapter-content, Dorar .dorar_content)
+  const textRoot = root.querySelector('.nass, .book-text, .chapter-content, .article-body, .entry-content, .book_content, article') || root;
+  textRoot.querySelectorAll('h1,h2,h3,h4,p,blockquote').forEach(el => {
+    const t = manarahSanitizeBrand(el.textContent || '');
+    if (t.length < 22 || seenP.has(t)) return;
+    if (/^(الموقع الرسمي|اسأل الشاملة|جميع الحقوق|تسجيل الدخول|أقسام المكتبة|شارك|طباعة)/.test(t)) return;
+    // Skip elements that are mostly just a link list
+    const linkChars = Array.from(el.querySelectorAll('a')).reduce((s, x) => s + (x.textContent || '').length, 0);
+    if (linkChars > t.length * 0.72) return;
+    seenP.add(t);
+    paragraphs.push({ isHeading: /^H[1-4]$/.test(el.tagName), text: t });
+  });
+
+  const totalReadingChars = paragraphs.reduce((s, p) => s + p.text.length, 0);
+  const isReadingPage = totalReadingChars >= 450 && (paragraphs.length >= 3 || bookCards.length < 8);
+
+  return {
+    pageTitle,
+    isReadingPage,
+    pdfLinks: pdfLinks.slice(0, 8),
+    bookCards: bookCards.slice(0, 60),
+    catLinks: catLinks.slice(0, 36),
+    paragraphs: paragraphs.slice(0, 220),
+    navLinks
   };
-  return walk(root).slice(0, 1500000);
 }
 
 function loadPdfJs() {
@@ -3623,7 +3705,7 @@ async function openPdfReader(url, title) {
         responseType: 'arraybuffer',
         headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36' },
         connectTimeout: 20000,
-        readTimeout: 30000
+        readTimeout: 35000
       });
       if (!r || r.status >= 400 || !r.data) throw new Error('pdf_http');
       if (typeof r.data === 'string') {
@@ -3664,40 +3746,141 @@ async function openPdfReader(url, title) {
       obs.observe(box);
     }
   } catch (e) {
-    body.innerHTML = '<div class="loader">⚠️ تعذّر تحميل ملف الـ PDF (قد يكون حجم الكتاب كبيراً جداً أو الاتصال بطيئاً) — جرّب «قراءة نصية سريعة» أو نسخة أخرى من الكتاب.</div>';
+    const cleanT = String(title || '').replace(/📄|📖/g, '').trim();
+    body.innerHTML = `
+      <div class="fed-box" style="text-align:center;">
+        <p class="meta" style="margin-bottom:10px;">⚠️ تعذّر تحميل ملف الـ PDF مباشرة (قد يكون حجمه كبيراً جداً على الاتصال الحالي).</p>
+        <div class="card-actions" style="justify-content:center;">
+          ${cleanT ? `<button type="button" class="btn btn-sm btn-gold" onclick="openWikisourceBookReader('${escapeJs(cleanT)}')">📑 جرّب القراءة النصية السريعة</button>` : ''}
+          ${cleanT ? `<button type="button" class="btn btn-sm btn-outline" onclick="closeModal('readerModal');switchTab('books');searchBookFromCatalog('${escapeJs(cleanT)}')">🔍 ابحث عن نسخة أخرى أخف</button>` : ''}
+        </div>
+      </div>`;
   }
 }
 
 async function openEmbeddedSite(url, name, cfgObj) {
   if (/\.pdf(\?|#|$)/i.test(url)) return openPdfReader(url, name);
+  const archMatch = /archive\.org\/(details|stream|embed)\/([^/?#]+)/i.exec(url);
+  if (archMatch) return openArchiveReader(archMatch[2], name || 'كتاب');
   if (!/^https?:\/\//.test(url)) return;
+
   if (cfgObj) activeEmbedCfg = cfgObj;
-  if (name) siteHist.length = 0;
-  siteHist.push(url);
-  document.getElementById('modalTitle').textContent = '📚 ' + (name || (activeEmbedCfg && activeEmbedCfg.name) || 'مكتبة منارة');
-  document.getElementById('modalToolbar').style.display = 'none';
+  if (name && cfgObj) siteHist.length = 0;
+  if (siteHist[siteHist.length - 1] !== url) siteHist.push(url);
+
+  const headerTitle = name || (activeEmbedCfg && activeEmbedCfg.name) || 'مكتبة منارة';
+  document.getElementById('modalTitle').textContent = '📚 ' + headerTitle;
+  document.getElementById('modalToolbar').style.display = 'flex';
   const body = document.getElementById('modalBody');
+
   const searchBarHtml = (activeEmbedCfg && activeEmbedCfg.search)
     ? `<div class="search-row" style="margin-bottom:10px;">
          <input id="embedSiteSearchInp" class="input" type="text" placeholder="ابحث باسم أي كتاب داخل ${activeEmbedCfg.name}..." onkeydown="if(event.key==='Enter') runEmbedSiteSearch()" />
          <button type="button" class="btn btn-sm btn-gold" onclick="runEmbedSiteSearch()">🔍 بحث</button>
        </div>`
     : '';
-  body.innerHTML = searchBarHtml + '<div class="loader">⏳ جاري جلب الكتب داخل «منارة»...</div>';
+
+  body.innerHTML = searchBarHtml + '<div class="loader">⏳ جاري تجهيز الكتب والفصول داخل «منارة»...</div>';
   openModal('readerModal');
+
   try {
-    const html = siteToHtml(await siteFetch(url), url);
-    if (html.replace(/<[^>]+>/g, '').trim().length < 30) throw 0;
-    body.innerHTML = searchBarHtml +
-      (siteHist.length > 1 ? '<button type="button" class="btn btn-sm btn-outline" id="siteBack" style="margin-bottom:10px;">↩ رجوع للصفحة السابقة</button>' : '') +
-      html;
+    const rawHtml = await siteFetch(url);
+    const parsed = parseEmbeddedLibraryPage(rawHtml, url);
+    const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+    let out = searchBarHtml;
+
+    // Back + Prev/Next Bar
+    if (siteHist.length > 1 || parsed.navLinks.prev || parsed.navLinks.next) {
+      out += `<div class="lib-nav-bar">
+        <div>${siteHist.length > 1 ? '<button type="button" class="btn btn-sm btn-outline" id="siteBack">↩ رجوع</button>' : ''}</div>
+        <div style="display:flex;gap:6px;">
+          ${parsed.navLinks.prev ? `<button type="button" class="btn btn-sm btn-outline" onclick="openEmbeddedSite('${escapeJs(parsed.navLinks.prev)}')">➡️ السابق</button>` : ''}
+          ${parsed.navLinks.next ? `<button type="button" class="btn btn-sm btn-gold" onclick="openEmbeddedSite('${escapeJs(parsed.navLinks.next)}')">التالي ⬅️</button>` : ''}
+        </div>
+      </div>`;
+    }
+
+    // Direct PDF / Archive Reader Buttons (Highlighted at TOP!)
+    if (parsed.pdfLinks.length) {
+      out += `<div class="fed-box" style="margin-bottom:12px;">
+        <strong style="color:var(--gold);display:block;margin-bottom:8px;">📄 نسخ جاهزة للقراءة الفورية داخل «منارة»:</strong>
+        <div class="card-actions">
+          ${parsed.pdfLinks.map(p => p.archiveId
+            ? `<button type="button" class="btn btn-sm btn-gold" onclick="openArchiveReader('${escapeJs(p.archiveId)}', '${escapeJs(parsed.pageTitle || headerTitle)}')">📖 ${esc(p.label)}</button>`
+            : `<button type="button" class="btn btn-sm btn-gold" onclick="openPdfReader('${escapeJs(p.url)}', '${escapeJs(parsed.pageTitle || headerTitle)}')">📄 ${esc(p.label)}</button>`
+          ).join('')}
+        </div>
+      </div>`;
+    }
+
+    // If Reading Page: Show clean book text FIRST!
+    if (parsed.isReadingPage && parsed.paragraphs.length) {
+      out += `<div style="margin-bottom:14px;">` +
+        parsed.paragraphs.map(p => p.isHeading
+          ? `<h4 class="book-clean-h">${esc(p.text)}</h4>`
+          : `<p class="story-para" style="font-size:${readerFontSize}px;">${esc(p.text)}</p>`
+        ).join('') + `</div>`;
+      const plain = parsed.paragraphs.map(p => p.text).join('\n\n');
+      document.getElementById('modalSaveBtn').onclick = () => saveItem('كتاب', parsed.pageTitle || headerTitle, plain.slice(0, 15000));
+    }
+
+    // Categories Chips
+    if (parsed.catLinks.length) {
+      out += `<h4 class="book-clean-h">🗂️ الأقسام والتصنيفات (${parsed.catLinks.length}):</h4>
+        <div class="lib-chips-wrap">
+          ${parsed.catLinks.map(c => `<button type="button" class="chip" onclick="openEmbeddedSite('${escapeJs(c.url)}', '${escapeJs(c.title)}')">📂 ${esc(c.title)}</button>`).join('')}
+        </div>`;
+    }
+
+    // Structured Book Cards Grid
+    if (parsed.bookCards.length) {
+      out += `<h4 class="book-clean-h">📚 الكتب والفصول المتاحة للقراءة (${parsed.bookCards.length}):</h4>
+        <div class="lib-cards-grid">
+          ${parsed.bookCards.map(b => `
+            <div class="lib-card" onclick="openEmbeddedSite('${escapeJs(b.url)}', '${escapeJs(b.title)}')">
+              <div>
+                <div class="lib-card-title">📖 ${esc(b.title)}</div>
+                ${b.sub ? `<div class="lib-card-sub" style="margin-top:4px;">${esc(b.sub)}</div>` : ''}
+              </div>
+              <div style="display:flex;justify-content:flex-end;">
+                <span class="btn btn-sm btn-gold" style="padding:4px 10px;font-size:0.78rem;">افتح للقراءة ⬅️</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>`;
+    }
+
+    // If neither text nor books nor PDFs found, offer instant fallback search in Archive/Wikisource!
+    if (!parsed.isReadingPage && !parsed.bookCards.length && !parsed.catLinks.length && !parsed.pdfLinks.length) {
+      const qFallback = (parsed.pageTitle || headerTitle).replace(/مكتبة|منارة/g, '').trim();
+      out += `<div class="fed-box" style="text-align:center;">
+        <p class="meta" style="margin-bottom:10px;">⚠️ هذه الصفحة تعتمد على تحميل خارجي — يمكنك البحث عن الكتاب وقراءته مباشرة من قارئ منارة:</p>
+        <div class="card-actions" style="justify-content:center;">
+          <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');searchBookFromCatalog('${escapeJs(qFallback || 'التفسير')}')">🔎 ابحث عن الكتاب للقراءة المباشرة</button>
+        </div>
+      </div>`;
+    }
+
+    // Bottom Next/Prev navigation for long reading chapters
+    if (parsed.navLinks.prev || parsed.navLinks.next) {
+      out += `<div class="lib-nav-bar" style="margin-top:16px;">
+        ${parsed.navLinks.prev ? `<button type="button" class="btn btn-sm btn-outline" onclick="openEmbeddedSite('${escapeJs(parsed.navLinks.prev)}')">➡️ الصفحة السابقة</button>` : '<span></span>'}
+        ${parsed.navLinks.next ? `<button type="button" class="btn btn-sm btn-gold" onclick="openEmbeddedSite('${escapeJs(parsed.navLinks.next)}')">الصفحة التالية ⬅️</button>` : '<span></span>'}
+      </div>`;
+    }
+
+    body.innerHTML = out;
     const back = document.getElementById('siteBack');
-    if (back) back.onclick = () => { siteHist.pop(); openEmbeddedSite(siteHist.pop()); };
-    body.querySelectorAll('.lnk').forEach(l => l.onclick = () => /\.pdf(\?|#|$)/i.test(l.dataset.href) ? openPdfReader(l.dataset.href, l.textContent) : openEmbeddedSite(l.dataset.href));
+    if (back) back.onclick = () => { siteHist.pop(); const prev = siteHist.pop(); if (prev) openEmbeddedSite(prev); };
     body.scrollTop = 0;
   } catch (e) {
     siteHist.pop();
-    body.innerHTML = searchBarHtml + '<div class="loader">⚠️ لم يستجب هذا القسم الآن — جرّب البحث باسم الكتاب في خانة البحث بالأعلى أو من «رف القراءة» في تبويب الكتب.</div>';
+    body.innerHTML = searchBarHtml + `
+      <div class="fed-box" style="text-align:center;">
+        <p class="meta" style="margin-bottom:10px;">⚠️ لم يستجب الخادم لهذه الصفحة الآن — جرّب البحث باسم الكتاب في خانة البحث بالأعلى أو من القارئ المباشر.</p>
+        <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');document.getElementById('bookSearchInput').focus();">🔎 البحث في القارئ المباشر</button>
+      </div>`;
   }
 }
 
@@ -3705,7 +3888,7 @@ window.runEmbedSiteSearch = function() {
   const inp = document.getElementById('embedSiteSearchInp');
   if (!inp || !inp.value.trim() || !activeEmbedCfg || !activeEmbedCfg.search) return;
   const target = activeEmbedCfg.search.replace('{q}', encodeURIComponent(inp.value.trim()));
-  openEmbeddedSite(target, null, activeEmbedCfg);
+  openEmbeddedSite(target, 'نتائج: ' + inp.value.trim(), activeEmbedCfg);
 };
 
 ;(() => {
@@ -3713,13 +3896,17 @@ window.runEmbedSiteSearch = function() {
   if (!tab || document.getElementById('embedShelf')) return;
   const box = document.createElement('div');
   box.id = 'embedShelf';
-  box.className = 'tool-box';
-  box.innerHTML = '<h3>🏛️ خزائن ومكتبات إضافية (تُقرأ داخل منارة)</h3><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>';
+  box.className = 'card';
+  box.innerHTML = `<h2 class="section-title" style="margin-bottom:6px;">🏛️ خزائن ومكتبات الكتب المباشرة</h2>
+    <p class="section-sub">تصفّح الأقسام والكتب كبطاقات منظّمة واقرأ الفصول وملفات PDF مباشرة داخل «منارة».</p>
+    <div class="book-sections-grid" style="margin:6px 0 0;"></div>`;
+  const grid = box.querySelector('.book-sections-grid');
   window.EMBED_SITES.forEach(cfg => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'chip'; b.textContent = cfg.name;
-    b.onclick = () => openEmbeddedSite(cfg.url, cfg.name, cfg);
-    box.lastChild.append(b);
+    const card = document.createElement('div');
+    card.className = 'book-sec-card';
+    card.innerHTML = `<div class="sec-top"><span class="sec-ico">${cfg.ico || '📚'}</span><span class="badge">قراءة مدمجة</span></div><div class="sec-title">${cfg.name}</div>`;
+    card.onclick = () => openEmbeddedSite(cfg.url, cfg.name, cfg);
+    grid.append(card);
   });
   const shelf = document.getElementById('readShelf');
   shelf ? shelf.after(box) : tab.prepend(box);

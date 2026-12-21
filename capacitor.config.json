@@ -42,7 +42,13 @@
       "islamhouse.com",
       "www.alukah.net",
       "html.duckduckgo.com",
-      "duckduckgo.com"
+      "duckduckgo.com",
+      "*.islamhouse.com",
+      "*.hindawi.org",
+      "*.islamway.net",
+      "*.alukah.net",
+      "*.dorar.net",
+      "*.binbaz.org.sa"
     ]
   },
   "plugins": {

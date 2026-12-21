@@ -588,6 +588,60 @@
 
   .stats-bar{display:none!important}
 @media(max-width:600px){header .brand{width:100%}header .brand h1{font-size:1.05rem}header :has(>.top-actions){flex-wrap:wrap;gap:8px}}
+
+    /* === V9.0.7 STRUCTURED LIBRARY CARDS & BOOK CHAPTER READER === */
+    .lib-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .lib-card {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      transition: 0.16s;
+      cursor: pointer;
+    }
+    .lib-card:hover {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
+    .lib-card-title {
+      font-weight: 800;
+      font-size: 0.93rem;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .lib-card-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .lib-chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 8px 0 12px;
+    }
+    .lib-nav-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0;
+      padding: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
 </style>
 </head>
 <body>
