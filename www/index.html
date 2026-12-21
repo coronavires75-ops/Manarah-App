@@ -586,6 +586,17 @@
       margin-bottom: 2px;
     }
 
+
+    /* === V7.6 LAYOUT & ANTI-FREEZE FIX === */
+    html, body { max-width: 100%; overflow-x: hidden; }
+    .topbar { flex-wrap: wrap; }
+    .brand { flex: 1 1 230px; min-width: 0; }
+    .brand > div:last-child { min-width: 0; flex: 1; }
+    .brand h1, .brand small { overflow-wrap: anywhere; word-break: break-word; }
+    .top-actions { flex-wrap: wrap; }
+    .stat-pill { max-width: 100%; white-space: normal; }
+    .bottom-nav button { min-width: 0; }
+
   </style>
 </head>
 <body>

@@ -1309,7 +1309,7 @@ window.downloadAllUncutStoriesOffline = async function() {
   updateUncutCacheStatsUI();
 };
 
-setTimeout(updateUncutCacheStatsUI, 900);
+setTimeout(() => { if (typeof updateUncutCacheStatsUI === 'function') updateUncutCacheStatsUI(); }, 2200);
 
 function changeReaderFont(delta) {
   readerFontSize = Math.min(30, Math.max(15, readerFontSize + delta));
@@ -2609,7 +2609,7 @@ switchAzkarSub('sabah');
   renderRadiosList();
   // Silently sync fresh official stream URLs in background on startup
   if (navigator.onLine) {
-    setTimeout(() => loadMoreLiveRadios(null), 3500);
+    setTimeout(() => { if (typeof requestIdleCallback === 'function') requestIdleCallback(() => loadMoreLiveRadios(null), { timeout: 6000 }); else loadMoreLiveRadios(null); }, 4500);
   }
 
   // ---- 6. SHAREABLE ISLAMIC CARD GENERATOR (HTML5 CANVAS) ----
