@@ -1,3 +1,4 @@
+function formatTime12(raw){const c=String(raw||"--:--").split(" ")[0],[h,m]=c.split(":"),n=+h;return isNaN(n)||!m?c:;}
 
 /* =================== UTILITIES & STATE =================== */
 let currentAiMode = 'شامل';
@@ -2236,7 +2237,7 @@ function countZikr(btn) {
     $('ptOut').innerHTML =
       `<div style="font-weight:800;color:var(--gold);margin-top:6px;">📅 ${h.day} ${h.month.ar} ${h.year} هـ</div>` +
       `<div class="prayer-grid">` +
-      labels.map(([k, a]) => `<div class="prayer-cell">${a}<b>${t[k].split(' ')[0]}</b></div>`).join('') +
+      labels.map(([k, a]) => `<div class="prayer-cell">${a}<b>${formatTime12(t[k])}</b></div>`).join('') +
       `</div>`;
     if (typeof window.syncHomePrayerDashboard === 'function') window.syncHomePrayerDashboard(d);
   }
@@ -2995,7 +2996,7 @@ switchAzkarSub('sabah');
     const strip = $('homePrayerStrip');
     if (strip) {
       strip.innerHTML = STRIP_PRAYERS.map(([k, ar]) => {
-        const tm = String(homeTimings[k] || '--:--').split(' ')[0];
+        const tm = formatTime12(homeTimings[k]);
         const isNext = (k === nextKey);
         return `<div class="prayer-pill ${isNext ? 'next' : ''}">${ar}<b>${tm}</b></div>`;
       }).join('');
