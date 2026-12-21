@@ -1,4 +1,4 @@
-function formatTime12(raw){const c=String(raw||"--:--").split(" ")[0],[h,m]=c.split(":"),n=+h;return isNaN(n)||!m?c:;}
+function formatTime12(raw){var c=String(raw||"--:--").split(" ")[0].split(":"),h=Number(c[0]);if(isNaN(h)||!c[1])return String(raw||"--:--").split(" ")[0];return (h%12||12)+":"+c[1]+" "+(h>=12?"م":"ص");}
 
 /* =================== UTILITIES & STATE =================== */
 let currentAiMode = 'شامل';
