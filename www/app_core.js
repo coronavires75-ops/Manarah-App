@@ -626,14 +626,23 @@ function extractSmartTokens(rawQuery) {
   return Array.from(tokens);
 }
 
-function scoreTextMatch(haystack, titleText, tokens) {
+function scoreTextMatch(haystack, titleText, tokens, rawQuery) {
   const h = normalizeAr(haystack);
   const t = normalizeAr(titleText);
   let score = 0;
+  if (rawQuery) {
+    const qNorm = normalizeAr(rawQuery).trim();
+    if (qNorm.length >= 4) {
+      if (t.includes(qNorm)) score += 12;
+      else if (h.includes(qNorm)) score += 6;
+    }
+  }
+  let titleHits = 0;
   tokens.forEach(tok => {
-    if (t.includes(tok)) score += 3;
-    else if (h.includes(tok)) score += 1;
+    if (t.includes(tok)) { score += 4; titleHits++; }
+    else if (h.includes(tok)) score += 1.5;
   });
+  if (tokens.length > 1 && titleHits >= Math.min(2, tokens.length)) score += 5;
   return score;
 }
 
@@ -851,7 +860,7 @@ async function askAI() {
 
   const fatwaHits = fatwaPool.map((item, idx) => ({
     item, idx,
-    score: scoreTextMatch(`${item.cat} ${item.keywords} ${item.summary} ${item.evidence} ${item.details}`, `${item.title} ${item.keywords}`, tokens),
+    score: scoreTextMatch(`${item.cat} ${item.keywords} ${item.summary} ${item.evidence} ${item.details}`, `${item.title} ${item.keywords}`, tokens, raw),
     cov: fiqhCoverage(`${item.title} ${item.keywords} ${item.summary} ${item.details}`, raw)
   })).filter(x => x.score > 0 && x.cov >= 0.35).sort((a, b) => b.cov - a.cov || b.score - a.score).slice(0, 4);
 
@@ -864,7 +873,7 @@ async function askAI() {
   const booksPool = (typeof BOOKS_CATALOG_DB !== 'undefined') ? BOOKS_CATALOG_DB : [];
   const bookHits = booksPool.map(b => ({
     b,
-    score: scoreTextMatch(`${b.a} ${b.c} ${b.d}`, b.t, tokens)
+    score: scoreTextMatch(`${b.a} ${b.c} ${b.d}`, b.t, tokens, raw)
   })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 6);
 
   // 3. Complete Stories (70+) & Practical Guides
@@ -883,7 +892,7 @@ async function askAI() {
   // Build crisp 100% In-App structured results immediately
   let htmlOut = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
     <span class="badge">🎯 الباحث الشامل — منارة (${mode})</span>
-    <span class="meta">100% داخل تطبيق «منارة» — فتاوى حية + أوفلاين + قرآن + حديث + كتب</span>
+    <span class="meta">نتائج الفقه والقرآن والحديث والكتب والسير</span>
   </div>`;
 
   // Section A: Verified Offline Fatwas & Fiqh Rulings
@@ -1572,6 +1581,17 @@ async function wsApiJson(params) {
   return await res.json();
 }
 
+async function extractWikisourceIndexLinks(pageTitle) {
+  try {
+    const d = await wsApiJson({ action: 'parse', page: pageTitle, prop: 'links' });
+    const links = (d && d.parse && d.parse.links) ? d.parse.links : [];
+    return links
+      .filter(l => l && l.ns === 0 && l.exists !== undefined && l['*'] && !/^(تصنيف|ملف|قالب|ويكي مصدر):/.test(l['*']))
+      .map(l => l['*'])
+      .slice(0, 150);
+  } catch (e) { return []; }
+}
+
 async function fetchWikisourceChapterExact(exactTitle) {
   const cacheKey = 'ws_' + exactTitle;
   const cached = await getCachedUncutStory(cacheKey);
@@ -1657,10 +1677,15 @@ window.openClassicalSeerahBook = async function(bookId, loadMore = false) {
       }
     }
 
-    // Fallback to search if prefix list is empty
-    if (!pages.length && !loadMore) {
-      const d = await wsApiJson({ action: 'query', list: 'search', srsearch: `intitle:"${book.searchTerm}"`, srlimit: '50' });
-      pages = ((d && d.query && d.query.search) || []).map(x => x.title);
+    // If prefix list is small or empty, parse the book's main index page to get ALL real chapters!
+    if (pages.length < 10 && !loadMore) {
+      const idxLinks = await extractWikisourceIndexLinks(book.searchTerm);
+      if (idxLinks.length > pages.length) {
+        pages = idxLinks;
+      } else if (!pages.length) {
+        const d = await wsApiJson({ action: 'query', list: 'search', srsearch: `intitle:"${book.searchTerm}"`, srlimit: '50' });
+        pages = ((d && d.query && d.query.search) || []).map(x => x.title);
+      }
     }
 
     if (!pages.length && !activeClassicalChapters.length) {
@@ -1728,7 +1753,20 @@ window.openClassicalChapterReader = async function(idx, customTitleList) {
   try {
     const ch = await fetchWikisourceChapterExact(exactTitle);
     if (!ch) {
-      body.innerHTML = '<div class="loader">⚠️ هذا العنوان عبارة عن صفحة فهرس — اختر فصلاً آخر من القائمة.</div>';
+      // If it's an index page on Wikisource, automatically extract its real chapter sub-links!
+      const subLinks = await extractWikisourceIndexLinks(exactTitle);
+      if (subLinks.length) {
+        activeClassicalChapters = subLinks;
+        body.innerHTML = `
+          <div class="fed-box" style="margin-bottom:10px;">
+            <strong style="color:var(--gold);">📑 فهرس فصول «${shortTitle}» (${subLinks.length} فصلاً):</strong>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;">
+            ${subLinks.map((t, i) => `<button type="button" class="chip" style="text-align:right;white-space:normal;border-radius:10px;padding:8px 10px;" onclick="openClassicalChapterReader(${i})">📖 ${t.includes('/') ? t.split('/').slice(1).join(' — ') : t}</button>`).join('')}
+          </div>`;
+        return;
+      }
+      body.innerHTML = '<div class="loader">⚠️ لم يُعثر على نص في هذه الصفحة — اختر فصلاً آخر من القائمة.</div>';
       return;
     }
     const navBar = `
@@ -3032,7 +3070,7 @@ switchAzkarSub('sabah');
         $('radioNowPlaying').textContent = `🔴 يبث الآن (تلاوة قراء مصر المتواصلة — HTTPS مضمون): ${station.name}`;
         return;
       }
-      $('radioNowPlaying').textContent = `⚠️ تعذّر الاتصال بـ «${station.name}» من شبكتك الحالية — جرّب «إذاعة منارة المتواصلة» المضمونة أو محطة أخرى.`;
+      $('radioNowPlaying').textContent = `⚠️ تعذّر الاتصال بـ «${station.name}» حالياً (قد يكون خادم البث المباشر مشغولاً) — اضغط «تجربة خادم آخر» أو اختر محطة أخرى.`;
       if ($('radioRetryBtn')) $('radioRetryBtn').style.display = 'inline-flex';
       return;
     }
@@ -3477,12 +3515,12 @@ function siteToHtml(html, base) {
       const host = u.hostname.replace(/^www\./, '');
       const isPdf = /\.pdf(\?|#|$)/i.test(u.href);
       if (/^https?:$/.test(u.protocol) && (isPdf || allowed.has(host)) && inner.trim()) {
-        return `<span class="lnk" data-href="${u.href.replace(/"/g, '')}" style="color:var(--gold);cursor:pointer;text-decoration:underline;font-weight:700">${isPdf ? '📄 ' : ''}${inner}</span>`;
+        return `<span class="lnk book-clean-lnk" data-href="${u.href.replace(/"/g, '')}">${isPdf ? '📄 ' : ''}${inner}</span>`;
       }
       return inner;
     }
-    if (/^h[1-4]$/.test(tag)) return inner.trim() ? `<h4 class="chapter-title">${inner}</h4>` : '';
-    if (/^(p|li|div|tr|blockquote|section|br)$/.test(tag)) return inner.trim() ? `<p class="story-para">${inner}</p>` : (tag === 'br' ? '<br>' : '');
+    if (/^h[1-4]$/.test(tag)) return inner.trim() ? `<h4 class="book-clean-h">${inner}</h4>` : '';
+    if (/^(p|li|div|tr|blockquote|section|br)$/.test(tag)) return inner.trim() ? `<p class="book-clean-p">${inner}</p>` : (tag === 'br' ? '<br>' : '');
     return inner;
   };
   return walk(root).slice(0, 1500000);
