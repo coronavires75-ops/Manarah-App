@@ -1796,22 +1796,36 @@ async function wsApiJson(params) {
 }
 
 async function extractWikisourceIndexLinks(pageTitle) {
+  const seen = new Set();
+  const out = [];
   try {
-    const d = await wsApiJson({ action: 'parse', page: pageTitle, prop: 'links' });
-    const links = (d && d.parse && d.parse.links) ? d.parse.links : [];
-    return links
-      .filter(l => l && l.ns === 0 && l.exists !== undefined && l['*'] && !/^(تصنيف|ملف|قالب|ويكي مصدر):/.test(l['*']))
-      .map(l => l['*'])
-      .slice(0, 150);
-  } catch (e) { return []; }
+    const d1 = await wsApiJson({ action: 'query', list: 'allpages', apprefix: pageTitle + '/', aplimit: '150' });
+    ((d1 && d1.query && d1.query.allpages) || []).forEach(p => {
+      if (p && p.title && !seen.has(p.title)) { seen.add(p.title); out.push(p.title); }
+    });
+  } catch (e) {}
+  try {
+    const d2 = await wsApiJson({ action: 'parse', page: pageTitle, prop: 'links' });
+    const links = (d2 && d2.parse && d2.parse.links) ? d2.parse.links : [];
+    const subFirst = [], others = [];
+    links.forEach(l => {
+      if (!l || l.ns !== 0 || l.exists === undefined || !l['*']) return;
+      const t = l['*'];
+      if (/^(تصنيف|ملف|قالب|ويكي مصدر|مؤلف):/.test(t) || t === pageTitle || seen.has(t)) return;
+      seen.add(t);
+      if (t.startsWith(pageTitle + '/')) subFirst.push(t);
+      else others.push(t);
+    });
+    out.push(...subFirst, ...others);
+  } catch (e) {}
+  return out.slice(0, 180);
 }
 
 async function fetchWikisourceChapterExact(exactTitle) {
   const cacheKey = 'ws_' + exactTitle;
   const cached = await getCachedUncutStory(cacheKey);
-  if (cached && cached.extract) return cached;
+  if (cached && cached.extract && (cached.words || 0) >= 120) return cached;
 
-  // Try extracts first (clean plain text)
   let text = '';
   try {
     const d = await wsApiJson({ action: 'query', prop: 'extracts', explaintext: '1', titles: exactTitle });
@@ -1819,7 +1833,6 @@ async function fetchWikisourceChapterExact(exactTitle) {
     if (page && page.extract && page.extract.trim().length > 40) text = page.extract.trim();
   } catch (e) {}
 
-  // Fallback to parsed HTML -> clean paragraphs if extracts is empty
   if (!text) {
     const d = await wsApiJson({ action: 'parse', page: exactTitle, prop: 'text' });
     const rawHtml = d && d.parse && d.parse.text ? d.parse.text['*'] : '';
@@ -1837,7 +1850,7 @@ async function fetchWikisourceChapterExact(exactTitle) {
   if (!text || text.length < 25) return null;
   const words = text.split(/\s+/).filter(Boolean).length;
   const obj = { id: cacheKey, title: exactTitle, extract: text, words };
-  await saveCachedUncutStory(cacheKey, obj);
+  if (words >= 120) await saveCachedUncutStory(cacheKey, obj);
   return obj;
 }
 
@@ -1967,23 +1980,32 @@ window.openClassicalChapterReader = async function(idx, customTitleList) {
 
   try {
     const ch = await fetchWikisourceChapterExact(exactTitle);
-    if (!ch) {
-      // If it's an index page on Wikisource, automatically extract its real chapter sub-links!
+    const looksLikeIndex = !ch || ch.words < 140 || (/الجزء الأول/.test(ch.extract) && /الجزء الثاني/.test(ch.extract) && ch.words < 450);
+
+    if (looksLikeIndex) {
       const subLinks = await extractWikisourceIndexLinks(exactTitle);
       if (subLinks.length) {
         activeClassicalChapters = subLinks;
         body.innerHTML = `
-          <div class="fed-box" style="margin-bottom:10px;">
-            <strong style="color:var(--gold);">📑 فهرس فصول «${shortTitle}» (${subLinks.length} فصلاً):</strong>
+          <div class="fed-box" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <strong style="color:var(--gold);">📑 أجزاء وفصول «${shortTitle}» (${subLinks.length} قسماً — اضغط للقراءة):</strong>
+            <button type="button" class="btn btn-sm btn-gold" onclick="openBookDirectPdf('${escapeJs(shortTitle)}', '')">📄 افتح الكتاب PDF</button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;">
-            ${subLinks.map((t, i) => `<button type="button" class="chip" style="text-align:right;white-space:normal;border-radius:10px;padding:8px 10px;" onclick="openClassicalChapterReader(${i})">📖 ${t.includes('/') ? t.split('/').slice(1).join(' — ') : t}</button>`).join('')}
+            ${subLinks.map((t, i) => `<button type="button" class="chip" style="text-align:right;white-space:normal;border-radius:10px;padding:9px 11px;" onclick="openClassicalChapterReader(${i})">📖 ${t.includes('/') ? t.split('/').slice(1).join(' — ') : t}</button>`).join('')}
           </div>`;
+        body.scrollTop = 0;
         return;
       }
-      body.innerHTML = '<div class="loader">⚠️ لم يُعثر على نص في هذه الصفحة — اختر فصلاً آخر من القائمة.</div>';
-      return;
+      if (!ch) {
+        body.innerHTML = `<div class="fed-box" style="text-align:center;">
+          <p class="meta" style="margin-bottom:10px;">⚠️ هذه الصفحة عبارة عن فهرس فارغ في المصدر النصي — يمكنك فتح الكتاب كاملاً بصيغة PDF:</p>
+          <button type="button" class="btn btn-sm btn-gold" onclick="openBookDirectPdf('${escapeJs(shortTitle)}', '')">📄 افتح الكتاب PDF الآن</button>
+        </div>`;
+        return;
+      }
     }
+
     const navBar = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed var(--border);">
         <span class="badge">📊 ${ch.words.toLocaleString('ar-EG')} كلمة • محفوظ أوفلاين</span>
