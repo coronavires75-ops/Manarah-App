@@ -1,0 +1,57 @@
+name: Build Manarah Android APK (v7 - Auto-OTA Enabled)
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'package.json'
+      - 'capacitor.config.json'
+      - 'scripts/setup_android.py'
+      - 'www/icon.png'
+      - 'www/ota_boot.js'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Sync Bundled OTA Metadata
+        run: python3 scripts/build_ota.py
+
+      - name: Install Capacitor & Generate Android Project
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Bundle Adhan Audio, Custom Icon & Permissions
+        run: |
+          pip install pillow
+          python3 scripts/setup_android.py
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload Manarah v7 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: manarah-v7-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

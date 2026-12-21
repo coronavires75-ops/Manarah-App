@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>منارة — الموسوعة الإسلامية الشاملة وداتا بيز المواقع والكتب</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0E3454" />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style id="manarahStyles">
+    :root {
+      --primary: #0E3454;
+      --primary-light: #164873;
+      --gold: #C89B3C;
+      --gold-soft: rgba(200, 155, 60, 0.14);
+      --bg: #FAF8F4;
+      --card: #FFFFFF;
+      --text: #1B2632;
+      --muted: #5C6B7A;
+      --border: #E6E0D4;
+      --shadow: 0 6px 24px rgba(14, 52, 84, 0.08);
+      --radius: 16px;
+    }
+    body.dark {
+      --primary: #132A40;
+      --primary-light: #1C3D5C;
+      --gold: #DFB14B;
+      --gold-soft: rgba(223, 177, 75, 0.16);
+      --bg: #0B1520;
+      --card: #122030;
+      --text: #EEF2F6;
+      --muted: #9EB0C4;
+      --border: #20344A;
+      --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+      padding-bottom: 88px;
+      transition: background 0.25s, color 0.25s;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input, select, textarea { font-family: inherit; }
+
+    /* Header */
+    .hero {
+      background: linear-gradient(135deg, #092136 0%, #0E3454 55%, #154975 100%);
+      color: #fff;
+      padding: 18px 16px 22px;
+      position: relative;
+      overflow: hidden;
+      border-bottom: 3px solid var(--gold);
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0.08;
+      background-image: radial-gradient(circle at 20px 20px, #DFB14B 1.5px, transparent 0);
+      background-size: 32px 32px;
+      pointer-events: none;
+    }
+    .hero-inner { max-width: 1160px; margin: 0 auto; position: relative; z-index: 1; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 46px; height: 46px; border-radius: 12px;
+      background: linear-gradient(135deg, #DFB14B, #A87C22);
+      overflow: hidden; display: grid; place-items: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.28);
+      border: 1.5px solid rgba(255,255,255,0.3);
+      flex-shrink: 0;
+    }
+    .brand-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .brand h1 { font-size: 1.3rem; font-weight: 800; line-height: 1.25; }
+    .brand small { color: #D7E4F0; font-size: 0.78rem; display: block; }
+    .top-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .icon-btn {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.22);
+      color: #fff; padding: 8px 12px; border-radius: 10px;
+      cursor: pointer; font-size: 0.84rem; font-weight: 700; transition: 0.2s;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,0.22); }
+    .stats-bar { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+    .stat-pill {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(223,177,75,0.38);
+      padding: 4px 11px; border-radius: 999px; font-size: 0.76rem; color: #F6E9C8;
+    }
+
+    /* Desktop Nav */
+    .desktop-nav {
+      max-width: 1160px; margin: 14px auto 0; padding: 0 14px;
+      display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none;
+    }
+    .desktop-nav::-webkit-scrollbar { display: none; }
+    .nav-btn {
+      flex-shrink: 0; background: var(--card); color: var(--text);
+      border: 1px solid var(--border); padding: 9px 14px; border-radius: 12px;
+      font-weight: 700; font-size: 0.87rem; cursor: pointer; transition: 0.2s;
+    }
+    .nav-btn:hover { border-color: var(--gold); }
+    .nav-btn.active {
+      background: var(--primary); color: #fff; border-color: var(--gold);
+      box-shadow: 0 4px 12px rgba(14,52,84,0.22);
+    }
+
+    /* Main Container */
+    .container { max-width: 1160px; margin: 18px auto; padding: 0 14px; }
+    .tab-section { display: none; animation: fadeIn 0.22s ease; }
+    .tab-section.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px;
+      box-shadow: var(--shadow); margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: 1.16rem; font-weight: 800; color: var(--primary);
+      margin-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    body.dark .section-title { color: var(--gold); }
+    .section-sub { color: var(--muted); font-size: 0.89rem; margin-bottom: 14px; }
+
+    /* Search & Inputs */
+    .search-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .input {
+      flex: 1; min-width: 200px; padding: 11px 14px;
+      border-radius: 12px; border: 1.5px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 0.94rem; outline: none;
+    }
+    .input:focus { border-color: var(--gold); }
+    .btn {
+      background: var(--primary); color: #fff; border: none;
+      padding: 10px 17px; border-radius: 12px; font-weight: 700;
+      cursor: pointer; font-size: 0.9rem; transition: 0.2s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-gold { background: var(--gold); color: #101820; }
+    .btn-outline { background: transparent; color: var(--text); border: 1.5px solid var(--border); }
+    .btn-outline:hover { border-color: var(--gold); }
+    .btn-sm { padding: 6px 11px; font-size: 0.81rem; border-radius: 9px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+    .chip {
+      background: var(--gold-soft); color: var(--text);
+      border: 1px solid rgba(200,155,60,0.32);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.81rem;
+      font-weight: 700; cursor: pointer; transition: 0.2s;
+    }
+    .chip.active, .chip:hover { background: var(--gold); color: #101820; }
+
+    /* Grids */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .names-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+
+    .item-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 15px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      gap: 10px; transition: transform 0.18s, border-color 0.18s;
+    }
+    .item-card:hover { transform: translateY(-2px); border-color: var(--gold); }
+    .item-card h3 { font-size: 0.98rem; font-weight: 800; line-height: 1.45; }
+    .badge {
+      display: inline-block; font-size: 0.74rem; padding: 2px 9px;
+      border-radius: 999px; background: var(--gold-soft); color: var(--gold);
+      font-weight: 700; width: fit-content;
+    }
+    .meta { font-size: 0.83rem; color: var(--muted); }
+    .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+    /* Tools & Accordion Boxes (Clean Native CSS — Zero Broken Tailwind) */
+    .tool-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tool-box h3 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    body.dark .tool-box h3 { color: var(--gold); }
+    .tool-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.83rem; color: var(--muted); }
+    .tool-input {
+      width: 100%; padding: 9px 12px; border-radius: 10px;
+      border: 1.5px solid var(--border); background: var(--bg);
+      color: var(--text); font-size: 0.9rem; outline: none;
+    }
+    .tool-input:focus { border-color: var(--gold); }
+
+    details.acc-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 15px;
+      transition: border-color 0.2s;
+    }
+    details.acc-box[open] { border-color: var(--gold); }
+    details.acc-box summary {
+      font-weight: 800;
+      font-size: 0.96rem;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    details.acc-box summary::-webkit-details-marker { display: none; }
+    details.acc-box summary::after {
+      content: "▾";
+      color: var(--gold);
+      font-size: 1.1rem;
+      transition: transform 0.2s;
+    }
+    details.acc-box[open] summary::after { transform: rotate(180deg); }
+    .acc-body { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 0.9rem; }
+    .acc-link { color: var(--gold); font-weight: 700; text-decoration: underline; font-size: 0.84rem; display: inline-block; margin-top: 6px; }
+
+    .tasbih-btn {
+      width: 136px; height: 136px; border-radius: 50%;
+      margin: 6px auto; border: 4px solid var(--gold);
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff; font-size: 2.1rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 8px 20px rgba(14,52,84,0.25);
+      transition: transform 0.1s;
+    }
+    .tasbih-btn:active { transform: scale(0.95); }
+
+    .prayer-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px;
+    }
+    .prayer-cell {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px; text-align: center; font-size: 0.85rem;
+    }
+    .prayer-cell b { display: block; color: var(--gold); font-size: 0.95rem; }
+
+    /* Federated Results Box */
+    .fed-box {
+      background: var(--bg);
+      border: 1.5px solid var(--gold);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .fatwa-hit {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-right: 4px solid var(--gold);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .site-mini-search { display: flex; gap: 6px; margin-top: 6px; }
+    .site-mini-search input {
+      flex: 1; padding: 7px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg);
+      color: var(--text); font-size: 0.82rem;
+    }
+
+    /* Quran & Hadith Typography */
+    .quran-text { font-family: 'Amiri', serif; font-size: 1.65rem; line-height: 2.35; text-align: justify; }
+    .ayah-box { padding: 14px; border-bottom: 1px solid var(--border); cursor: pointer; border-radius: 10px; transition: background 0.15s; }
+    .ayah-box:hover { background: var(--gold-soft); }
+    .ayah-num {
+      display: inline-block; font-family: 'Cairo', sans-serif; font-size: 0.82rem;
+      background: var(--gold-soft); color: var(--gold); padding: 1px 8px;
+      border-radius: 999px; margin-right: 6px;
+    }
+    .hadith-text { font-family: 'Amiri', serif; font-size: 1.25rem; line-height: 2; margin: 8px 0; }
+
+    /* AI Response */
+    .ai-output {
+      background: var(--bg); border: 1.5px solid var(--border);
+      border-right: 4px solid var(--gold); border-radius: 14px;
+      padding: 16px; margin-top: 14px; white-space: pre-wrap; font-size: 0.95rem;
+    }
+
+    /* Azkar Counter */
+    .zikr-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+    .zikr-btn {
+      width: 100%; margin-top: 10px; padding: 10px; border-radius: 10px;
+      border: none; background: var(--primary); color: #fff;
+      font-weight: 800; font-size: 0.96rem; cursor: pointer;
+    }
+    .zikr-btn.done { background: #1E7E4A; }
+
+    /* Modal Reader */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(5, 14, 24, 0.74);
+      display: none; align-items: center; justify-content: center;
+      z-index: 1000; padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card); color: var(--text); width: 100%;
+      max-width: 900px; max-height: 92vh; border-radius: 18px;
+      overflow: hidden; display: flex; flex-direction: column;
+      border: 1px solid var(--border);
+    }
+    .modal.sepia { background: #F5ECD7; color: #3B2E1E; }
+    .modal-header {
+      padding: 14px 18px; background: var(--primary); color: #fff;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .modal-body { padding: 18px; overflow-y: auto; flex: 1; }
+    .modal-toolbar {
+      display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 18px;
+      background: var(--bg); border-bottom: 1px solid var(--border);
+    }
+    .chapter-title {
+      font-family: 'Amiri', serif; font-size: 1.35rem; color: var(--gold);
+      margin: 18px 0 8px; border-bottom: 1px dashed var(--border); padding-bottom: 4px;
+    }
+    .story-para { font-family: 'Amiri', serif; line-height: 2.1; margin-bottom: 12px; }
+
+    /* Mobile Bottom Nav */
+    .mobile-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--card); border-top: 1px solid var(--border);
+      display: none; gap: 2px; overflow-x: auto; padding: 6px 6px; z-index: 500;
+      scrollbar-width: none;
+    }
+    .mobile-nav::-webkit-scrollbar { display: none; }
+    .mobile-nav button {
+      flex: 1 0 58px; background: none; border: none; color: var(--muted);
+      font-size: 0.68rem; font-weight: 700; display: flex;
+      flex-direction: column; align-items: center; gap: 2px;
+      cursor: pointer; padding: 4px 2px;
+    }
+    .mobile-nav button.active { color: var(--gold); }
+    .mobile-nav span.ico { font-size: 1.15rem; }
+
+    /* Footer */
+    footer {
+      max-width: 1160px; margin: 28px auto 12px; padding: 18px;
+      text-align: center; background: var(--card);
+      border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    footer .dev-name { font-weight: 800; color: var(--gold); font-size: 1.05rem; }
+    footer .dev-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    footer .dev-link {
+      background: var(--primary); color: #fff; padding: 7px 14px;
+      border-radius: 10px; font-size: 0.85rem; font-weight: 700;
+    }
+
+    .loader { text-align: center; padding: 24px; color: var(--muted); font-weight: 700; }
+
+    @media (max-width: 780px) {
+      .desktop-nav { display: none; }
+      .mobile-nav { display: flex; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .brand h1 { font-size: 1.08rem; }
+      .prayer-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* === V6 MUSLIMUNA FEATURES STYLES === */
+    .next-prayer-card {
+      background: linear-gradient(135deg, #0A253D 0%, #113D63 60%, #175280 100%);
+      color: #fff;
+      border-radius: 18px;
+      padding: 18px;
+      border: 1.5px solid rgba(223,177,75,0.45);
+      box-shadow: 0 10px 28px rgba(10,37,61,0.22);
+      margin-bottom: 16px;
+    }
+    .np-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+    .np-countdown {
+      font-size: 2.15rem; font-weight: 800; color: #F5CE6C;
+      letter-spacing: 1px; direction: ltr; display: inline-block; line-height: 1.2;
+    }
+    .prayer-strip {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin-top: 14px;
+    }
+    .prayer-pill {
+      background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px; padding: 8px 4px; text-align: center; font-size: 0.78rem;
+    }
+    .prayer-pill b { display: block; font-size: 0.9rem; margin-top: 2px; color: #fff; }
+    .prayer-pill.next {
+      background: rgba(223,177,75,0.25); border-color: #F5CE6C;
+      box-shadow: 0 0 0 1px rgba(245,206,108,0.4);
+    }
+    .prayer-pill.next b { color: #F5CE6C; }
+
+    .shortcut-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px;
+    }
+    .shortcut-tile {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 8px; text-align: center; cursor: pointer; transition: 0.18s;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      color: var(--text); font-weight: 700; font-size: 0.82rem;
+    }
+    .shortcut-tile:hover { border-color: var(--gold); transform: translateY(-2px); }
+    .shortcut-tile .s-ico { font-size: 1.55rem; }
+
+    .progress-track {
+      width: 100%; height: 10px; border-radius: 999px;
+      background: var(--bg); border: 1px solid var(--border); overflow: hidden; margin: 8px 0;
+    }
+    .progress-fill {
+      height: 100%; background: linear-gradient(90deg, var(--gold), #1E9E5A);
+      transition: width 0.3s ease; border-radius: 999px;
+    }
+    .ibadah-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px;
+    }
+    .ibadah-item {
+      background: var(--bg); border: 1.5px solid var(--border); border-radius: 11px;
+      padding: 9px 11px; cursor: pointer; display: flex; align-items: center; gap: 8px;
+      font-size: 0.84rem; font-weight: 700; transition: 0.18s; user-select: none;
+    }
+    .ibadah-item.checked {
+      background: rgba(30, 126, 74, 0.14); border-color: #1E7E4A; color: #1E7E4A;
+    }
+    body.dark .ibadah-item.checked { color: #5BE398; border-color: #3EC97A; }
+
+    .juz-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 7px; margin-top: 10px;
+    }
+    .juz-cell {
+      background: var(--bg); border: 1.5px solid var(--border); border-radius: 10px;
+      padding: 7px 4px; text-align: center; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+    }
+    .juz-cell.done { background: #1E7E4A; color: #fff; border-color: #1E7E4A; }
+
+    .compass-wrap {
+      width: 210px; height: 210px; margin: 10px auto; position: relative;
+      display: grid; place-items: center;
+    }
+    .compass-svg { width: 100%; height: 100%; transition: transform 0.25s ease-out; }
+
+    .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+    .radio-card {
+      background: var(--bg); border: 1.5px solid var(--border); border-radius: 12px;
+      padding: 11px 13px; display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; cursor: pointer; transition: 0.18s;
+    }
+    .radio-card:hover, .radio-card.playing { border-color: var(--gold); background: var(--gold-soft); }
+
+    .quiz-opt {
+      width: 100%; text-align: right; padding: 11px 14px; border-radius: 11px;
+      border: 1.5px solid var(--border); background: var(--bg); color: var(--text);
+      font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: 0.15s; margin-bottom: 8px;
+    }
+    .quiz-opt:hover { border-color: var(--gold); }
+    .quiz-opt.correct { background: rgba(30,126,74,0.18); border-color: #1E7E4A; color: #15663A; }
+    body.dark .quiz-opt.correct { color: #67EA9F; }
+    .quiz-opt.wrong { background: rgba(200,45,45,0.16); border-color: #C82D2D; color: #B82424; }
+    body.dark .quiz-opt.wrong { color: #FF7D7D; }
+
+    .card-preview-wrap {
+      display: flex; justify-content: center; margin: 12px 0;
+    }
+    .card-preview-wrap canvas {
+      width: 100%; max-width: 340px; height: auto; border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22); border: 1px solid var(--border);
+    }
+
+    .quran-sepia { background: #F5ECD7 !important; color: #3B2E1E !important; padding: 14px; border-radius: 14px; }
+
+    @media (max-width: 780px) {
+      .prayer-strip { grid-template-columns: repeat(3, 1fr); }
+      .shortcut-grid { grid-template-columns: repeat(4, 1fr); gap: 7px; }
+      .shortcut-tile { padding: 9px 4px; font-size: 0.74rem; }
+      .np-countdown { font-size: 1.75rem; }
+    }
+
+  
+    /* === V7 OTA AUTO-UPDATE BAR === */
+    #otaUpdateBar {
+      position: sticky;
+      top: 0;
+      z-index: 950;
+      background: linear-gradient(90deg, #1E7E4A, #0E5A36);
+      color: #fff;
+      padding: 9px 14px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      border-bottom: 2px solid #DFB14B;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+    }
+    #otaUpdateBar button {
+      background: #DFB14B;
+      color: #101820;
+      border: none;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 0.82rem;
+    }
+    #otaUpdateBar .ota-close {
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      padding: 5px 9px;
+    }
+
+  </style>
+</head>
+<body>
+  <!-- Auto-Update Notification Bar (OTA) -->
+  <div id="otaUpdateBar">
+    <span id="otaBarMsg">✨ تم تحميل تحديث جديد لتطبيق منارة تلقائياً!</span>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button type="button" onclick="location.reload()">🔄 تطبيق الآن</button>
+      <button type="button" class="ota-close" onclick="document.getElementById('otaUpdateBar').style.display='none'">✕</button>
+    </div>
+  </div>
+
+  <!-- Main App Shell (replaced seamlessly when a newer OTA bundle is cached in IndexedDB) -->
+  <div id="manarahAppRoot">
+<!-- Header -->
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-icon"><img src="icon.png" alt="منارة" onerror="this.style.display='none';this.parentNode.textContent='🕌';" /></div>
+          <div>
+            <h1>منارة — الموسوعة الإسلامية الشاملة</h1>
+            <small>+65 موقعاً موثقاً • +218 كتاباً مرجعياً وأرشيف الكتب • قرآن • حديث • سير • أدوات وفقه</small>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" onclick="openSettingsModal()">⚙️ API</button>
+          <button class="icon-btn" id="themeBtn" onclick="toggleTheme()">🌙 ليلي</button>
+        </div>
+      </div>
+      <div class="stats-bar">
+        <span class="stat-pill">🌐 <span id="statSites">65</span> موقعاً إسلامياً</span>
+        <span class="stat-pill">📚 <span id="statBooks">218</span> كتاباً مرجعياً + Archive.org</span>
+        <span class="stat-pill">⚖️ <span id="statFatwas">68</span> مسألة أوفلاين</span>
+        <span class="stat-pill">📖 114 سورة / 6,236 آية</span>
+        <span class="stat-pill">📜 +35,000 حديث نبوي</span>
+        <span class="stat-pill">🛡️ 19 سيرة وقصة كاملة</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Desktop Navigation -->
+  <nav class="desktop-nav">
+    <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">🏠 يومك</button>
+    <button class="nav-btn" data-tab="sites" onclick="switchTab('sites')">🌐 المواقع والبحث</button>
+    <button class="nav-btn" data-tab="books" onclick="switchTab('books')">📚 مكتبة الكتب (+218)</button>
+    <button class="nav-btn" data-tab="ai" onclick="switchTab('ai')">✨ الباحث الذكي</button>
+    <button class="nav-btn" data-tab="quran" onclick="switchTab('quran')">📖 القرآن الكريم</button>
+    <button class="nav-btn" data-tab="hadith" onclick="switchTab('hadith')">📜 موسوعة الحديث</button>
+    <button class="nav-btn" data-tab="stories" onclick="switchTab('stories')">🛡️ سير الصحابة والأنبياء</button>
+    <button class="nav-btn" data-tab="azkar" onclick="switchTab('azkar')">📿 الأذكار والأسماء</button>
+    <button class="nav-btn" data-tab="more" onclick="switchTab('more')">🧰 أدوات وفقه</button>
+    <button class="nav-btn" data-tab="saved" onclick="switchTab('saved')">🔖 المحفوظات</button>
+  </nav>
+
+  <main class="container">
+
+    <!-- 0. DAILY HOME DASHBOARD (MUSLIMUNA STYLE) -->
+    <section id="tab-home" class="tab-section active">
+      <!-- Live Next Prayer Countdown Card -->
+      <div class="next-prayer-card">
+        <div class="np-top">
+          <div>
+            <div style="font-size:0.84rem;color:#D4E3F2;" id="homeDateLine">📅 جاري تحميل التاريخ الهجري والميلادي...</div>
+            <div style="font-size:1.15rem;font-weight:800;margin-top:4px;" id="homeNextPrayerLabel">🕌 الصلاة القادمة: جاري الحساب...</div>
+            <div class="np-countdown" id="homeCountdown">--:--:--</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
+            <span class="stat-pill" id="homeLocPill">📍 Cairo, Egypt</span>
+            <div style="display:flex;gap:6px;">
+              <button class="icon-btn" style="padding:5px 10px;font-size:0.78rem;" onclick="switchTab('more');setTimeout(()=>document.getElementById('ptBtn').click(),150)">⚙️ تغيير المدينة</button>
+              <button class="icon-btn" style="padding:5px 10px;font-size:0.78rem;" onclick="openNearestMosque()">🕌 أقرب مسجد</button>
+            </div>
+          </div>
+        </div>
+        <div class="prayer-strip" id="homePrayerStrip">
+          <div class="prayer-pill">الفجر<b>--:--</b></div>
+          <div class="prayer-pill">الشروق<b>--:--</b></div>
+          <div class="prayer-pill">الظهر<b>--:--</b></div>
+          <div class="prayer-pill">العصر<b>--:--</b></div>
+          <div class="prayer-pill">المغرب<b>--:--</b></div>
+          <div class="prayer-pill">العشاء<b>--:--</b></div>
+        </div>
+        <div id="homeSpecialBanner" style="margin-top:10px;font-size:0.83rem;color:#F6E5B6;display:none;"></div>
+      </div>
+
+      <!-- Quick Shortcuts Grid (Muslimuna Style) -->
+      <div class="shortcut-grid">
+        <button class="shortcut-tile" onclick="switchTab('quran')"><span class="s-ico">📖</span>القرآن والختمة</button>
+        <button class="shortcut-tile" onclick="switchTab('azkar')"><span class="s-ico">📿</span>حصن المسلم</button>
+        <button class="shortcut-tile" onclick="jumpToTool('compassToolCard')"><span class="s-ico">🧭</span>بوصلة القبلة</button>
+        <button class="shortcut-tile" onclick="jumpToTool('tasbihToolCard')"><span class="s-ico">🔢</span>المسبحة الذكية</button>
+        <button class="shortcut-tile" onclick="jumpToTool('radioToolCard')"><span class="s-ico">📻</span>إذاعات القرآن</button>
+        <button class="shortcut-tile" onclick="jumpToTool('cardGenToolCard')"><span class="s-ico">🎨</span>بطاقة مشاركة</button>
+        <button class="shortcut-tile" onclick="jumpToTool('quizToolCard')"><span class="s-ico">🧠</span>اختبر معلوماتك</button>
+        <button class="shortcut-tile" onclick="switchTab('ai')"><span class="s-ico">✨</span>الباحث الذكي</button>
+      </div>
+
+      <!-- Last Read + Khatmah Quick Card -->
+      <div class="card" id="homeQuranQuickCard" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div>
+          <span class="badge">📖 وردك القرآني وختمتك</span>
+          <h3 id="homeLastReadText" style="margin-top:4px;font-size:1rem;">ابدأ قراءة القرآن الكريم اليوم</h3>
+          <div class="meta" id="homeKhatmahSummary">أنجزت 0 من 30 جزءاً (0%)</div>
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-gold btn-sm" id="homeResumeBtn" onclick="resumeLastQuranRead()">▶️ متابعة القراءة</button>
+          <button class="btn btn-outline btn-sm" onclick="switchTab('quran')">📊 متابع الختمة</button>
+        </div>
+      </div>
+
+      <!-- Daily Ibadah & Prayer Tracker -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h2 class="section-title" style="margin:0;">✅ متابع عباداتك اليومية</h2>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span class="badge" id="ibadahStreakBadge">🔥 سلسلة: 0 يوم</span>
+            <span class="badge" id="ibadahPctBadge">0%</span>
+          </div>
+        </div>
+        <div class="progress-track"><div id="ibadahProgressFill" class="progress-fill" style="width:0%;"></div></div>
+        <div class="ibadah-grid" id="ibadahGrid"></div>
+      </div>
+
+      <!-- Daily Inspirations: Ayah + Hadith + Dua -->
+      <div class="grid-2">
+        <div class="card" style="margin-bottom:0;">
+          <span class="badge">✨ آية اليوم</span>
+          <p id="homeAyaText" class="quran-text" style="font-size:1.38rem;margin:8px 0;">جارٍ التحميل...</p>
+          <div class="meta" id="homeAyaRef"></div>
+          <div class="card-actions" style="margin-top:10px;">
+            <button class="btn btn-sm btn-gold" onclick="openCardWithText(document.getElementById('homeAyaText').textContent, document.getElementById('homeAyaRef').textContent)">🎨 بطاقة مشاركة</button>
+            <button class="btn btn-sm btn-outline" onclick="copyText(document.getElementById('homeAyaText').textContent + ' — ' + document.getElementById('homeAyaRef').textContent)">📋 نسخ</button>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+          <span class="badge">📜 حديث ودعاء اليوم</span>
+          <p id="homeHadithText" class="hadith-text" style="font-size:1.12rem;margin:6px 0;"></p>
+          <div class="meta" id="homeHadithRef" style="margin-bottom:10px;"></div>
+          <div style="padding-top:8px;border-top:1px dashed var(--border);">
+            <strong style="font-size:0.85rem;color:var(--gold);">🤲 دعاء اليوم:</strong>
+            <p id="homeDuaText" style="font-size:0.9rem;margin-top:3px;"></p>
+          </div>
+          <div class="card-actions" style="margin-top:10px;">
+            <button class="btn btn-sm btn-gold" onclick="openCardWithText(document.getElementById('homeHadithText').textContent, document.getElementById('homeHadithRef').textContent)">🎨 بطاقة للحديث</button>
+            <button class="btn btn-sm btn-outline" onclick="openCardWithText(document.getElementById('homeDuaText').textContent, 'دعاء اليوم — منصة منارة')">🎨 بطاقة للدعاء</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- 1. ISLAMIC WEBSITES DATABASE & FEDERATED SEARCH -->
+    <section id="tab-sites" class="tab-section">
+      <div class="card">
+        <h2 class="section-title">🔎 محرك البحث الموحد في جميع المواقع الإسلامية الموثوقة</h2>
+        <p class="section-sub">اكتب سؤالك بالعامية أو الفصحى؛ سيبحث فوراً في قاعدة المسائل والفتاوى المدمجة (تعمل بدون نت) ويعرض لك نتائج البحث المباشر في إسلام ويب، ابن باز، ابن عثيمين، الإسلام سؤال وجواب، الدرر السنية، الشاملة وتراث.</p>
+        <div class="search-row">
+          <input id="federatedQueryInput" class="input" type="text" placeholder="ابحث عن أي فتوى، حديث، تفسير، أو مسألة (مثال: ينفع اجمع الصلاة وانا مسافر، فوائد البنك، نصاب الزكاة)..." onkeydown="if(event.key==='Enter') runFederatedSearch()" />
+          <button class="btn btn-gold" onclick="runFederatedSearch()">🔍 ابحث في كل المواقع</button>
+        </div>
+        <div class="chips">
+          <button class="chip" onclick="quickFedSearch('ينفع اجمع واقصر الصلاة وانا مسافر')">جمع وقصر الصلاة</button>
+          <button class="chip" onclick="quickFedSearch('نسيت ركعة سجود السهو')">سجود السهو</button>
+          <button class="chip" onclick="quickFedSearch('فوائد البنوك والقروض الربوية')">فوائد البنوك</button>
+          <button class="chip" onclick="quickFedSearch('مفسدات الصيام حقنة وقطرة')">مفسدات الصيام</button>
+          <button class="chip" onclick="quickFedSearch('نصاب زكاة المال والذهب')">نصاب زكاة المال</button>
+          <button class="chip" onclick="quickFedSearch('التداول والاسهم والفوركس')">الأسهم والفوركس</button>
+          <button class="chip" onclick="quickFedSearch('شروط الزواج والخطوبة')">الزواج والخطوبة</button>
+          <button class="chip" onclick="quickFedSearch('الرقية الشرعية الحسد')">الرقية الشرعية</button>
+        </div>
+
+        <div id="federatedResultsArea" style="display:none;" class="fed-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <h3 id="fedSearchHeading" class="section-title" style="margin:0;"></h3>
+            <button class="btn btn-sm btn-gold" onclick="synthesizeQueryWithAI()">✨ اجمع ولخّص الإجابة بالذكاء الاصطناعي</button>
+          </div>
+          <div id="fedLocalMatches"></div>
+          <h4 style="margin:14px 0 8px;font-size:0.96rem;">🌐 نتائج البحث المباشر داخل كبرى المواقع الإسلامية:</h4>
+          <div id="fedSitesLinks" class="grid"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">🌐 داتا بيز ودليل المواقع والمنصات الإسلامية الموثوقة (<span id="sitesCountBadge">65</span> موقعاً)</h2>
+        <p class="section-sub">تصفّح حسب التخصص، أو ابحث مباشرة داخل أي موقع من بطاقته بضغطة واحدة.</p>
+        <div class="search-row">
+          <input id="siteFilterInput" class="input" type="text" placeholder="ابحث في دليل المواقع (مثال: إسلام ويب، الدرر، ابن باز، الشاملة، تراث، أزهر، معجم)..." oninput="renderSitesDirectory()" />
+        </div>
+        <div class="chips" id="siteCatChips">
+          <button class="chip active" onclick="setSiteCategory('الكل', this)">الكل</button>
+          <button class="chip" onclick="setSiteCategory('الفتاوى والفقه', this)">الفتاوى والفقه</button>
+          <button class="chip" onclick="setSiteCategory('الحديث والتخريج', this)">الحديث والتخريج</button>
+          <button class="chip" onclick="setSiteCategory('القرآن والتفسير', this)">القرآن والتفسير</button>
+          <button class="chip" onclick="setSiteCategory('الكتب والمخطوطات', this)">الكتب والمخطوطات</button>
+          <button class="chip" onclick="setSiteCategory('العقيدة والردود', this)">العقيدة والردود</button>
+          <button class="chip" onclick="setSiteCategory('السيرة والتاريخ', this)">السيرة والتاريخ</button>
+          <button class="chip" onclick="setSiteCategory('الدروس والصوتيات', this)">الدروس والصوتيات</button>
+          <button class="chip" onclick="setSiteCategory('اللغة والمعاجم', this)">اللغة والمعاجم</button>
+        </div>
+        <div id="sitesDirectoryGrid" class="grid"></div>
+      </div>
+    </section>
+
+    <!-- 2. MASSIVE BOOKS LIBRARY (218+ Curated + Live Archive.org) -->
+    <section id="tab-books" class="tab-section">
+      <div class="card">
+        <h2 class="section-title">📚 محرك البحث الحي في عشرات الآلاف من الكتب (Archive.org)</h2>
+        <p class="section-sub">بحث ذكي يراعي اختلاف الهمزات والتاء المربوطة لقراءة الكتب مباشرة داخل المنصة أو تحميلها PDF.</p>
+        <div class="search-row">
+          <input id="bookSearchInput" class="input" type="text" placeholder="ابحث باسم أي كتاب أو مؤلف (مثال: ابن القيم، ابن الجوزي، المغني، فتح الباري)..." onkeydown="if(event.key==='Enter') searchArchiveBooks()" />
+          <button class="btn btn-gold" onclick="searchArchiveBooks()">🔍 بحث في الأرشيف</button>
+        </div>
+        <div id="booksResults" class="grid"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">🏛️ فهرس وموسوعة أمهات الكتب الإسلامية (<span id="catalogCountBadge">218</span> كتاباً عبر 14 قسماً)</h2>
+        <p class="section-sub">أضخم فهرس مصنف لمؤلفات ابن القيم، وابن الجوزي، وابن تيمية، والتفسير، والحديث، والفقه، والعقيدة، والسيرة، والتاريخ، والرقائق — اضغط على أي كتاب لقراءته في الأرشيف أو تلخيصه بالذكاء الاصطناعي.</p>
+        <div class="search-row">
+          <input id="catalogFilterInput" class="input" type="text" placeholder="ابحث في الـ 218 كتاباً بالعنوان أو اسم المؤلف أو الموضوع..." oninput="renderBooksCatalog()" />
+        </div>
+        <div class="chips" id="catalogCatChips"></div>
+        <div id="booksCatalogStatus" class="meta" style="margin-bottom:10px;"></div>
+        <div id="booksCatalogGrid" class="grid"></div>
+        <div id="booksCatalogPager" style="display:flex;justify-content:center;gap:10px;margin-top:14px;"></div>
+      </div>
+    </section>
+
+    <!-- 3. AI RESEARCHER -->
+    <section id="tab-ai" class="tab-section">
+      <div class="card">
+        <h2 class="section-title">✨ الباحث الشرعي الذكي (بمرجعية المواقع وأمهات الكتب)</h2>
+        <p class="section-sub">اسأل بالعامية أو الفصحى لتحصل على الإجابة الموثقة بالأدلة وأقوال المذاهب الأربعة وفتاوى إسلام ويب وابن باز وابن عثيمين.</p>
+        <div class="chips" id="aiModeChips">
+          <button class="chip active" data-mode="شامل" onclick="selectAiMode(this)">شامل</button>
+          <button class="chip" data-mode="فقه وفتوى" onclick="selectAiMode(this)">فقه وفتوى</button>
+          <button class="chip" data-mode="عقيدة" onclick="selectAiMode(this)">عقيدة</button>
+          <button class="chip" data-mode="حديث وتخريج" onclick="selectAiMode(this)">حديث وتخريج</button>
+          <button class="chip" data-mode="تفسير قرآن" onclick="selectAiMode(this)">تفسير قرآن</button>
+          <button class="chip" data-mode="تاريخ وسير" onclick="selectAiMode(this)">تاريخ وسير</button>
+          <button class="chip" data-mode="تلخيص كتب" onclick="selectAiMode(this)">تلخيص كتب</button>
+        </div>
+        <textarea id="aiInput" class="input" rows="3" style="width:100%;margin-bottom:10px;" placeholder="مثال بالعامية: ينفع أجمع الصلاة وأنا مسافر؟ أو لخّص لي كتاب صيد الخاطر لابن الجوزي..."></textarea>
+        <div class="search-row">
+          <button class="btn btn-gold" onclick="askAI()">🔎 ابحث وأجب الآن</button>
+          <button class="btn btn-outline" onclick="startVoiceInput()">🎙️ سؤال صوتي</button>
+          <button class="btn btn-outline" onclick="openSettingsModal()">🔑 إعداد مفتاح API</button>
+        </div>
+        <div class="chips">
+          <button class="chip" onclick="fillAndAsk('ينفع أجمع وأقصر الصلاة وأنا مسافر؟')">ينفع أجمع الصلاة وأنا مسافر؟</button>
+          <button class="chip" onclick="fillAndAsk('نسيت ركعة في الصلاة أعمل إيه؟')">نسيت ركعة في الصلاة أعمل إيه؟</button>
+          <button class="chip" onclick="fillAndAsk('لخص لي كتاب الداء والدواء لابن القيم وأهم فوائده')">تلخيص الداء والدواء</button>
+          <button class="chip" onclick="fillAndAsk('ما صحة حديث اطلبوا العلم ولو في الصين؟')">تخريج حديث</button>
+        </div>
+        <div id="aiResponseBox" style="display:none;">
+          <div id="aiResponseContent" class="ai-output"></div>
+          <div class="card-actions" style="margin-top:10px;">
+            <button class="btn btn-sm btn-outline" onclick="copyText(document.getElementById('aiResponseContent').innerText)">📋 نسخ الإجابة</button>
+            <button class="btn btn-sm btn-gold" onclick="saveCurrentAiAnswer()">🔖 حفظ في المحفوظات</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. QURAN -->
+    <section id="tab-quran" class="tab-section">
+      <!-- Khatmah Planner & Last Read Card -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 class="section-title" style="margin:0;">📊 مخطّط ختمة القرآن وآخر موضع قراءة</h2>
+            <p class="meta" id="quranLastReadBanner">لم تسجل موضع قراءة بعد — افتح أي سورة وسيُحفظ موضعك تلقائياً.</p>
+          </div>
+          <button class="btn btn-gold btn-sm" onclick="resumeLastQuranRead()">▶️ متابعة من حيث توقفت</button>
+        </div>
+        <details class="acc-box" style="margin-top:10px;">
+          <summary>📅 افتح جدول الختمة التفاعلي (30 جزءاً)</summary>
+          <div class="acc-body">
+            <div class="search-row" style="align-items:center;margin-bottom:8px;">
+              <label class="meta">المدة المستهدفة للختمة:</label>
+              <select id="khatmahDaysSelect" class="input" style="max-width:190px;padding:7px 10px;" onchange="updateKhatmahSummary()">
+                <option value="7">7 أيام (حزب لكل صلاة تقريباً)</option>
+                <option value="15">15 يوماً (جزآن يومياً)</option>
+                <option value="30" selected>30 يوماً (جزء واحد يومياً)</option>
+                <option value="60">60 يوماً (نصف جزء يومياً)</option>
+              </select>
+              <button class="btn btn-sm btn-outline" onclick="resetKhatmah()">🔄 ختمة جديدة</button>
+            </div>
+            <div id="khatmahPlanText" class="meta" style="font-weight:700;color:var(--gold);"></div>
+            <div class="progress-track"><div id="khatmahProgressFill" class="progress-fill" style="width:0%;"></div></div>
+            <div class="juz-grid" id="khatmahJuzGrid"></div>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">📖 القرآن الكريم والقراء والتفسير</h2>
+        <div class="search-row">
+          <input id="surahSearch" class="input" type="text" placeholder="ابحث عن سورة (مثال: البقرة، الكهف، يس، الملك)..." oninput="renderSurahList()" />
+          <select id="reciterSelect" class="input" style="max-width:260px;" onchange="updateQuranAudio()">
+            <option value="ar.alafasy">مشاري راشد العفاسي</option>
+            <option value="ar.husary">محمود خليل الحصري</option>
+            <option value="ar.minshawi">محمد صديق المنشاوي</option>
+            <option value="ar.abdulbasitmurattal">عبد الباسط عبد الصمد</option>
+            <option value="ar.mahermuaiqly">ماهر المعيقلي</option>
+            <option value="ar.abdurrahmaansudais">عبد الرحمن السديس</option>
+            <option value="ar.saoodshuraym">سعود الشريم</option>
+            <option value="ar.hanirifai">هاني الرفاعي</option>
+            <option value="ar.ahmedajamy">أحمد بن علي العجمي</option>
+            <option value="ar.muhammadjibreel">محمد جبريل</option>
+          </select>
+        </div>
+        <div id="quranReaderBox" style="display:none; margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <h3 id="currentSurahTitle" class="section-title" style="margin:0;"></h3>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button class="btn btn-sm btn-outline" onclick="changeQuranFont(2)">أ+</button>
+              <button class="btn btn-sm btn-outline" onclick="changeQuranFont(-2)">أ-</button>
+              <button class="btn btn-sm btn-outline" onclick="toggleQuranSepia()">📜 ورقي</button>
+              <select id="audioSpeedSelect" class="input" style="padding:6px 8px;min-width:85px;" onchange="document.getElementById('quranAudio').playbackRate=Number(this.value)">
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+              </select>
+              <select id="tafsirSelect" class="input" style="padding:6px 10px;min-width:140px;" onchange="reloadCurrentSurahTafsir()">
+                <option value="ar.muyassar">التفسير الميسر</option>
+                <option value="ar.jalalayn">تفسير الجلالين</option>
+              </select>
+              <button class="btn btn-sm btn-outline" onclick="closeSurahReader()">↩️ فهرس السور</button>
+            </div>
+          </div>
+          <audio id="quranAudio" controls style="width:100%;margin-bottom:12px;"></audio>
+          <p class="meta" style="margin-bottom:8px;">💡 اضغط على أي آية لحفظ موضع قراءتك وعرض تفسيرها وتصميم بطاقة مشاركة لها.</p>
+          <div id="surahAyahs"></div>
+        </div>
+        <div id="surahList" class="grid"></div>
+      </div>
+    </section>
+
+    <!-- 5. HADITH -->
+    <section id="tab-hadith" class="tab-section">
+      <div class="card">
+        <h2 class="section-title">📜 موسوعة الحديث الشريف (+35,000 حديث)</h2>
+        <p class="section-sub">تصفح وابحث في دواوين السنة السبعة مباشرة مع شرح وتخريج فوري.</p>
+        <div class="search-row">
+          <select id="hadithBookSelect" class="input" style="max-width:250px;" onchange="loadHadithBook()">
+            <option value="ara-bukhari">صحيح البخاري</option>
+            <option value="ara-muslim">صحيح مسلم</option>
+            <option value="ara-abudawud">سنن أبي داود</option>
+            <option value="ara-tirmidhi">جامع الترمذي</option>
+            <option value="ara-nasai">سنن النسائي</option>
+            <option value="ara-ibnmajah">سنن ابن ماجه</option>
+            <option value="ara-malik">موطأ مالك</option>
+          </select>
+          <input id="hadithSearchInput" class="input" type="text" placeholder="ابحث في الأحاديث أو برقم الحديث (بدون تشكيل)..." oninput="filterHadiths()" />
+        </div>
+        <div id="hadithStatus" class="meta" style="margin-bottom:10px;"></div>
+        <div id="hadithList"></div>
+        <div id="hadithPager" style="display:flex;justify-content:center;gap:10px;margin-top:14px;"></div>
+      </div>
+    </section>
+
+    <!-- 6. SAHABA & PROPHETS STORIES -->
+    <section id="tab-stories" class="tab-section">
+      <div class="card">
+        <h2 class="section-title">🛡️ سير الصحابة وقصص الأنبياء (19 قصة كاملة مفصّلة)</h2>
+        <p class="section-sub">اقرأ السير الكاملة بفصول سردية داخل القارئ الكتابي (نهاري / ورقي / ليلي)، أو اطلب توليد سيرة كاملة لأي صحابي أو نبي وحفظها.</p>
+        <div class="search-row">
+          <input id="customStoryInput" class="input" type="text" placeholder="اكتب اسم أي صحابي أو نبي أو عالم (مثال: سعد بن أبي وقاص، صلاح الدين)..." />
+          <button class="btn btn-gold" onclick="generateCustomStory()">📖 اقرأ سيرته الكاملة</button>
+        </div>
+        <div class="chips" id="storyCatChips">
+          <button class="chip active" onclick="filterStories('all', this)">الكل</button>
+          <button class="chip" onclick="filterStories('صحابة', this)">سير الصحابة وأمهات المؤمنين</button>
+          <button class="chip" onclick="filterStories('أنبياء', this)">قصص الأنبياء</button>
+        </div>
+        <div id="storiesGrid" class="grid"></div>
+      </div>
+    </section>
+
+    <!-- 7. AZKAR & 99 NAMES -->
+    <section id="tab-azkar" class="tab-section">
+      <div class="card">
+        <h2 class="section-title">📿 حصن المسلم والأذكار وأسماء الله الحسنى</h2>
+        <div class="chips" id="azkarCatChips">
+          <button class="chip active" onclick="switchAzkarSub('sabah', this)">أذكار الصباح</button>
+          <button class="chip" onclick="switchAzkarSub('masaa', this)">أذكار المساء</button>
+          <button class="chip" onclick="switchAzkarSub('salah', this)">أذكار بعد الصلاة</button>
+          <button class="chip" onclick="switchAzkarSub('sleep', this)">أذكار النوم</button>
+          <button class="chip" onclick="switchAzkarSub('ruqyah', this)">الرقية الشرعية</button>
+          <button class="chip" onclick="switchAzkarSub('duas', this)">أدعية قرآنية ونبوية</button>
+          <button class="chip" onclick="switchAzkarSub('names', this)">أسماء الله الحسنى (99)</button>
+        </div>
+        <div id="azkarContainer"></div>
+      </div>
+    </section>
+
+    <!-- 8. TOOLS & FIQH (COMPLETE MUSLIMUNA SUITE) -->
+    <section id="tab-more" class="tab-section">
+      <!-- Ayah of the Day -->
+      <div class="card" style="text-align:center;">
+        <span class="badge" style="margin:0 auto 6px;">✨ آية اليوم</span>
+        <p id="dayAya" class="quran-text" style="text-align:center;font-size:1.5rem;">جارٍ التحميل…</p>
+        <p id="dayRef" class="meta" style="margin-top:6px;"></p>
+      </div>
+
+      <!-- Live Islamic Radio Streams -->
+      <div class="card" id="radioToolCard">
+        <h2 class="section-title">📻 إذاعات القرآن الكريم والرقية والسيرة المباشرة (12 محطة)</h2>
+        <p class="section-sub">بث مباشر مجاني على مدار الساعة (إذاعة القاهرة، التلاوات الخاشعة، التفسير، السيرة، الفتاوى، الرقية الشرعية، وكبار القراء).</p>
+        <div style="background:var(--bg);border:1.5px solid var(--gold);border-radius:12px;padding:12px;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <strong id="radioNowPlaying" style="font-size:0.92rem;color:var(--gold);">🎙️ اختر محطة من الأسفل لبدء البث المباشر</strong>
+            <button class="btn btn-sm btn-outline" onclick="stopIslamicRadio()">⏹️ إيقاف البث</button>
+          </div>
+          <audio id="radioAudioPlayer" controls style="width:100%;"></audio>
+        </div>
+        <div class="radio-grid" id="radioListGrid"></div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:16px;">
+        <!-- Prayer Times -->
+        <div class="tool-box">
+          <h3>🕋 مواقيت الصلاة والتاريخ الهجري</h3>
+          <div class="search-row" style="margin-bottom:0;">
+            <input id="city" class="tool-input" style="flex:1;" placeholder="المدينة (مثال: Cairo)" value="Cairo">
+            <input id="country" class="tool-input" style="flex:1;" placeholder="الدولة (مثال: Egypt)" value="Egypt">
+          </div>
+          <div class="card-actions">
+            <button type="button" class="btn btn-gold btn-sm" id="ptBtn">اعرض المواقيت</button>
+            <button type="button" class="btn btn-outline btn-sm" id="ptGpsBtn">📍 من موقعي GPS</button>
+          </div>
+          <div id="ptOut" class="meta"></div>
+        </div>
+
+        <!-- Adhan & Iqamah (Native Background LocalNotifications + Web Fallback) -->
+        <div class="tool-box">
+          <h3>🔔 منبّه الأذان والإقامة (يعمل في الخلفية)</h3>
+          <div id="notifModeBadge" class="badge">⏳ جاري فحص وضع الإشعارات...</div>
+          <p class="meta">يستخدم إشعارات أندرويد المحلية (<code>LocalNotifications</code>) بملف أذان مدمج داخل التطبيق ليرن بدقة حتى والتطبيق مغلق تماماً.</p>
+          <label class="tool-field">الإقامة بعد الأذان (بالدقائق)<input id="iqMin" class="tool-input" type="number" min="1" max="60" value="10"></label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;cursor:pointer;">
+            <input id="iqEnableChk" type="checkbox" checked /> تفعيل تنبيه الإقامة بعد كل أذان
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;cursor:pointer;">
+            <input id="azkarNotifChk" type="checkbox" checked /> تذكير يومي بأذكار الصباح (7:00 ص) والمساء (5:00 م)
+          </label>
+          <details class="acc-box" style="padding:8px 12px;">
+            <summary style="font-size:0.84rem;">🎵 ملفات صوتية مخصصة (لوضع المتصفح / التشغيل المفتوح)</summary>
+            <div class="acc-body" style="display:flex;flex-direction:column;gap:8px;">
+              <label class="tool-field">ملف أذان من جهازك (اختياري)<input id="azFile" class="tool-input" type="file" accept="audio/*"></label>
+              <label class="tool-field">ملف إقامة من جهازك (اختياري)<input id="iqFile" class="tool-input" type="file" accept="audio/*"></label>
+            </div>
+          </details>
+          <div class="card-actions">
+            <button type="button" class="btn btn-gold btn-sm" id="azOn">🔔 فعّل وجدول الأذان (7 أيام)</button>
+            <button type="button" class="btn btn-sm" id="azTestNotif">🧪 اختبار إشعار بعد 5 ثوانٍ</button>
+            <button type="button" class="btn btn-outline btn-sm" id="azOff">🚫 إلغاء الجدولة</button>
+            <button type="button" class="btn btn-outline btn-sm" id="azTest">▶️ تجربة الصوت</button>
+            <button type="button" class="btn btn-outline btn-sm" id="azStop">⏹️ إيقاف</button>
+          </div>
+          <div id="exactAlarmRow" style="display:none;">
+            <button type="button" class="btn btn-outline btn-sm" id="exactAlarmBtn">⚙️ فتح إذن المنبّه الدقيق (Exact Alarm)</button>
+          </div>
+          <p id="azMsg" style="font-size:0.86rem;font-weight:700;color:var(--gold);line-height:1.6;"></p>
+        </div>
+
+        <!-- Pro Smart Tasbih -->
+        <div class="tool-box" id="tasbihToolCard" style="text-align:center;">
+          <h3 style="justify-content:center;">📿 المسبحة الذكية المتطورة</h3>
+          <select id="tasPresetSel" class="tool-input" onchange="onTasbihPresetChange()"></select>
+          <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;align-items:center;">
+            <label class="meta">الهدف:</label>
+            <select id="tasTargetSel" class="tool-input" style="width:auto;padding:5px 10px;" onchange="updateTasbihUI()">
+              <option value="33">33</option>
+              <option value="34">34</option>
+              <option value="99">99</option>
+              <option value="100" selected>100</option>
+              <option value="1000">1000</option>
+              <option value="0">مفتوح ∞</option>
+            </select>
+            <label style="font-size:0.8rem;display:flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="tasVibChk" checked /> اهتزاز
+            </label>
+          </div>
+          <p id="tasActiveText" style="font-family:'Amiri',serif;font-size:1.25rem;color:var(--gold);min-height:32px;"></p>
+          <button type="button" id="tas" class="tasbih-btn">0</button>
+          <div class="progress-track" style="max-width:260px;margin:4px auto;"><div id="tasProgressFill" class="progress-fill" style="width:0%;"></div></div>
+          <div class="meta" id="tasStatsLine">الدورة: 0 • الإجمالي الكلي: 0</div>
+          <div class="card-actions" style="justify-content:center;">
+            <button type="button" id="tasR" class="btn btn-outline btn-sm">🔄 تصفير الدورة</button>
+          </div>
+        </div>
+
+        <!-- Live Interactive Qibla Compass + Nearest Mosque -->
+        <div class="tool-box" id="compassToolCard" style="text-align:center;">
+          <h3 style="justify-content:center;">🧭 بوصلة القبلة الحية وأقرب مسجد</h3>
+          <div class="compass-wrap">
+            <svg id="qiblaCompassSvg" class="compass-svg" viewBox="0 0 200 200">
+              <circle cx="100" cy="100" r="92" fill="none" stroke="var(--border)" stroke-width="5"/>
+              <circle cx="100" cy="100" r="82" fill="none" stroke="var(--gold)" stroke-width="1.5" stroke-dasharray="4 4"/>
+              <text x="100" y="24" text-anchor="middle" fill="var(--gold)" font-size="14" font-weight="800">N شمال</text>
+              <text x="100" y="186" text-anchor="middle" fill="var(--muted)" font-size="12">جنوب</text>
+              <text x="180" y="104" text-anchor="middle" fill="var(--muted)" font-size="12">شرق</text>
+              <text x="22" y="104" text-anchor="middle" fill="var(--muted)" font-size="12">غرب</text>
+              <g id="qiblaArrowGroup" transform="rotate(136 100 100)">
+                <polygon points="100,26 90,104 100,92 110,104" fill="#C89B3C"/>
+                <polygon points="100,170 93,104 100,114 107,104" fill="#5C6B7A" opacity="0.5"/>
+                <rect x="93" y="34" width="14" height="14" rx="2" fill="#111" stroke="#DFB14B" stroke-width="2"/>
+              </g>
+              <circle cx="100" cy="100" r="7" fill="var(--primary)" stroke="#DFB14B" stroke-width="2"/>
+            </svg>
+          </div>
+          <div class="card-actions" style="justify-content:center;">
+            <button type="button" class="btn btn-gold btn-sm" id="qBtn">📍 حدّد القبلة وشغّل البوصلة</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openNearestMosque()">🕌 أقرب مسجد حولي</button>
+          </div>
+          <p id="qOut" style="font-size:0.88rem;font-weight:700;color:var(--gold);"></p>
+        </div>
+
+        <!-- Comprehensive Zakat Calculator -->
+        <div class="tool-box">
+          <h3>💰 حاسبة الزكاة الشاملة (مال + ذهب + فضة)</h3>
+          <label class="tool-field">النقد والمدخرات والأسهم (حال عليها الحول)<input id="zM" class="tool-input" type="number" min="0" placeholder="مثال: 300000"></label>
+          <div class="search-row" style="margin-bottom:0;">
+            <label class="tool-field" style="flex:1;">ذهب عيار 24 (جم)<input id="zGold24" class="tool-input" type="number" min="0" value="0"></label>
+            <label class="tool-field" style="flex:1;">ذهب عيار 21 (جم)<input id="zGold21" class="tool-input" type="number" min="0" value="0"></label>
+            <label class="tool-field" style="flex:1;">ذهب عيار 18 (جم)<input id="zGold18" class="tool-input" type="number" min="0" value="0"></label>
+          </div>
+          <div class="search-row" style="margin-bottom:0;">
+            <label class="tool-field" style="flex:1;">سعر جرام الذهب عيار 24 اليوم<input id="zG" class="tool-input" type="number" min="0" placeholder="مثال: 4500"></label>
+            <label class="tool-field" style="flex:1;">ديون مستحقة عليك (تُخصم)<input id="zDebt" class="tool-input" type="number" min="0" value="0"></label>
+          </div>
+          <button type="button" class="btn btn-gold btn-sm" id="zBtn" style="width:fit-content;">احسب الزكاة بدقة</button>
+          <p id="zOut" style="font-size:0.88rem;font-weight:700;line-height:1.6;"></p>
+        </div>
+
+        <!-- Hijri Calendar, Islamic Occasions & Converter -->
+        <div class="tool-box">
+          <h3>📅 المناسبات الإسلامية ومحوّل التاريخ الهجري</h3>
+          <div id="occasionsList" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;"></div>
+          <div style="border-top:1px dashed var(--border);padding-top:10px;margin-top:4px;">
+            <label class="tool-field">تحويل تاريخ ميلادي إلى هجري:<input id="convDateInp" class="tool-input" type="date"></label>
+            <button type="button" class="btn btn-gold btn-sm" style="margin-top:6px;" onclick="convertGregToHijri()">🔄 حوّل التاريخ</button>
+            <p id="convDateOut" class="meta" style="margin-top:6px;font-weight:700;color:var(--gold);"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shareable Islamic Greeting & Ayah Card Generator -->
+      <div class="card" id="cardGenToolCard">
+        <h2 class="section-title">🎨 صانع البطاقات الإسلامية للمشاركة (PNG)</h2>
+        <p class="section-sub">صمّم بطاقة إسلامية فاخرة لأي آية أو حديث أو دعاء أو تهنئة جمعة وعيد وحمّلها كصورة عالية الدقة لمشاركتها على واتساب وتليجرام.</p>
+        <div class="chips">
+          <button class="chip" onclick="presetCard('جمعة مباركة 🌿\nاللهم صلّ وسلّم على نبينا محمد، ولا تنسَ قراءة سورة الكهف وساعة الاستجابة.', 'جمعة طيبة — منصة منارة')">جمعة مباركة</button>
+          <button class="chip" onclick="presetCard('﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾', 'سورة الرعد — آية 28')">آية السكينة</button>
+          <button class="chip" onclick="presetCard('«كلمتان خفيفتان على اللسان، ثقيلتان في الميزان، حبيبتان إلى الرحمن: سبحان الله وبحمده، سبحان الله العظيم»', 'متفق عليه')">حديث شريف</button>
+          <button class="chip" onclick="presetCard('اللهم إنك عفو تحب العفو فاعف عني، وارزقني الهدى والتقى والعفاف والغنى.', 'دعاء مأثور')">دعاء مأثور</button>
+        </div>
+        <div class="grid-2">
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <textarea id="cardTextInput" class="input" rows="4" oninput="drawIslamicCard()">﴿وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا * وَيَرْزُقْهُ مِنْ حَيْثُ لَا يَحْتَسِبُ﴾</textarea>
+            <input id="cardSourceInput" class="input" type="text" value="سورة الطلاق — آية 2-3" oninput="drawIslamicCard()" />
+            <div class="chips" id="cardThemeChips" style="margin-bottom:4px;">
+              <button class="chip active" onclick="setCardTheme('navy', this)">كحلي ذهبي</button>
+              <button class="chip" onclick="setCardTheme('emerald', this)">زمردي ملكي</button>
+              <button class="chip" onclick="setCardTheme('night', this)">ليلي فاخر</button>
+              <button class="chip" onclick="setCardTheme('ivory', this)">ورقي عاجي</button>
+            </div>
+            <div class="card-actions">
+              <button class="btn btn-gold btn-sm" onclick="downloadIslamicCard()">⬇️ تحميل الصورة (PNG)</button>
+              <button class="btn btn-outline btn-sm" onclick="shareIslamicCard()">📤 مشاركة مباشرة</button>
+            </div>
+          </div>
+          <div class="card-preview-wrap">
+            <canvas id="islamicCardCanvas" width="900" height="900"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Islamic Quiz -->
+      <div class="card" id="quizToolCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <h2 class="section-title" style="margin:0;">🧠 اختبر معلوماتك الدينية (مسابقة منارة — 30 سؤالاً)</h2>
+          <span class="badge" id="quizScoreBadge">النقاط: 0 / 0</span>
+        </div>
+        <div class="chips" id="quizCatChips">
+          <button class="chip active" onclick="startQuizCategory('الكل', this)">الكل (30)</button>
+          <button class="chip" onclick="startQuizCategory('القرآن الكريم', this)">القرآن الكريم</button>
+          <button class="chip" onclick="startQuizCategory('السيرة النبوية', this)">السيرة النبوية</button>
+          <button class="chip" onclick="startQuizCategory('الصحابة والعلماء', this)">الصحابة والعلماء</button>
+          <button class="chip" onclick="startQuizCategory('الفقه والعقيدة', this)">الفقه والعقيدة</button>
+        </div>
+        <div id="quizBodyBox"></div>
+      </div>
+
+      <!-- Practical Step-by-Step Guides -->
+      <div class="card">
+        <h2 class="section-title">📘 الدليل العملي المصوّر (الوضوء • الصلاة • العمرة • الحج • الجمعة)</h2>
+        <div class="grid-2" id="practicalGuidesGrid" style="margin-top:10px;"></div>
+      </div>
+
+      <!-- Offline Expandable Issues DB + JSON Manager -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+          <h2 class="section-title" style="margin:0;">🗃️ قاعدة المسائل والفتاوى الأوفلاين (<span id="dbCountSpan">0</span> مسألة)</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <label class="btn btn-sm btn-outline" style="cursor:pointer;">📥 استيراد JSON<input id="dbFile" type="file" accept=".json" style="display:none;"></label>
+            <button type="button" id="dbExp" class="btn btn-gold btn-sm">⬇️ تنزيل القاعدة</button>
+          </div>
+        </div>
+        <p class="section-sub">تجمع كل المسائل المدمجة بدون نت + ما تقوم باستيراده من ملفات JSON، مع أزرار بحث سريعة في كبار المواقع.</p>
+        <div class="search-row">
+          <input id="dbQ" class="input" placeholder="ابحث في قاعدة المسائل (بالعامية أو الفصحى)..." />
+        </div>
+        <div class="card-actions" style="margin-bottom:12px;">
+          <button type="button" class="btn btn-sm btn-outline ext" data-s="binbaz.org.sa">🔍 ابحث في ابن باز</button>
+          <button type="button" class="btn btn-sm btn-outline ext" data-s="islamweb.net">🔍 ابحث في إسلام ويب</button>
+          <button type="button" class="btn btn-sm btn-outline ext" data-s="binothaimin.net">🔍 ابحث في ابن عثيمين</button>
+          <button type="button" class="btn btn-sm btn-outline ext" data-s="islamqa.info">🔍 ابحث في الإسلام سؤال وجواب</button>
+        </div>
+        <div id="dbChips" class="chips"></div>
+        <div id="dbOut" style="display:flex;flex-direction:column;gap:10px;"></div>
+        <p class="meta" style="margin-top:10px;">⚠️ هذه الملخصات للتعلم والمراجعة الشرعية، وفي النوازل الخاصة يُرجع لأهل العلم والمفتين.</p>
+      </div>
+
+      <!-- Core Fiqh & Sharia Cards -->
+      <div class="card">
+        <h2 class="section-title">⚖️ أصول الفقه والشريعة المختصرة</h2>
+        <div class="grid-2" style="margin-top:10px;">
+          <details class="acc-box"><summary>أركان الإسلام الخمسة</summary><div class="acc-body">الشهادتان، وإقام الصلاة، وإيتاء الزكاة، وصوم رمضان، وحج البيت لمن استطاع إليه سبيلاً (متفق عليه من حديث ابن عمر).</div></details>
+          <details class="acc-box"><summary>أركان الإيمان الستة</summary><div class="acc-body">الإيمان بالله، وملائكته، وكتبه، ورسله، واليوم الآخر، والقدر خيره وشره (حديث جبريل، رواه مسلم).</div></details>
+          <details class="acc-box"><summary>فرائض الوضوء وشروطه</summary><div class="acc-body">غسل الوجه، وغسل اليدين إلى المرفقين، ومسح الرأس، وغسل الرجلين إلى الكعبين [المائدة: 6]، مع النية والترتيب والموالاة.</div></details>
+          <details class="acc-box"><summary>أحكام التيمم</summary><div class="acc-body">يُشرع عند فقد الماء أو العجز عن استعماله لمرض أو ضرر بضربة واحدة على الصعيد الطاهر للوجه والكفين [المائدة: 6].</div></details>
+          <details class="acc-box"><summary>مقاصد الشريعة الخمسة</summary><div class="acc-body">حفظ الدين، وحفظ النفس، وحفظ العقل، وحفظ النسل (العرض)، وحفظ المال؛ وتُرتّب إلى ضروريات وحاجيات وتحسينيات.</div></details>
+          <details class="acc-box"><summary>مصادر التشريع الإسلامي</summary><div class="acc-body">المتفق عليها: القرآن الكريم، والسنة النبوية، والإجماع، والقياس؛ وتُلحق بها المصالح المرسلة، والاستحسان، والعرف، وسد الذرائع.</div></details>
+          <details class="acc-box"><summary>القواعد الفقهية الخمس الكبرى</summary><div class="acc-body">1- الأمور بمقاصدها. 2- اليقين لا يزول بالشك. 3- المشقة تجلب التيسير. 4- الضرر يُزال. 5- العادة محكّمة.</div></details>
+          <details class="acc-box"><summary>مصارف الزكاة الثمانية</summary><div class="acc-body">الفقراء، والمساكين، والعاملون عليها، والمؤلفة قلوبهم، وفي الرقاب، والغارمون، وفي سبيل الله، وابن السبيل [التوبة: 60].</div></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. BOOKMARKS -->
+    <section id="tab-saved" class="tab-section">
+      <div class="card">
+        <h2 class="section-title">🔖 المحفوظات</h2>
+        <p class="section-sub">كل ما قمت بحفظه من إجابات، كتب، مواقع، أحاديث، وقصص محفوظ محلياً على جهازك.</p>
+        <div id="savedList" class="grid"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <div>تطوير: <span class="dev-name">Engineer Mohamed Basem</span></div>
+    <div class="dev-links">
+      <a class="dev-link" href="https://t.me/Hamoodi_31" target="_blank" rel="noopener">📩 @Hamoodi_31</a>
+      <a class="dev-link" href="https://t.me/The_other_side31" target="_blank" rel="noopener">📢 قناتنا: The_other_side31</a>
+    </div>
+  </footer>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="mobile-nav">
+    <button class="active" data-tab="home" onclick="switchTab('home')"><span class="ico">🏠</span>يومك</button>
+    <button data-tab="sites" onclick="switchTab('sites')"><span class="ico">🌐</span>المواقع</button>
+    <button data-tab="books" onclick="switchTab('books')"><span class="ico">📚</span>الكتب</button>
+    <button data-tab="ai" onclick="switchTab('ai')"><span class="ico">✨</span>الباحث</button>
+    <button data-tab="quran" onclick="switchTab('quran')"><span class="ico">📖</span>القرآن</button>
+    <button data-tab="hadith" onclick="switchTab('hadith')"><span class="ico">📜</span>الحديث</button>
+    <button data-tab="stories" onclick="switchTab('stories')"><span class="ico">🛡️</span>السير</button>
+    <button data-tab="azkar" onclick="switchTab('azkar')"><span class="ico">📿</span>الأذكار</button>
+    <button data-tab="more" onclick="switchTab('more')"><span class="ico">🧰</span>أدوات</button>
+    <button data-tab="saved" onclick="switchTab('saved')"><span class="ico">🔖</span>المحفوظ</button>
+  </nav>
+
+  <!-- Generic Reader / Inspector Modal -->
+  <div id="readerModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('readerModal')">
+    <div id="readerBox" class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle" style="font-size:1.02rem;"></h3>
+        <button class="icon-btn" onclick="closeModal('readerModal')">✕ إغلاق</button>
+      </div>
+      <div id="modalToolbar" class="modal-toolbar" style="display:none;">
+        <button class="btn btn-sm btn-outline" onclick="changeReaderFont(2)">أ+</button>
+        <button class="btn btn-sm btn-outline" onclick="changeReaderFont(-2)">أ-</button>
+        <button class="btn btn-sm btn-outline" onclick="setReaderTheme('normal')">نهاري</button>
+        <button class="btn btn-sm btn-outline" onclick="setReaderTheme('sepia')">ورقي</button>
+        <button class="btn btn-sm btn-gold" id="modalSaveBtn">🔖 حفظ</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Gemini API Key) -->
+  <div id="settingsModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('settingsModal')">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-header">
+        <h3>⚙️ إعدادات الباحث الذكي (Gemini API)</h3>
+        <button class="icon-btn" onclick="closeModal('settingsModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="section-sub">أدخل مفتاح <strong>Gemini API Key</strong> لتفعيل الباحث الشرعي وتلخيص الكتب والتفسير المقارن وتوليد السير الكاملة (يُحفظ محلياً على جهازك فقط).</p>
+        <input id="apiKeyInput" class="input" type="password" style="width:100%;margin-bottom:12px;" placeholder="AIzaSy..." />
+        <button class="btn btn-gold" style="width:100%;" onclick="saveApiKey()">💾 حفظ المفتاح</button>
+        <hr style="border:none;border-top:1px dashed var(--border);margin:16px 0;" />
+        <h4 style="font-size:0.96rem;margin-bottom:6px;color:var(--gold);">🔄 التحديثات التلقائية (OTA عبر GitHub)</h4>
+        <p class="meta" id="otaStatusText" style="margin-bottom:10px;">جاري فحص حالة الإصدار...</p>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;margin-bottom:10px;cursor:pointer;">
+          <input id="otaAutoReloadChk" type="checkbox" checked onchange="localStorage.setItem('manarah_ota_auto_apply', this.checked ? '1' : '0')" />
+          تطبيق التحديث الجديد تلقائياً فور فتح التطبيق
+        </label>
+        <div class="card-actions">
+          <button class="btn btn-sm btn-gold" onclick="if(window.checkManarahOtaUpdate) window.checkManarahOtaUpdate(true)">🔄 فحص التحديثات الآن</button>
+          <button class="btn btn-sm btn-outline" onclick="if(window.resetManarahOta) window.resetManarahOta()">↩️ استعادة النسخة الأساسية</button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <script src="bundled_meta.js"></script>
+  <script src="ota_boot.js"></script>
+</body>
+</html>

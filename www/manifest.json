@@ -1,0 +1,19 @@
+{
+  "name": "منارة — الموسوعة الإسلامية الشاملة",
+  "short_name": "منارة",
+  "description": "داتا بيز +65 موقعاً إسلامياً و+218 كتاباً مرجعياً وأرشيف الكتب والقرآن والحديث والسير وأدوات المسلم",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0E3454",
+  "theme_color": "#0E3454",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

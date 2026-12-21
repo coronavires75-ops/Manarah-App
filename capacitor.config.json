@@ -1,0 +1,30 @@
+{
+  "appId": "com.mohamedbasem.manarah",
+  "appName": "منارة",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": [
+      "coronavires75-ops.github.io",
+      "*.github.io",
+      "archive.org",
+      "*.archive.org",
+      "api.alquran.cloud",
+      "api.aladhan.com",
+      "cdn.islamic.network",
+      "cdn.jsdelivr.net",
+      "www.islamcan.com",
+      "backup.qurango.net",
+      "*.qurango.net",
+      "stream.radiojar.com",
+      "generativelanguage.googleapis.com"
+    ]
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_launcher",
+      "iconColor": "#C89B3C",
+      "sound": "adhan.mp3"
+    }
+  }
+}
