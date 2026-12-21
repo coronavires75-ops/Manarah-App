@@ -316,45 +316,70 @@ function searchBookFromCatalog(title) {
 
 async function searchArchiveBooks() {
   const q = document.getElementById('bookSearchInput').value.trim() || 'ابن القيم';
+  const pg = window.__bp || 1;
   const box = document.getElementById('booksResults');
-  box.innerHTML = '<div class="loader">⏳ جاري البحث في أرشيف الكتب الإسلامية...</div>';
-  try {
-    const apiUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent('(' + smartQuery(q) + ') AND mediatype:texts AND language:(ara OR Arabic) AND -language:(per OR fas OR Persian OR urd OR Urdu)')}&fl[]=identifier,title,creator,downloads,language&sort[]=downloads+desc&rows=60&page=${window.__bp || 1}&output=json`;
-    const res = await fetch(apiUrl);
-    const data = await res.json();
-    const one = v => (Array.isArray(v) ? v[0] : v) || '';
-    const bad = /[\u067E\u0686\u0698\u06AF\u06A9\u06CC\u06C0]/;
-    const docs = (data?.response?.docs || []).filter(d => {
-      const t = one(d.title) + ' ' + one(d.creator);
-      const lang = [].concat(d.language || []).join(' ').toLowerCase();
-      return /[\u0621-\u064A]/.test(t) && !bad.test(t) && !/per|fas|persian|urd|urdu/.test(lang);
-    }).slice(0, 24);
-    const esc = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    if (!docs.length) {
-      box.innerHTML = '<div class="loader">لم يتم العثور على نتائج مطابقة في الأرشيف، جرّب اسم الكتاب مختصراً.</div>';
-      return;
-    }
-    box.innerHTML = docs.map(d => {
-      const title = (Array.isArray(d.title) ? d.title[0] : d.title) || d.identifier;
-      const creator = (Array.isArray(d.creator) ? d.creator[0] : d.creator) || 'مؤلف غير محدد';
-      return `
-        <div class="item-card">
-          <div>
-            <span class="badge">Archive.org</span>
-            <h3 style="margin-top:4px;">${esc(title)}</h3>
-            <div class="meta">✍️ ${esc(creator)}</div>
-          </div>
-          <div class="card-actions">
-            <button class="btn btn-sm" onclick="openArchiveReader('${d.identifier}', '${escapeJs(title)}')">📖 قراءة مدمجة</button>
-            <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب من المكتبة', '${escapeJs(title)}', '${escapeJs('المؤلف: ' + creator + '\nمعرّف القراءة داخل منارة: ' + d.identifier)}')">🔖 حفظ</button>
-            <button class="btn btn-sm btn-gold" onclick="summarizeBookAI('${escapeJs(title)}', '${escapeJs(creator)}')">📋 بطاقة ومراجع</button>
-          </div>
-        </div>
-      `;
-    }).join('') + `<div style="display:flex;gap:8px;justify-content:center;margin:12px 0">${(window.__bp || 1) > 1 ? '<button class="btn btn-sm btn-outline" onclick="bookPage(-1)">السابق</button>' : ''}<button class="btn btn-sm btn-gold" onclick="bookPage(1)">صفحة أخرى من الكتب</button></div>`;
-  } catch (e) {
-    box.innerHTML = '<div class="loader">⚠️ تعذر الاتصال بـ Archive.org حالياً — يمكنك تصفح فهرس الـ 218 كتاباً أدناه أوفلاين.</div>';
+  box.innerHTML = '<div class="loader">⏳ جاري البحث في المكتبات...</div>';
+  const one = v => (Array.isArray(v) ? v[0] : v) || '';
+  const ar = t => /[\u0621-\u064A]/.test(t) && !/[\u067E\u0686\u0698\u06AF\u06A9\u06CC\u06C0]/.test(t);
+  const esc = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const get = u => fetch(u).then(r => { if (!r.ok) throw 0; return r.json(); });
+  const E = encodeURIComponent, sq = E('(' + smartQuery(q) + ') AND mediatype:texts');
+  const arch = lang => get(`https://archive.org/advancedsearch.php?q=${sq}${lang ? E(' AND language:(ara OR Arabic)') : ''}&fl[]=identifier,title,creator,language&sort[]=downloads+desc&rows=40&page=${pg}&output=json`)
+    .then(d => d.response.docs.map(x => ({ src: 'أرشيف الإنترنت', id: x.identifier, title: one(x.title), by: one(x.creator), lang: [].concat(x.language || []).join(' '), open: `openArchiveReader('${x.identifier}','TITLE')` })));
+  const jobs = [
+    arch(true), arch(false),
+    get(`https://www.googleapis.com/books/v1/volumes?q=${E(q)}&langRestrict=ar&printType=books&maxResults=20&startIndex=${(pg - 1) * 20}`)
+      .then(d => (d.items || []).filter(x => x.accessInfo && x.accessInfo.viewability !== 'NO_PAGES' && x.accessInfo.embeddable)
+        .map(x => ({ src: 'كتب جوجل (معاينة)', id: x.id, title: x.volumeInfo.title, by: (x.volumeInfo.authors || []).join('، '), lang: x.volumeInfo.language, open: `openGoogleBook('${x.id}','TITLE')` }))),
+    get(`https://openlibrary.org/search.json?q=${E(q)}&language=ara&limit=20&page=${pg}`)
+      .then(d => d.docs.filter(x => x.ia && x.ia[0]).map(x => ({ src: 'المكتبة المفتوحة', id: x.ia[0], title: x.title, by: one(x.author_name), lang: 'ara', open: `openArchiveReader('${x.ia[0]}','TITLE')` }))),
+    get(`https://ar.wikisource.org/w/api.php?action=query&list=search&srsearch=${E(q)}&srlimit=15&sroffset=${(pg - 1) * 15}&format=json&origin=*`)
+      .then(d => d.query.search.map(x => ({ src: 'ويكي مصدر', id: x.title, title: x.title, by: '', lang: 'ara', open: `openWikiText('TITLE')` })))
+  ];
+  const res = await Promise.allSettled(jobs);
+  const seen = new Set();
+  const items = res.flatMap(r => r.status === 'fulfilled' ? r.value : []).filter(x => {
+    const lang = String(x.lang || '').toLowerCase();
+    if (!x.title || !ar(x.title + ' ' + x.by) || /per|fas|persian|urd|urdu/.test(lang)) return false;
+    const k = x.src + x.id; if (seen.has(k)) return false; seen.add(k); return true;
+  }).slice(0, 40);
+  if (!items.length) {
+    box.innerHTML = res.every(r => r.status === 'rejected')
+      ? '<div class="loader">⚠️ تعذر الاتصال بالمكتبات، تأكد من الإنترنت.</div>'
+      : '<div class="loader">لم يتم العثور على كتب عربية مطابقة، جرّب اسم الكتاب أو المؤلف مختصراً.</div>';
+    return;
   }
+  box.innerHTML = items.map(x => `
+    <div class="item-card"><div>
+      <span class="badge">${x.src}</span>
+      <h3 style="margin-top:4px;">${esc(x.title)}</h3>
+      ${x.by ? `<div class="meta">✍️ ${esc(x.by)}</div>` : ''}
+    </div><div class="card-actions">
+      <button class="btn btn-sm" onclick="${x.open.replace('TITLE', () => escapeJs(x.title))}">📖 قراءة</button>
+      <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب من المكتبة', '${escapeJs(x.title)}', '${escapeJs('المصدر: ' + x.src + (x.by ? ' — ' + x.by : ''))}')">🔖 حفظ</button>
+    </div></div>`).join('') +
+    `<div style="display:flex;gap:8px;justify-content:center;margin:12px 0">${pg > 1 ? '<button class="btn btn-sm btn-outline" onclick="bookPage(-1)">السابق</button>' : ''}<button class="btn btn-sm btn-gold" onclick="bookPage(1)">صفحة أخرى من الكتب</button></div>`;
+}
+
+function openGoogleBook(id, title) {
+  document.getElementById('modalTitle').textContent = '📖 ' + title;
+  document.getElementById('modalToolbar').style.display = 'none';
+  document.getElementById('modalBody').innerHTML = `<iframe src="https://books.google.com/books?id=${encodeURIComponent(id)}&output=embed" style="width:100%;height:72vh;border:0;border-radius:12px;background:#fff"></iframe>`;
+  openModal('readerModal');
+}
+
+async function openWikiText(title) {
+  document.getElementById('modalTitle').textContent = '📖 ' + title;
+  document.getElementById('modalToolbar').style.display = 'none';
+  const body = document.getElementById('modalBody');
+  body.innerHTML = '<div class="loader">⏳ جاري التحميل...</div>';
+  openModal('readerModal');
+  try {
+    const d = await fetch(`https://ar.wikisource.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(title)}&format=json&origin=*`).then(r => r.json());
+    const txt = Object.values(d.query.pages)[0].extract || '';
+    if (!txt) throw 0;
+    body.innerHTML = txt.split(/\n+/).filter(p => p.trim()).map(p => `<p class="story-para">${p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('');
+  } catch (e) { body.innerHTML = '<div class="loader">تعذر تحميل النص.</div>'; }
 }
 
 function bookPage(d) {
@@ -2929,7 +2954,7 @@ switchAzkarSub('sabah');
   wrap.id = 'readShelf';
   wrap.className = 'tool-box';
   wrap.innerHTML = '<h3>📚 رف القراءة</h3><div class="chips" id="readChips" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>';
-  const cats = [['العقيدة','عقيدة التوحيد'],['التفسير','تفسير القرآن'],['الحديث','شرح الحديث'],['الفقه','الفقه'],['أصول الفقه','أصول الفقه'],['السيرة','السيرة النبوية'],['التاريخ','التاريخ الإسلامي'],['الرقائق','الزهد والرقائق'],['اللغة','النحو واللغة'],['التراجم','تراجم العلماء']];
+  const cats = [['العقيدة','عقيدة التوحيد'],['التفسير','تفسير القرآن'],['الحديث','شرح الحديث'],['الفقه','الفقه'],['أصول الفقه','أصول الفقه'],['السيرة','السيرة النبوية'],['التاريخ','التاريخ الإسلامي'],['الرقائق','الزهد والرقائق'],['اللغة','النحو واللغة'],['التراجم','تراجم العلماء'],['الفكر الإسلامي','الفكر الإسلامي'],['الفلسفة','الفلسفة الإسلامية'],['علم النفس','علم النفس'],['الاجتماع','علم الاجتماع'],['السياسة الشرعية','السياسة الشرعية'],['مقارنة الأديان','مقارنة الأديان'],['الأدب','الأدب العربي'],['الشعر','ديوان شعر'],['الإعجاز العلمي','الإعجاز العلمي'],['التربية','التربية الإسلامية'],['الاقتصاد الإسلامي','الاقتصاد الإسلامي'],['الأسرة','الأسرة المسلمة'],['الحضارة','الحضارة الإسلامية'],['المرأة','المرأة في الإسلام'],['الشبهات','الرد على الشبهات'],['المذاهب والفرق','الفرق والمذاهب']];
   const chips = wrap.querySelector('#readChips');
   const mk = (t, f) => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = t; b.onclick = f; chips.append(b); };
   try {
