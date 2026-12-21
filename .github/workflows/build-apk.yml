@@ -1,4 +1,4 @@
-name: Build Manarah Android APK (v7 - Auto-OTA Enabled)
+name: Build & Publish Manarah Android APK (Public Direct Download)
 
 on:
   push:
@@ -11,6 +11,9 @@ on:
       - 'www/ota_boot.js'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -49,9 +52,25 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Manarah-App.apk
 
-      - name: Upload Manarah v7 APK
+      - name: Upload Manarah APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: manarah-v7-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: manarah-apk
+          path: Manarah-App.apk
+
+      - name: Publish Direct Public Release (No GitHub Login Needed)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(node -p "'v' + require('./package.json').version")
+          if gh release view "$VER" >/dev/null 2>&1; then
+            gh release upload "$VER" Manarah-App.apk --clobber
+            gh release edit "$VER" --latest
+          else
+            gh release create "$VER" Manarah-App.apk \
+              --title "تطبيق منارة $VER (APK مباشر)" \
+              --notes "النسخة الرسمية المباشرة من تطبيق منارة — الموسوعة الإسلامية الشاملة. اضغط على Manarah-App.apk بالأسفل للتحميل والتثبيت مباشرة على أندرويد." \
+              --latest
+          fi
