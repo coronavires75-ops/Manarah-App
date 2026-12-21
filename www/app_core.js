@@ -317,9 +317,7 @@ function openPdfCacheDb() {
     if (!window.indexedDB) return rej(new Error('no_idb'));
     const req = indexedDB.open(PDF_IDB_NAME, 1);
     req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(PDF_IDB_STORE)) {
-        req.result.createObjectStore(PDF_IDB_STORE);
-      }
+      if (!req.result.objectStoreNames.contains(PDF_IDB_STORE)) req.result.createObjectStore(PDF_IDB_STORE);
     };
     req.onsuccess = () => res(req.result);
     req.onerror = () => rej(req.error);
@@ -358,11 +356,8 @@ async function fetchArchivePdfList(identifier) {
   const realPdfs = pdfs.filter(f => Number(f.size || 0) >= 120000);
   if (realPdfs.length) pdfs = realPdfs;
   const hasVolNums = pdfs.length > 1 && pdfs.every(f => /\d+/.test(f.name));
-  if (hasVolNums) {
-    pdfs.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
-  } else {
-    pdfs.sort((a, b) => Number(b.size || 0) - Number(a.size || 0));
-  }
+  if (hasVolNums) pdfs.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  else pdfs.sort((a, b) => Number(b.size || 0) - Number(a.size || 0));
   return pdfs.map(f => ({
     name: f.name,
     sizeMB: f.size ? (Number(f.size) / 1048576).toFixed(1) : '',
@@ -391,9 +386,7 @@ async function openBookDirectPdf(title, author) {
   openModal('readerModal');
 
   const cached = await getCachedPdf(cacheKey);
-  if (cached && cached.bytes) {
-    return openPdfReader(cached.url || '', cleanTitle, cached.bytes, cacheKey);
-  }
+  if (cached && cached.bytes) return openPdfReader(cached.url || '', cleanTitle, cached.bytes, cacheKey);
 
   if (!navigator.onLine) {
     body.innerHTML = '<div class="loader">⚠️ أنت غير متصل بالإنترنت — اتصل بالنت مرة واحدة واحفظ الكتاب PDF ليفتح أوفلاين دائماً.</div>';
@@ -406,34 +399,26 @@ async function openBookDirectPdf(title, author) {
     const esc = x => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const freePdf = ' AND mediatype:texts AND format:("Text PDF" OR "Additional Text PDF" OR "Image Container PDF") AND NOT access-restricted-item:true';
 
-    const queries = [
-      `title:("${cleanTitle}")${freePdf}`,
-      `title:(${smartQuery(cleanTitle)})${freePdf}`
-    ];
-
+    const queries = [`title:("${cleanTitle}")${freePdf}`, `title:(${smartQuery(cleanTitle)})${freePdf}`];
     let candidates = [];
     for (const qStr of queries) {
       const res = await fetch(`https://archive.org/advancedsearch.php?q=${E(qStr)}&fl[]=identifier,title,creator&rows=12&output=json`);
       if (!res.ok) continue;
       const d = await res.json();
-      const docs = (d && d.response && d.response.docs) ? d.response.docs : [];
-      for (const doc of docs) {
+      for (const doc of ((d && d.response && d.response.docs) || [])) {
         const dt = one(doc.title);
         const ratio = titleMatchRatio(dt, cleanTitle);
-        if (ratio >= 0.6) {
-          candidates.push({ id: doc.identifier, title: dt, by: one(doc.creator), ratio });
-        }
+        if (ratio >= 0.6) candidates.push({ id: doc.identifier, title: dt, by: one(doc.creator), ratio });
       }
       if (candidates.length) break;
     }
 
     const seen = new Set();
-    candidates = candidates.filter(c => !seen.has(c.id) && seen.add(c.id))
-      .sort((a, b) => b.ratio - a.ratio);
+    candidates = candidates.filter(c => !seen.has(c.id) && seen.add(c.id)).sort((a, b) => b.ratio - a.ratio);
 
     if (!candidates.length) {
       body.innerHTML = `<div class="fed-box" style="text-align:center;">
-        <p class="meta" style="margin-bottom:10px;">لم تُعثر على نسخة PDF مطابقة تماماً لعنوان «${esc(cleanTitle)}» — يمكنك اختيار أقرب نسخة من البحث:</p>
+        <p class="meta" style="margin-bottom:10px;">لم تُعثر على نسخة PDF مطابقة تماماً لعنوان «${esc(cleanTitle)}» — يمكنك اختيار أقرب نسخة:</p>
         <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');quickSearchBook('${escapeJs(cleanTitle)}')">🔍 عرض جميع النسخ المتاحة</button>
       </div>`;
       return;
@@ -441,9 +426,7 @@ async function openBookDirectPdf(title, author) {
 
     if (candidates[0].ratio >= 0.85) {
       const pdfs = await fetchArchivePdfList(candidates[0].id);
-      if (pdfs.length) {
-        return openPdfReader(pdfs[0].url, candidates[0].title || cleanTitle, null, cacheKey, pdfs, candidates[0].id);
-      }
+      if (pdfs.length) return openPdfReader(pdfs[0].url, candidates[0].title || cleanTitle, null, cacheKey, pdfs, candidates[0].id);
     }
 
     body.innerHTML = `
@@ -465,9 +448,7 @@ async function openBookDirectPdf(title, author) {
   }
 }
 
-function searchBookFromCatalog(title) {
-  openBookDirectPdf(title, '');
-}
+function searchBookFromCatalog(title) { openBookDirectPdf(title, ''); }
 
 function quickSearchBook(q) {
   const inp = document.getElementById('bookSearchInput');
@@ -488,24 +469,16 @@ async function searchArchiveBooks() {
   const esc = x => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const get = u => fetch(u).then(r => { if (!r.ok) throw 0; return r.json(); });
   const E = encodeURIComponent;
-
   const pdfFilter = ' AND mediatype:texts AND format:("Text PDF" OR "Additional Text PDF" OR "Image Container PDF") AND NOT access-restricted-item:true';
 
   const arch = (qExpr, lang) => get(`https://archive.org/advancedsearch.php?q=${E(qExpr + pdfFilter)}${lang ? E(' AND language:(ara OR Arabic)') : ''}&fl[]=identifier,title,creator,language&rows=20&page=${pg}&output=json`)
-    .then(d => (d.response && d.response.docs ? d.response.docs : []).map(x => ({
-      id: x.identifier,
-      title: one(x.title),
-      by: one(x.creator),
+    .then(d => ((d.response && d.response.docs) || []).map(x => ({
+      id: x.identifier, title: one(x.title), by: one(x.creator),
       lang: [].concat(x.language || []).join(' '),
       rel: titleMatchRatio(one(x.title), q)
     })));
 
-  const res = await Promise.allSettled([
-    arch(`title:(${smartQuery(q)})`, true),
-    arch(`(${smartQuery(q)})`, true),
-    arch(`title:(${smartQuery(q)})`, false)
-  ]);
-
+  const res = await Promise.allSettled([arch(`title:(${smartQuery(q)})`, true), arch(`(${smartQuery(q)})`, true), arch(`title:(${smartQuery(q)})`, false)]);
   const seen = new Set();
   const items = res.flatMap(r => r.status === 'fulfilled' ? r.value : []).filter(x => {
     const lang = String(x.lang || '').toLowerCase();
@@ -518,7 +491,7 @@ async function searchArchiveBooks() {
   if (!items.length) {
     box.innerHTML = res.every(r => r.status === 'rejected')
       ? '<div class="loader">⚠️ تعذر الاتصال بالمكتبة، تأكد من اتصال الإنترنت.</div>'
-      : '<div class="loader">لم يتم العثور على كتب PDF مطابقة — جرّب اسم الكتاب مختصراً (مثال: «الرحيق المختوم» أو «الداء والدواء»).</div>';
+      : '<div class="loader">لم يتم العثور على كتب PDF مطابقة — جرّب اسم الكتاب مختصراً.</div>';
     return;
   }
 
@@ -555,15 +528,11 @@ async function openArchiveReader(identifier, title) {
   openModal('readerModal');
 
   const cached = await getCachedPdf(cacheKey);
-  if (cached && cached.bytes) {
-    return openPdfReader(cached.url || '', title, cached.bytes, cacheKey, null, identifier);
-  }
+  if (cached && cached.bytes) return openPdfReader(cached.url || '', title, cached.bytes, cacheKey, null, identifier);
 
   try {
     const pdfs = await fetchArchivePdfList(identifier);
-    if (pdfs.length) {
-      return openPdfReader(pdfs[0].url, title, null, cacheKey, pdfs, identifier);
-    }
+    if (pdfs.length) return openPdfReader(pdfs[0].url, title, null, cacheKey, pdfs, identifier);
   } catch (e) {}
 
   body.innerHTML = `<iframe src="https://archive.org/embed/${encodeURIComponent(identifier)}" style="width:100%;height:72vh;border:none;border-radius:10px;background:#fff;" allowfullscreen></iframe>`;
@@ -710,27 +679,22 @@ async function fetchWikisourceText(query) {
 }
 
 async function openWikisourceBookReader(title) {
-  document.getElementById('modalTitle').textContent = '📖 النص الكامل: ' + title;
+  const clean = String(title || '').trim();
+  document.getElementById('modalTitle').textContent = '📖 ' + clean;
   document.getElementById('modalToolbar').style.display = 'flex';
-  document.getElementById('modalBody').innerHTML = '<div class="loader">⏳ جاري جلب النص العربي الكامل من المكتبة النصية (ويكي مصدر)...</div>';
+  const body = document.getElementById('modalBody');
+  body.innerHTML = '<div class="loader">⏳ جاري البحث في الفصول الكاملة للكتاب...</div>';
   openModal('readerModal');
   try {
-    let art = await fetchWikisourceText(title);
-    if (!art) art = await fetchInAppWikiFullArticle(title);
-    if (!art) {
-      document.getElementById('modalBody').innerHTML = '<div class="loader">⚠️ لم يُعثر على نص مباشر — جرّب زر «افتح واقرأ الكتاب داخل التطبيق» للقراءة المصوّرة من الأرشيف.</div>';
-      return;
+    const d = await wsApiJson({ action: 'query', list: 'search', srsearch: clean, srlimit: '10' });
+    const hits = ((d && d.query && d.query.search) || []).map(x => x.title);
+    if (hits.length) {
+      activeClassicalChapters = hits;
+      return openClassicalChapterReader(0, hits);
     }
-    const paras = art.extract.split(/\n+/).filter(p => p.trim().length > 2);
-    document.getElementById('modalTitle').textContent = '📖 ' + art.title;
-    document.getElementById('modalBody').innerHTML = paras.map(p =>
-      p.startsWith('==')
-        ? `<h4 class="chapter-title">${p.replace(/=+/g, '').trim()}</h4>`
-        : `<p class="story-para" style="font-size:${readerFontSize}px;">${p}</p>`
-    ).join('');
-    document.getElementById('modalSaveBtn').onclick = () => saveItem('كتاب نصي', art.title, art.extract.slice(0, 12000));
+    return openBookDirectPdf(clean, '');
   } catch (e) {
-    document.getElementById('modalBody').innerHTML = '<div class="loader">⚠️ تعذّر الجلب، تأكد من اتصال الإنترنت.</div>';
+    return openBookDirectPdf(clean, '');
   }
 }
 
@@ -1972,6 +1936,7 @@ window.openClassicalChapterReader = async function(idx, customTitleList) {
   activeClassicalChapterIdx = idx;
 
   const shortTitle = exactTitle.includes('/') ? exactTitle.split('/').slice(1).join(' — ') : exactTitle;
+  const rootBookName = exactTitle.includes('/') ? exactTitle.split('/')[0] : shortTitle;
   document.getElementById('modalTitle').textContent = '📖 ' + shortTitle;
   document.getElementById('modalToolbar').style.display = 'flex';
   const body = document.getElementById('modalBody');
@@ -1989,7 +1954,7 @@ window.openClassicalChapterReader = async function(idx, customTitleList) {
         body.innerHTML = `
           <div class="fed-box" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <strong style="color:var(--gold);">📑 أجزاء وفصول «${shortTitle}» (${subLinks.length} قسماً — اضغط للقراءة):</strong>
-            <button type="button" class="btn btn-sm btn-gold" onclick="openBookDirectPdf('${escapeJs(shortTitle)}', '')">📄 افتح الكتاب PDF</button>
+            <button type="button" class="btn btn-sm btn-gold" onclick="openBookDirectPdf('${escapeJs(rootBookName)}', '')">📄 افتح الكتاب PDF كامل</button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;">
             ${subLinks.map((t, i) => `<button type="button" class="chip" style="text-align:right;white-space:normal;border-radius:10px;padding:9px 11px;" onclick="openClassicalChapterReader(${i})">📖 ${t.includes('/') ? t.split('/').slice(1).join(' — ') : t}</button>`).join('')}
@@ -1999,8 +1964,8 @@ window.openClassicalChapterReader = async function(idx, customTitleList) {
       }
       if (!ch) {
         body.innerHTML = `<div class="fed-box" style="text-align:center;">
-          <p class="meta" style="margin-bottom:10px;">⚠️ هذه الصفحة عبارة عن فهرس فارغ في المصدر النصي — يمكنك فتح الكتاب كاملاً بصيغة PDF:</p>
-          <button type="button" class="btn btn-sm btn-gold" onclick="openBookDirectPdf('${escapeJs(shortTitle)}', '')">📄 افتح الكتاب PDF الآن</button>
+          <p class="meta" style="margin-bottom:10px;">⚠️ هذه الصفحة عبارة عن فهرس في المصدر النصي — افتح الكتاب كاملاً بصيغة PDF:</p>
+          <button type="button" class="btn btn-sm btn-gold" onclick="openBookDirectPdf('${escapeJs(rootBookName)}', '')">📄 افتح الكتاب PDF الآن</button>
         </div>`;
         return;
       }
@@ -2009,9 +1974,10 @@ window.openClassicalChapterReader = async function(idx, customTitleList) {
     const navBar = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed var(--border);">
         <span class="badge">📊 ${ch.words.toLocaleString('ar-EG')} كلمة • محفوظ أوفلاين</span>
-        <div style="display:flex;gap:6px;">
-          ${idx > 0 ? `<button type="button" class="btn btn-sm btn-outline" onclick="openClassicalChapterReader(${idx - 1})">➡️ الفصل السابق</button>` : ''}
-          ${idx + 1 < list.length ? `<button type="button" class="btn btn-sm btn-gold" onclick="openClassicalChapterReader(${idx + 1})">الفصل التالي ⬅️</button>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="openBookDirectPdf('${escapeJs(rootBookName)}', '')">📄 نسخة PDF</button>
+          ${idx > 0 ? `<button type="button" class="btn btn-sm btn-outline" onclick="openClassicalChapterReader(${idx - 1})">➡️ السابق</button>` : ''}
+          ${idx + 1 < list.length ? `<button type="button" class="btn btn-sm btn-gold" onclick="openClassicalChapterReader(${idx + 1})">التالي ⬅️</button>` : ''}
         </div>
       </div>`;
     const paras = ch.extract.split(/\n+/).filter(p => p.trim().length > 2);
@@ -3720,9 +3686,7 @@ function isAllowedLibraryHost(hostname) {
   return window.EMBED_SITES.some(cfg => h === cfg.host || h.endsWith('.' + cfg.host));
 }
 
-async function siteFetch(url) {
-  return await manarahLiveFetchText(url, 13000);
-}
+async function siteFetch(url) { return await manarahLiveFetchText(url, 13000); }
 
 function resolveImgUrl(imgEl, baseUrl) {
   if (!imgEl) return '';
@@ -3741,18 +3705,14 @@ function parseEmbeddedLibraryPage(html, baseUrl) {
   const pageTitle = manarahSanitizeBrand((doc.querySelector('h1') && doc.querySelector('h1').textContent) || doc.title || '');
   const root = doc.querySelector('main,article,#content,.content,#main,.books-list,.book-content,.nass') || doc.body;
 
-  const pdfLinks = [];
-  const bookCards = [];
-  const catLinks = [];
+  const pdfLinks = [], bookCards = [], catLinks = [];
   const navLinks = { next: '', prev: '' };
   const seenUrls = new Set();
 
-  const anchors = root.querySelectorAll('a[href]');
-  for (const a of anchors) {
+  for (const a of root.querySelectorAll('a[href]')) {
     const rawHref = (a.getAttribute('href') || '').trim();
     if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) continue;
-    let u;
-    try { u = new URL(rawHref, baseUrl); } catch (e) { continue; }
+    let u; try { u = new URL(rawHref, baseUrl); } catch (e) { continue; }
     if (!/^https?:$/.test(u.protocol)) continue;
     const href = u.href;
     const text = manarahSanitizeBrand((a.textContent || a.getAttribute('title') || '').replace(/\s+/g, ' ').trim());
@@ -3775,25 +3735,15 @@ function parseEmbeddedLibraryPage(html, baseUrl) {
       continue;
     }
 
-    if (!isAllowedLibraryHost(u.hostname)) continue;
-    if (!text || text.length < 2) continue;
-
-    if (/^(التالي|الصفحة التالية|الفصل التالي|الجزء التالي|»|›|next)$/i.test(text) || /next/i.test(a.getAttribute('rel') || '')) {
-      if (!navLinks.next) navLinks.next = href;
-      continue;
-    }
-    if (/^(السابق|الصفحة السابقة|الفصل السابق|الجزء السابق|«|‹|prev|previous)$/i.test(text) || /prev/i.test(a.getAttribute('rel') || '')) {
-      if (!navLinks.prev) navLinks.prev = href;
-      continue;
-    }
-
+    if (!isAllowedLibraryHost(u.hostname) || !text || text.length < 2) continue;
+    if (/^(التالي|الصفحة التالية|الفصل التالي|الجزء التالي|»|›|next)$/i.test(text) || /next/i.test(a.getAttribute('rel') || '')) { if (!navLinks.next) navLinks.next = href; continue; }
+    if (/^(السابق|الصفحة السابقة|الفصل السابق|الجزء السابق|«|‹|prev|previous)$/i.test(text) || /prev/i.test(a.getAttribute('rel') || '')) { if (!navLinks.prev) navLinks.prev = href; continue; }
     if (/^(الرئيسية|اتصل بنا|عن الموقع|تسجيل|دخول|حساب|الشروط|الخصوصية|المزيد|تطبيق|تويتر|فيسبوك|تيليجرام|يوتيوب|الموقع الرسمي|اسأل الشاملة|تصفح|بحث)/.test(text)) continue;
     if (seenUrls.has(href)) continue;
     seenUrls.add(href);
 
     const isBookUrl = /\/(book|books|fatwa|article|feqhia|library|read|download|item|page)\b/i.test(u.pathname) || /\/\d+\/?$/.test(u.pathname);
     const isCatUrl = /\/(category|categories|section|sections|cat|tag)\b/i.test(u.pathname);
-
     let sub = '', img = '';
     const cardWrap = a.closest('article, .book, .card, .item, .book_item, .media, li, tr');
     if (cardWrap) {
@@ -3804,14 +3754,9 @@ function parseEmbeddedLibraryPage(html, baseUrl) {
         if (st && st !== text && st.length > 4) sub = st.slice(0, 120);
       }
     }
-
-    if (isCatUrl && text.length >= 3 && text.length <= 50) {
-      catLinks.push({ title: text, url: href });
-    } else if ((isBookUrl && text.length >= 5) || text.length >= 10) {
-      bookCards.push({ title: text.slice(0, 150), sub, img, url: href });
-    } else if (text.length >= 3 && text.length <= 36) {
-      catLinks.push({ title: text, url: href });
-    }
+    if (isCatUrl && text.length >= 3 && text.length <= 50) catLinks.push({ title: text, url: href });
+    else if ((isBookUrl && text.length >= 5) || text.length >= 10) bookCards.push({ title: text.slice(0, 150), sub, img, url: href });
+    else if (text.length >= 3 && text.length <= 36) catLinks.push({ title: text, url: href });
   }
 
   const paragraphs = [];
@@ -3828,11 +3773,9 @@ function parseEmbeddedLibraryPage(html, baseUrl) {
   });
 
   const totalReadingChars = paragraphs.reduce((s, p) => s + p.text.length, 0);
-  const isReadingPage = totalReadingChars >= 450 && (paragraphs.length >= 3 || bookCards.length < 8);
-
   return {
     pageTitle,
-    isReadingPage,
+    isReadingPage: totalReadingChars >= 450 && (paragraphs.length >= 3 || bookCards.length < 8),
     pdfLinks: pdfLinks.slice(0, 8),
     bookCards: bookCards.slice(0, 50),
     catLinks: catLinks.slice(0, 36),
@@ -3846,10 +3789,7 @@ function loadPdfJs() {
   return new Promise((ok, no) => {
     const sc = document.createElement('script');
     sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-    sc.onload = () => {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      ok();
-    };
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(); };
     sc.onerror = no;
     document.head.append(sc);
   });
@@ -3866,17 +3806,11 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
   try {
     await loadPdfJs();
     let pdf = null;
-
     if (preloadedBytes) {
       pdf = await window.pdfjsLib.getDocument({ data: preloadedBytes }).promise;
     } else {
       try {
-        pdf = await window.pdfjsLib.getDocument({
-          url,
-          rangeChunkSize: 65536,
-          disableAutoFetch: true,
-          disableStream: false
-        }).promise;
+        pdf = await window.pdfjsLib.getDocument({ url, rangeChunkSize: 65536, disableAutoFetch: true, disableStream: false }).promise;
       } catch (streamErr) {
         let data;
         try {
@@ -3886,19 +3820,13 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
         } catch (fErr) {
           const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
           if (!H) throw streamErr;
-          const r = await H.request({
-            url, method: 'GET', responseType: 'arraybuffer',
-            headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36' },
-            connectTimeout: 20000, readTimeout: 45000
-          });
+          const r = await H.request({ url, method: 'GET', responseType: 'arraybuffer', headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36' }, connectTimeout: 20000, readTimeout: 45000 });
           if (!r || r.status >= 400 || !r.data) throw streamErr;
           if (typeof r.data === 'string') {
             const bin = atob(r.data);
             data = new Uint8Array(bin.length);
             for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
-          } else {
-            data = new Uint8Array(r.data);
-          }
+          } else data = new Uint8Array(r.data);
         }
         pdf = await window.pdfjsLib.getDocument({ data }).promise;
       }
@@ -3907,8 +3835,7 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
     const volHtml = (Array.isArray(pdfVolumes) && pdfVolumes.length > 1)
       ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
            ${pdfVolumes.slice(0, 12).map((v, idx) => `<button type="button" class="chip ${v.url === url ? 'active' : ''}" onclick="openPdfReader('${escapeJs(v.url)}', '${escapeJs(title + ' — جزء ' + (idx + 1))}', null, '${escapeJs((cacheKey || '') + '_' + idx)}', null, '${escapeJs(archiveId || '')}')">📕 جزء ${idx + 1}${v.sizeMB ? ' (' + v.sizeMB + 'MB)' : ''}</button>`).join('')}
-         </div>`
-      : '';
+         </div>` : '';
 
     body.innerHTML = `
       <div class="lib-nav-bar" style="position:sticky;top:0;z-index:5;margin-top:0;">
@@ -3928,8 +3855,7 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
     const saveBtn = document.getElementById('savePdfOfflineBtn');
     if (saveBtn && url) {
       saveBtn.onclick = async () => {
-        saveBtn.disabled = true;
-        saveBtn.textContent = '⏳ جاري الحفظ...';
+        saveBtn.disabled = true; saveBtn.textContent = '⏳ جاري الحفظ...';
         try {
           const r = await fetch(url);
           if (!r.ok) throw 0;
@@ -3937,10 +3863,7 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
           const ok = await saveCachedPdf(cacheKey || ('pdf_' + normalizeAr(title).slice(0, 60)), { title, url, bytes, savedAt: Date.now() });
           if (!ok) throw 0;
           saveBtn.textContent = '✅ محفوظ';
-        } catch (e) {
-          saveBtn.disabled = false;
-          saveBtn.textContent = '⚠️ حاول مجدداً';
-        }
+        } catch (e) { saveBtn.disabled = false; saveBtn.textContent = '⚠️ حاول مجدداً'; }
       };
     }
 
@@ -3954,9 +3877,7 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
 
     window.setPdfZoom = function(delta) {
       pdfZoomMultiplier = Math.max(0.8, Math.min(2.2, pdfZoomMultiplier + delta));
-      document.querySelectorAll('#pdfPagesWrap canvas').forEach(cv => {
-        cv.style.width = Math.round(100 * pdfZoomMultiplier) + '%';
-      });
+      document.querySelectorAll('#pdfPagesWrap canvas').forEach(cv => { cv.style.width = Math.round(100 * pdfZoomMultiplier) + '%'; });
     };
 
     const wrap = document.getElementById('pdfPagesWrap');
@@ -3971,8 +3892,7 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
         const vp0 = page.getViewport({ scale: 1 });
         const vp = page.getViewport({ scale: (baseWidth / vp0.width) * hdPixelRatio });
         const cv = document.createElement('canvas');
-        cv.width = Math.floor(vp.width);
-        cv.height = Math.floor(vp.height);
+        cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
         cv.style.cssText = `width:${Math.round(100 * pdfZoomMultiplier)}%;display:block;border-radius:6px;background:#fff;`;
         box.replaceChildren(cv);
         await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
@@ -3984,8 +3904,7 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
       box.dataset.n = n;
       box.style.cssText = 'min-height:420px;margin:8px 0;background:#fff;border-radius:8px;display:grid;place-items:center;color:#777;font-size:0.85rem;';
       box.textContent = `صفحة ${n} من ${pdf.numPages}...`;
-      wrap.append(box);
-      obs.observe(box);
+      wrap.append(box); obs.observe(box);
     }
   } catch (e) {
     if (archiveId) {
@@ -4018,8 +3937,7 @@ async function openEmbeddedSite(url, name, cfgObj) {
     ? `<div class="search-row" style="margin-bottom:10px;">
          <input id="embedSiteSearchInp" class="input" type="text" placeholder="ابحث باسم أي كتاب داخل ${activeEmbedCfg.name}..." onkeydown="if(event.key==='Enter') runEmbedSiteSearch()" />
          <button type="button" class="btn btn-sm btn-gold" onclick="runEmbedSiteSearch()">🔍 بحث</button>
-       </div>`
-    : '';
+       </div>` : '';
 
   body.innerHTML = searchBarHtml + '<div class="loader">⏳ جاري تجهيز الكتب والأغلفة داخل «منارة»...</div>';
   openModal('readerModal');
@@ -4028,7 +3946,6 @@ async function openEmbeddedSite(url, name, cfgObj) {
     const rawHtml = await siteFetch(url);
     const parsed = parseEmbeddedLibraryPage(rawHtml, url);
     const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-
     let out = searchBarHtml;
 
     if (siteHist.length > 1 || parsed.navLinks.prev || parsed.navLinks.next) {
