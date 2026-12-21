@@ -1,6 +1,6 @@
 {
   "appId": "com.mohamedbasem.manarah",
-  "appName": "\u0645\u0646\u0627\u0631\u0629",
+  "appName": "منارة",
   "webDir": "www",
   "server": {
     "androidScheme": "https",
@@ -23,7 +23,26 @@
       "mp3quran.net",
       "www.mp3quran.net",
       "api.mp3quran.net",
-      "ar.wikisource.org"
+      "ar.wikisource.org",
+      "books.google.com",
+      "www.googleapis.com",
+      "openlibrary.org",
+      "cdnjs.cloudflare.com",
+      "shamela.ws",
+      "*.shamela.ws",
+      "waqfeya.net",
+      "*.waqfeya.net",
+      "www.islamweb.net",
+      "islamweb.net",
+      "islamqa.info",
+      "binbaz.org.sa",
+      "dorar.net",
+      "www.hindawi.org",
+      "ar.islamway.net",
+      "islamhouse.com",
+      "www.alukah.net",
+      "html.duckduckgo.com",
+      "duckduckgo.com"
     ]
   },
   "plugins": {

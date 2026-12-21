@@ -408,13 +408,40 @@ function bookPage(d) {
 
 function openArchiveReader(identifier, title) {
   try { localStorage.setItem('manarah_last_book', JSON.stringify({ identifier, title })); } catch (e) {}
+  const cleanTitle = String(title || '').replace(/\(.*?\)/g, '').trim();
   document.getElementById('modalTitle').textContent = '📖 ' + title;
   document.getElementById('modalToolbar').style.display = 'none';
   document.getElementById('modalBody').innerHTML = `
-    <iframe src="https://archive.org/embed/${identifier}" style="width:100%;height:72vh;border:none;border-radius:10px;" allowfullscreen></iframe>
-    <div style="margin-top:8px;text-align:center;" class="meta">📖 تقرأ هذا الكتاب مباشرة داخل قارئ تطبيق «منارة» المدمج</div>
+    <div id="archPdfActionBar" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:10px;">
+      <button type="button" class="btn btn-sm btn-gold" id="archSmartPdfBtn" disabled>⏳ جاري فحص نسخة PDF المباشرة...</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="openWikisourceBookReader('${escapeJs(cleanTitle)}')">📑 قراءة نصية سريعة</button>
+    </div>
+    <iframe src="https://archive.org/embed/${encodeURIComponent(identifier)}" style="width:100%;height:68vh;border:none;border-radius:10px;background:#fff;" allowfullscreen></iframe>
+    <div style="margin-top:8px;text-align:center;" class="meta">📖 إذا لم تظهر الصفحات بالأعلى اضغط زر «قراءة PDF داخل منارة» أو «قراءة نصية سريعة»</div>
   `;
   openModal('readerModal');
+
+  // Auto-discover direct PDF file from Archive.org metadata so user can always read natively via pdf.js!
+  fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`)
+    .then(r => r.ok ? r.json() : null)
+    .then(meta => {
+      const btn = document.getElementById('archSmartPdfBtn');
+      if (!btn) return;
+      const files = (meta && Array.isArray(meta.files)) ? meta.files : [];
+      const pdfFile = files.find(f => f && f.name && /\.pdf$/i.test(f.name) && !/_text\.pdf$/i.test(f.name))
+        || files.find(f => f && f.name && /\.pdf$/i.test(f.name));
+      if (pdfFile) {
+        const pdfUrl = `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(pdfFile.name).replace(/%2F/g, '/')}`;
+        btn.disabled = false;
+        btn.textContent = '📄 افتح الكتاب بصيغة PDF داخل قارئ منارة';
+        btn.onclick = () => openPdfReader(pdfUrl, title);
+      } else {
+        btn.style.display = 'none';
+      }
+    }).catch(() => {
+      const btn = document.getElementById('archSmartPdfBtn');
+      if (btn) btn.style.display = 'none';
+    });
 }
 
 async function summarizeBookAI(title, author) {
@@ -621,11 +648,190 @@ function fillAndAsk(q) {
 }
 
 function fiqhCoverage(text, raw) {
-  const skip = new Set(['ما','هو','هي','هل','حكم','يجوز','ينفع','ايه','عن','في','من','علي','اذا','لو','انا','وانا','كيف','الحكم']);
-  const words = expandColloquialWords(raw).join(' ') && raw.split(/\s+/).map(w => normalizeAr(w).replace(/[^\u0600-\u06FF]/g, '')).filter(w => w.length > 1 && !skip.has(w)).map(w => w.replace(/^(وال|بال|لل|ال)/, ''));
+  const skip = new Set(['ما','هو','هي','هل','حكم','يجوز','ينفع','ايه','إيه','عن','في','من','على','علي','اذا','إذا','لو','انا','أنا','وانا','وأنا','كيف','الحكم','ممكن','عادي']);
+  const rawWords = raw.split(/\s+/).map(w => normalizeAr(w).replace(/[^\u0600-\u06FF]/g, '')).filter(w => w.length > 1 && !skip.has(w)).map(w => w.replace(/^(وال|بال|لل|ال)/, ''));
   const h = normalizeAr(text);
-  return words && words.length ? words.filter(w => h.includes(w)).length / words.length : 0;
+  if (!rawWords.length) return 0;
+  let matched = 0;
+  for (const w of rawWords) {
+    if (h.includes(w)) { matched++; continue; }
+    // Also check colloquial synonyms of this word!
+    const synStr = (typeof COLLOQUIAL_SYNONYMS !== 'undefined') ? (COLLOQUIAL_SYNONYMS[w] || COLLOQUIAL_SYNONYMS[normalizeAr(w)]) : '';
+    if (synStr) {
+      const synTokens = normalizeAr(synStr).split(/\s+/).filter(s => s.length > 1);
+      if (synTokens.some(s => h.includes(s))) matched++;
+    }
+  }
+  return matched / rawWords.length;
 }
+
+/* =================== WHITE-LABELED LIVE MULTI-SITE SEARCH ENGINE (RESULTS UNDER MANARAH) =================== */
+const MANARAH_CLEAN_BRAND_RE = /(إسلام ويب|اسلام ويب|الإسلام سؤال وجواب|الاسلام سؤال وجواب|موقع ابن باز|ابن باز الرسمي|الدرر السنية|المكتبة الشاملة|طريق الإسلام|شبكة الألوكة|الألوكة|دار الإفتاء|دار الإسلام|مؤسسة هنداوي|نور بوك|ويكيبيديا|islamweb\.net|islamqa\.info|binbaz\.org\.sa|dorar\.net|shamela\.ws|islamway\.net|alukah\.net|islamhouse\.com|waqfeya\.net|hindawi\.org|noor-book\.com)/gi;
+
+function manarahSanitizeBrand(txt) {
+  return String(txt || '')
+    .replace(MANARAH_CLEAN_BRAND_RE, 'موسوعة منارة')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function manarahLiveFetchText(url, timeoutMs = 9500) {
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'ar-EG,ar;q=0.9,en;q=0.5'
+  };
+  const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+  if (H) {
+    const req = H.request({ url, method: 'GET', headers, connectTimeout: timeoutMs, readTimeout: timeoutMs });
+    const timer = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), timeoutMs + 1000));
+    const r = await Promise.race([req, timer]);
+    if (!r || r.status >= 400) throw new Error('http_' + (r && r.status));
+    return typeof r.data === 'string' ? r.data : JSON.stringify(r.data || '');
+  }
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(id);
+    if (!r.ok) throw new Error('http_' + r.status);
+    return await r.text();
+  } catch (e) {
+    clearTimeout(id);
+    throw e;
+  }
+}
+
+function parseSearchLinksFromHtml(html, baseUrl, label, linkFilterRe) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const out = [];
+  const seen = new Set();
+  const anchors = doc.querySelectorAll('a[href]');
+  for (const a of anchors) {
+    const rawHref = a.getAttribute('href') || '';
+    let u;
+    try { u = new URL(rawHref, baseUrl); } catch (e) { continue; }
+    if (!/^https?:$/.test(u.protocol)) continue;
+    // Unwrap DuckDuckGo redirect links if present
+    if (u.hostname.includes('duckduckgo.com') && u.searchParams.get('uddg')) {
+      try { u = new URL(u.searchParams.get('uddg')); } catch (e) { continue; }
+    }
+    if (linkFilterRe && !linkFilterRe.test(u.href)) continue;
+    const title = manarahSanitizeBrand(a.textContent || '');
+    if (title.length < 14 || title.length > 220) continue;
+    if (/^(تسجيل|دخول|الرئيسية|اتصل|مشاركة|المزيد|التالي|السابق|بحث)/.test(title)) continue;
+    const key = u.href.split('#')[0];
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    // Grab nearby snippet if available
+    let snippet = '';
+    const parent = a.closest('article, .result, .card, .item, li, div');
+    if (parent) {
+      const pEl = parent.querySelector('p, .result__snippet, .summary, .desc, .excerpt');
+      if (pEl && pEl !== a) snippet = manarahSanitizeBrand(pEl.textContent || '').slice(0, 220);
+    }
+    out.push({ title, snippet, url: key, tag: label });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+async function searchLiveIslamicSourcesAsManarah(query, mode) {
+  const E = encodeURIComponent;
+  const qClean = query.trim();
+  const isHadith = mode === 'حديث وتخريج';
+  const jobs = [
+    // 1. Fatwa & Sharia Answers (Direct)
+    manarahLiveFetchText(`https://islamqa.info/ar/search?q=${E(qClean)}`)
+      .then(h => parseSearchLinksFromHtml(h, 'https://islamqa.info', 'فتوى موثّقة — منارة', /islamqa\.info\/ar\/answers\/\d+/i)),
+    // 2. Scholarly Fatwas Archive (Direct)
+    manarahLiveFetchText(`https://binbaz.org.sa/search?q=${E(qClean)}`)
+      .then(h => parseSearchLinksFromHtml(h, 'https://binbaz.org.sa', 'فتوى علمية — منارة', /binbaz\.org\.sa\/(fatwas|audios|articles)\/\d+/i)),
+    // 3. Hadith / Fiqh Encyclopedia (Direct)
+    manarahLiveFetchText(isHadith ? `https://dorar.net/hadith/search?q=${E(qClean)}` : `https://dorar.net/feqhia/search?q=${E(qClean)}`)
+      .then(h => parseSearchLinksFromHtml(h, 'https://dorar.net', isHadith ? 'تخريج حديثي — منارة' : 'مسألة فقهية — منارة', /dorar\.net\/(feqhia|hadith|tafseer|aqeeda)\/\d+/i)),
+    // 4. Islamic Articles & Fatawa (Direct)
+    manarahLiveFetchText(`https://ar.islamway.net/search?query=${E(qClean)}`)
+      .then(h => parseSearchLinksFromHtml(h, 'https://ar.islamway.net', 'إجابة ومقال — منارة', /islamway\.net\/(fatwa|article|book)\/\d+/i)),
+    // 5. Universal Arabic Islamic Search Aggregator (High Reliability Fallback)
+    manarahLiveFetchText(`https://html.duckduckgo.com/html/?q=${E(qClean + ' (site:islamqa.info OR site:binbaz.org.sa OR site:islamweb.net OR site:dorar.net OR site:islamway.net)')}`)
+      .then(h => parseSearchLinksFromHtml(h, 'https://html.duckduckgo.com', 'نتيجة بحث موثّقة — منارة', /(islamqa\.info|binbaz\.org\.sa|islamweb\.net|dorar\.net|islamway\.net)/i))
+  ];
+
+  const settled = await Promise.allSettled(jobs);
+  const combined = [];
+  const seenTitle = new Set();
+  for (const res of settled) {
+    if (res.status !== 'fulfilled' || !Array.isArray(res.value)) continue;
+    for (const item of res.value) {
+      const k = normalizeAr(item.title).slice(0, 40);
+      if (seenTitle.has(k)) continue;
+      seenTitle.add(k);
+      combined.push(item);
+    }
+  }
+  return combined.slice(0, 12);
+}
+
+window.openManarahLiveAnswer = async function(encodedUrl, encodedTitle) {
+  const url = decodeURIComponent(encodedUrl);
+  const title = decodeURIComponent(encodedTitle);
+  document.getElementById('modalTitle').textContent = '✨ ' + title;
+  document.getElementById('modalToolbar').style.display = 'flex';
+  const body = document.getElementById('modalBody');
+  body.innerHTML = '<div class="loader">⏳ جاري تجهيز الإجابة الكاملة داخل «منارة»...</div>';
+  openModal('readerModal');
+  try {
+    const html = await manarahLiveFetchText(url, 11000);
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script,style,nav,header,footer,aside,form,iframe,noscript,svg,button,select,input,img,video,audio,.breadcrumb,.breadcrumbs,.share,.social,.related,.comments,.sidebar,.ads,.ad').forEach(e => e.remove());
+
+    // Pick richest Arabic content container
+    const selectors = [
+      '.single_fatwa__answer', '.single_fatwa', '.fatwa-answer', '.article-content',
+      '.entry-content', '.mainitem', '#mainitem', '.content-body', 'article', 'main', '#content', '.content'
+    ];
+    let root = null;
+    for (const sel of selectors) {
+      const cand = doc.querySelector(sel);
+      if (cand && (cand.textContent || '').trim().length > 140) { root = cand; break; }
+    }
+    if (!root) root = doc.body;
+
+    const blocks = [];
+    const seenP = new Set();
+    root.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,div').forEach(el => {
+      // Skip wrapper divs that contain child paragraphs
+      if (el.tagName === 'DIV' && el.querySelector('p,div,h1,h2,h3,li')) return;
+      const txt = manarahSanitizeBrand(el.textContent || '');
+      if (txt.length < 18 || seenP.has(txt)) return;
+      if (/^(شارك|طباعة|تحميل|اقرأ أيضاً|مواضيع ذات صلة|التعليقات|حقوق النشر|جميع الحقوق)/.test(txt)) return;
+      seenP.add(txt);
+      if (/^H[1-4]$/.test(el.tagName)) blocks.push(`<h4 class="chapter-title">${txt}</h4>`);
+      else blocks.push(`<p class="story-para" style="font-size:${readerFontSize}px;">${txt}</p>`);
+    });
+
+    if (!blocks.length) {
+      const fallbackTxt = manarahSanitizeBrand(root.textContent || '');
+      if (fallbackTxt.length < 40) throw new Error('empty');
+      blocks.push(`<p class="story-para" style="font-size:${readerFontSize}px;">${fallbackTxt.slice(0, 12000)}</p>`);
+    }
+
+    const plainAll = blocks.map(b => b.replace(/<[^>]+>/g, '')).join('\n\n');
+    body.innerHTML =
+      `<div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <span class="badge">✨ إجابة كاملة — موسوعة منارة</span>
+        <button type="button" class="btn btn-sm btn-outline" onclick="copyText('${escapeJs(title + '\\n\\n' + plainAll.slice(0, 6000))}')">📋 نسخ الإجابة</button>
+      </div>` +
+      blocks.slice(0, 120).join('');
+
+    document.getElementById('modalSaveBtn').onclick = () => saveItem('فتوى وإجابة', title, plainAll.slice(0, 12000));
+  } catch (e) {
+    body.innerHTML = '<div class="loader">⚠️ تعذّر تحميل نص هذه الإجابة حالياً — جرّب نتيجة أخرى من القائمة أو تأكد من اتصال الإنترنت.</div>';
+  }
+};
 
 async function askAI() {
   const raw = document.getElementById('aiInput').value.trim();
@@ -638,34 +844,30 @@ async function askAI() {
   const tokens = extractSmartTokens(raw);
   const mode = currentAiMode || 'شامل';
 
-  // 1. Offline Fiqh Encyclopedia (133+ rulings) + User JSON DB
+  // 1. Offline Fiqh Encyclopedia (135+ rulings) + User JSON DB
   const fatwaPool = (typeof LOCAL_FATWA_ENC_DB !== 'undefined') ? LOCAL_FATWA_ENC_DB : [];
   let userJsonDb = [];
   try { userJsonDb = JSON.parse(localStorage.getItem('manaraDB') || '[]'); } catch (e) {}
 
   const fatwaHits = fatwaPool.map((item, idx) => ({
     item, idx,
-    score: scoreTextMatch(`${item.cat} ${item.keywords} ${item.summary} ${item.evidence} ${item.details}`, `${item.title} ${item.keywords}`, tokens)
-  })).map(x => ({ ...x, cov: fiqhCoverage(`${x.item.title} ${x.item.keywords} ${x.item.summary} ${x.item.details}`, raw) }))
-    .filter(x => x.score > 0 && x.cov >= 0.6).sort((a, b) => b.cov - a.cov || b.score - a.score).slice(0, 3);
+    score: scoreTextMatch(`${item.cat} ${item.keywords} ${item.summary} ${item.evidence} ${item.details}`, `${item.title} ${item.keywords}`, tokens),
+    cov: fiqhCoverage(`${item.title} ${item.keywords} ${item.summary} ${item.details}`, raw)
+  })).filter(x => x.score > 0 && x.cov >= 0.35).sort((a, b) => b.cov - a.cov || b.score - a.score).slice(0, 4);
 
   const userHits = userJsonDb.map(r => ({
     r,
     score: scoreTextMatch(`${r['باب'] || ''} ${r['جواب'] || ''}`, r['سؤال'] || '', tokens)
   })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 4);
 
-  setTimeout(() => {
-    if (!fatwaHits.length && !userHits.length) content.insertAdjacentHTML('afterbegin', '<p><b>لم أجد إجابة مطابقة لسؤالك في المسائل المحفوظة.</b> جرّب كلمات أخرى، أو اسأل أهل العلم.</p>');
-  }, 400);
-
-  // 2. Curated 218+ Books Catalog
+  // 2. Curated 266+ Books Catalog
   const booksPool = (typeof BOOKS_CATALOG_DB !== 'undefined') ? BOOKS_CATALOG_DB : [];
   const bookHits = booksPool.map(b => ({
     b,
     score: scoreTextMatch(`${b.a} ${b.c} ${b.d}`, b.t, tokens)
   })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 6);
 
-  // 3. Complete Stories (25+) & Practical Guides
+  // 3. Complete Stories (70+) & Practical Guides
   const storiesPool = (typeof STORIES_DB !== 'undefined') ? STORIES_DB : [];
   const storyHits = storiesPool.map(s => ({
     s,
@@ -680,16 +882,16 @@ async function askAI() {
 
   // Build crisp 100% In-App structured results immediately
   let htmlOut = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
-    <span class="badge">🎯 نطاق البحث داخل منارة: ${mode}</span>
-    <span class="meta">100% داخل التطبيق — فقه + قرآن + صحيحين + كتب + سير</span>
+    <span class="badge">🎯 الباحث الشامل — منارة (${mode})</span>
+    <span class="meta">100% داخل تطبيق «منارة» — فتاوى حية + أوفلاين + قرآن + حديث + كتب</span>
   </div>`;
 
-  // Section A: Verified Fatwas & Fiqh Rulings
+  // Section A: Verified Offline Fatwas & Fiqh Rulings
   if (fatwaHits.length || userHits.length) {
-    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:4px;">⚖️ إجابات ومسائل فقهية موثّقة (من موسوعة منارة):</h3>`;
+    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:4px;">⚖️ إجابات ومسائل فقهية فورية (موسوعة منارة):</h3>`;
     htmlOut += fatwaHits.map(({ item, idx }) => `
       <div class="fatwa-hit">
-        <span class="badge">${item.cat} • ${item.source}</span>
+        <span class="badge">${item.cat} • موسوعة منارة</span>
         <h3 style="margin:6px 0;font-size:1rem;">${item.title}</h3>
         <p style="font-size:0.93rem;"><strong>الخلاصة:</strong> ${item.summary}</p>
         <p style="margin-top:6px;font-size:0.92rem;"><strong>الدليل:</strong> ${item.evidence}</p>
@@ -703,12 +905,15 @@ async function askAI() {
     `).join('');
     htmlOut += userHits.map(({ r }) => `
       <div class="fatwa-hit">
-        <span class="badge">${r['باب'] || 'قاعدة المسائل'}</span>
+        <span class="badge">${r['باب'] || 'موسوعة منارة'}</span>
         <h3 style="margin:6px 0;font-size:0.98rem;">${r['سؤال']}</h3>
         <p style="font-size:0.92rem;white-space:pre-line;">${r['جواب']}</p>
       </div>
     `).join('');
   }
+
+  // Live Multi-Site White-Labeled Results Container (NEW — Always runs when online!)
+  htmlOut += `<div id="liveWebFatwaHits" style="margin-top:12px;"></div>`;
 
   // Section B: Practical Guides
   if (guideHits.length) {
@@ -723,12 +928,12 @@ async function askAI() {
     `).join('');
   }
 
-  // Live In-App Asynchronous Containers (Quran + Sahihayn Hadiths + In-App Encyclopedia Overview)
+  // Live In-App Asynchronous Containers (Quran + Sahihayn Hadiths + Encyclopedia)
   htmlOut += `<div id="liveQuranSearchHits" style="margin-top:14px;"></div>`;
   htmlOut += `<div id="liveHadithSearchHits" style="margin-top:14px;"></div>`;
   htmlOut += `<div id="liveWikiSearchHits" style="margin-top:14px;"></div>`;
 
-  // Section D: Matching Curated Books (opens inside Manarah's reader)
+  // Section D: Matching Curated Books
   if (bookHits.length) {
     htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:14px;">📚 أمهات الكتب المرتبطة (تُقرأ داخل منارة):</h3>
       <div class="grid" style="margin-bottom:12px;">
@@ -769,6 +974,41 @@ async function askAI() {
   }
 
   content.innerHTML = htmlOut;
+
+  // ---- LIVE IN-APP ENGINE 0: MULTI-SITE FATWA & KNOWLEDGE AGGREGATOR (WHITE-LABELED AS MANARAH) ----
+  const webBox = document.getElementById('liveWebFatwaHits');
+  if (webBox && navigator.onLine) {
+    webBox.innerHTML = '<div class="loader">⏳ جاري البحث الحي في جميع المصادر العلمية وجلب النتائج باسم «منارة»...</div>';
+    searchLiveIslamicSourcesAsManarah(raw, mode).then(results => {
+      if (!results.length) {
+        if (!fatwaHits.length && !userHits.length) {
+          webBox.innerHTML = '<div class="fed-box"><p class="meta">لم تظهر نتائج مباشرة لهذه الصياغة — جرّب كتابة السؤال بالفصحى المختصرة (مثال: «حكم الصلاة مضطجعاً» أو «صلاة المريض»).</p></div>';
+        } else {
+          webBox.innerHTML = '';
+        }
+        return;
+      }
+      webBox.innerHTML = `<h3 class="section-title" style="font-size:1.02rem;">✨ نتائج البحث الحي الشامل (باسم موسوعة منارة — ${results.length} نتيجة):</h3>` +
+        results.map(item => `
+          <div class="fatwa-hit">
+            <span class="badge">${item.tag}</span>
+            <h3 style="margin:6px 0;font-size:0.98rem;">${item.title}</h3>
+            ${item.snippet ? `<p class="meta" style="font-size:0.88rem;line-height:1.7;">${item.snippet}</p>` : ''}
+            <div class="card-actions" style="margin-top:8px;">
+              <button type="button" class="btn btn-sm btn-gold" onclick="openManarahLiveAnswer('${encodeURIComponent(item.url)}', '${encodeURIComponent(item.title)}')">📖 اقرأ الإجابة كاملة داخل منارة</button>
+            </div>
+          </div>
+        `).join('');
+    }).catch(() => {
+      if (!fatwaHits.length && !userHits.length) {
+        webBox.innerHTML = '<div class="meta">ℹ️ تعذّر البحث الحي الآن (تحقق من الاتصال أو جرّب البحث بكلمات أوضح).</div>';
+      } else {
+        webBox.innerHTML = '';
+      }
+    });
+  } else if (webBox && !fatwaHits.length && !userHits.length) {
+    webBox.innerHTML = '<div class="fed-box"><p class="meta">أنت في وضع عدم الاتصال ولم توجد مطابقة مباشرة في المسائل المحفوظة — اتصل بالإنترنت للبحث الحي الشامل داخل «منارة».</p></div>';
+  }
 
   // ---- LIVE IN-APP ENGINE 1: QURAN VERSES (AlQuran.cloud JSON API) ----
   const searchWord = tokens.find(t => t.length >= 3) || normalizeAr(raw).split(/\s+/)[0];
@@ -834,18 +1074,17 @@ async function askAI() {
     }
   }
 
-  // ---- LIVE IN-APP ENGINE 3: IN-APP ENCYCLOPEDIA OVERVIEW (If few local hits or history/bio mode) ----
-  if (navigator.onLine && (fatwaHits.length === 0 || mode === 'تاريخ وسير' || mode === 'بحث كتب')) {
+  // ---- LIVE IN-APP ENGINE 3: IN-APP ENCYCLOPEDIA OVERVIEW ----
+  if (navigator.onLine && (mode === 'تاريخ وسير' || mode === 'بحث كتب' || mode === 'شامل')) {
     const wBox = document.getElementById('liveWikiSearchHits');
     if (wBox) {
-      wBox.innerHTML = '<div class="meta">⏳ جاري جلب معلومات موسوعية إضافية داخل التطبيق...</div>';
       fetchInAppWikiSummary(raw).then(info => {
         if (!info || !info.extract) { wBox.innerHTML = ''; return; }
         wBox.innerHTML = `
-          <h3 class="section-title" style="font-size:1.02rem;">🏛️ نبذة معرفية وموسوعية داخل التطبيق:</h3>
+          <h3 class="section-title" style="font-size:1.02rem;">🏛️ نبذة معرفية وموسوعية داخل منارة:</h3>
           <div class="fatwa-hit" style="border-right-color:var(--primary-light);">
-            <h3 style="margin-bottom:6px;font-size:1rem;">${info.title}</h3>
-            <p style="font-size:0.93rem;line-height:1.9;white-space:pre-line;">${info.extract}</p>
+            <h3 style="margin-bottom:6px;font-size:1rem;">${manarahSanitizeBrand(info.title)}</h3>
+            <p style="font-size:0.93rem;line-height:1.9;white-space:pre-line;">${manarahSanitizeBrand(info.extract)}</p>
             <div class="card-actions" style="margin-top:8px;">
               <button class="btn btn-sm btn-gold" onclick="openFullInAppArticle('${escapeJs(info.title)}')">📖 اقرأ المقال الكامل داخل منارة</button>
               <button class="btn btn-sm btn-outline" onclick="saveItem('معلومة موسوعية', '${escapeJs(info.title)}', '${escapeJs(info.extract)}')">🔖 حفظ</button>
@@ -1378,7 +1617,7 @@ window.downloadAllUncutStoriesOffline = async function() {
   updateUncutCacheStatsUI();
 };
 
-setTimeout(updateUncutCacheStatsUI, 900);
+setTimeout(() => { if (typeof updateUncutCacheStatsUI === 'function') updateUncutCacheStatsUI(); }, 2200);
 
 function changeReaderFont(delta) {
   readerFontSize = Math.min(30, Math.max(15, readerFontSize + delta));
@@ -2678,7 +2917,7 @@ switchAzkarSub('sabah');
   renderRadiosList();
   // Silently sync fresh official stream URLs in background on startup
   if (navigator.onLine) {
-    setTimeout(() => loadMoreLiveRadios(null), 3500);
+    setTimeout(() => { if (typeof requestIdleCallback === 'function') requestIdleCallback(() => loadMoreLiveRadios(null), { timeout: 6000 }); else loadMoreLiveRadios(null); }, 4500);
   }
 
   // ---- 6. SHAREABLE ISLAMIC CARD GENERATOR (HTML5 CANVAS) ----
@@ -2985,38 +3224,45 @@ switchAzkarSub('sabah');
   if (inp) inp.addEventListener('input', () => { window.__bp = 1; });
 })();
 
-/* ===== مكتبات المواقع المدمجة (تُعرض داخل التطبيق) ===== */
-window.EMBED_SITES = window.EMBED_SITES || [
-  ['المكتبة الشاملة', 'https://shamela.ws/'], ['المكتبة الوقفية', 'https://waqfeya.net/'],
-  ['إسلام ويب', 'https://www.islamweb.net/'], ['دار الإسلام', 'https://islamhouse.com/ar/'],
-  ['طريق الإسلام', 'https://ar.islamway.net/'], ['شبكة الألوكة', 'https://www.alukah.net/'],
-  ['الدرر السنية', 'https://dorar.net/'], ['مؤسسة هنداوي', 'https://www.hindawi.org/'],
-  ['نور بوك', 'https://www.noor-book.com/'], ['كتبي', 'https://www.kotobati.com/']
+/* ===== مكتبات الكتب المدمجة داخل منارة (مع بحث مباشر + قارئ PDF داخلي) ===== */
+window.EMBED_SITES = [
+  { name: 'مكتبة التراث الشاملة', url: 'https://shamela.ws/', search: 'https://shamela.ws/search?q={q}' },
+  { name: 'خزانة الكتب المصوّرة', url: 'https://waqfeya.net/', search: 'https://waqfeya.net/search.php?q={q}' },
+  { name: 'مكتبة هنداوي النصية', url: 'https://www.hindawi.org/books/', search: 'https://www.hindawi.org/search/keyword/{q}/' },
+  { name: 'دار الإسلام للكتب', url: 'https://islamhouse.com/ar/books/', search: 'https://islamhouse.com/ar/search?q={q}' },
+  { name: 'مكتبة طريق الإسلام', url: 'https://ar.islamway.net/books', search: 'https://ar.islamway.net/search?query={q}&type=book' },
+  { name: 'مكتبة الدرر العلمية', url: 'https://dorar.net/', search: 'https://dorar.net/feqhia/search?q={q}' },
+  { name: 'مكتبة الألوكة', url: 'https://www.alukah.net/library/', search: 'https://www.alukah.net/search/?q={q}' },
+  { name: 'مكتبة الفتاوى والبحوث', url: 'https://binbaz.org.sa/books', search: 'https://binbaz.org.sa/search?q={q}' }
 ];
 
 const siteHist = [];
+let activeEmbedCfg = null;
 
 async function siteFetch(url) {
-  const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
-  if (H) { const r = await H.request({ url, method: 'GET', headers: { Accept: 'text/html' } }); if (r.status >= 400) throw 0; return typeof r.data === 'string' ? r.data : ''; }
-  const r = await fetch(url); if (!r.ok) throw 0; return r.text();
+  return await manarahLiveFetchText(url, 12000);
 }
 
 function siteToHtml(html, base) {
-  const allowed = new Set(window.EMBED_SITES.map(x => new URL(x[1]).hostname.replace(/^www\./, '')));
+  const allowed = new Set(window.EMBED_SITES.map(x => new URL(x.url).hostname.replace(/^www\./, '')));
+  allowed.add('archive.org');
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll('script,style,nav,header,footer,aside,form,iframe,noscript,svg,button,select,input,img,video,audio').forEach(e => e.remove());
-  const root = doc.querySelector('main,article,#content,.content,#main') || doc.body;
+  const root = doc.querySelector('main,article,#content,.content,#main,.books-list,.book-content') || doc.body;
   const E = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const walk = n => {
-    if (n.nodeType === 3) return E(n.textContent.replace(/\s+/g, ' '));
+    if (n.nodeType === 3) return E(manarahSanitizeBrand(n.textContent.replace(/\s+/g, ' ')));
     if (n.nodeType !== 1) return '';
     const inner = Array.from(n.childNodes).map(walk).join('');
     const tag = n.tagName.toLowerCase();
     if (tag === 'a') {
       let u; try { u = new URL(n.getAttribute('href'), base); } catch (e) { return inner; }
-      return /^https:$/.test(u.protocol) && allowed.has(u.hostname.replace(/^www\./, '')) && inner.trim()
-        ? `<span class="lnk" data-href="${u.href.replace(/"/g, '')}" style="color:var(--gold);cursor:pointer;text-decoration:underline">${inner}</span>` : inner;
+      const host = u.hostname.replace(/^www\./, '');
+      const isPdf = /\.pdf(\?|#|$)/i.test(u.href);
+      if (/^https?:$/.test(u.protocol) && (isPdf || allowed.has(host)) && inner.trim()) {
+        return `<span class="lnk" data-href="${u.href.replace(/"/g, '')}" style="color:var(--gold);cursor:pointer;text-decoration:underline;font-weight:700">${isPdf ? '📄 ' : ''}${inner}</span>`;
+      }
+      return inner;
     }
     if (/^h[1-4]$/.test(tag)) return inner.trim() ? `<h4 class="chapter-title">${inner}</h4>` : '';
     if (/^(p|li|div|tr|blockquote|section|br)$/.test(tag)) return inner.trim() ? `<p class="story-para">${inner}</p>` : (tag === 'br' ? '<br>' : '');
@@ -3030,77 +3276,117 @@ function loadPdfJs() {
   return new Promise((ok, no) => {
     const sc = document.createElement('script');
     sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(); };
-    sc.onerror = no; document.head.append(sc);
+    sc.onload = () => {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      ok();
+    };
+    sc.onerror = no;
+    document.head.append(sc);
   });
 }
 
 async function openPdfReader(url, title) {
-  if (!/^https:\/\//.test(url)) return;
-  document.getElementById('modalTitle').textContent = '📄 ' + (title || 'كتاب');
+  if (!/^https?:\/\//.test(url)) return;
+  document.getElementById('modalTitle').textContent = '📄 ' + (title || 'قارئ الكتب — منارة');
   document.getElementById('modalToolbar').style.display = 'none';
   const body = document.getElementById('modalBody');
-  body.innerHTML = '<div class="loader">⏳ جاري تحميل الكتاب، قد يستغرق وقتاً للكتب الكبيرة...</div>';
+  body.innerHTML = '<div class="loader">⏳ جاري تحميل صفحات الكتاب داخل قارئ منارة...</div>';
   openModal('readerModal');
   try {
     await loadPdfJs();
     const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
     let data;
     if (H) {
-      const r = await H.request({ url, method: 'GET', responseType: 'arraybuffer' });
-      if (r.status >= 400) throw 0;
-      data = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
+      const r = await H.request({
+        url,
+        method: 'GET',
+        responseType: 'arraybuffer',
+        headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36' },
+        connectTimeout: 20000,
+        readTimeout: 30000
+      });
+      if (!r || r.status >= 400 || !r.data) throw new Error('pdf_http');
+      if (typeof r.data === 'string') {
+        const bin = atob(r.data);
+        data = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
+      } else {
+        data = new Uint8Array(r.data);
+      }
     } else {
-      const r = await fetch(url); if (!r.ok) throw 0;
+      const r = await fetch(url);
+      if (!r.ok) throw new Error('pdf_fetch');
       data = new Uint8Array(await r.arrayBuffer());
     }
     const pdf = await window.pdfjsLib.getDocument({ data }).promise;
-    body.innerHTML = `<div class="meta" style="text-align:center">عدد الصفحات: ${pdf.numPages}</div>`;
-    const width = Math.min(body.clientWidth || 360, 900) - 8;
+    body.innerHTML = `<div class="meta" style="text-align:center;margin-bottom:8px;">📖 عدد الصفحات: ${pdf.numPages} — مرّر للأسفل للقراءة</div>`;
+    const width = Math.min(body.clientWidth || 340, 880) - 8;
     const obs = new IntersectionObserver(es => es.forEach(async en => {
       if (!en.isIntersecting) return;
       const box = en.target; obs.unobserve(box);
-      const page = await pdf.getPage(+box.dataset.n);
-      const vp0 = page.getViewport({ scale: 1 });
-      const vp = page.getViewport({ scale: (width / vp0.width) * (window.devicePixelRatio || 1) });
-      const cv = document.createElement('canvas');
-      cv.width = vp.width; cv.height = vp.height; cv.style.cssText = 'width:100%;display:block';
-      box.replaceChildren(cv);
-      await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-    }), { root: null, rootMargin: '600px' });
+      try {
+        const page = await pdf.getPage(+box.dataset.n);
+        const vp0 = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: (width / vp0.width) * Math.min(window.devicePixelRatio || 1.5, 2) });
+        const cv = document.createElement('canvas');
+        cv.width = vp.width; cv.height = vp.height;
+        cv.style.cssText = 'width:100%;display:block;border-radius:6px;';
+        box.replaceChildren(cv);
+        await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      } catch (e) {}
+    }), { root: null, rootMargin: '500px' });
     for (let n = 1; n <= pdf.numPages; n++) {
       const box = document.createElement('div');
-      box.dataset.n = n; box.style.cssText = 'min-height:420px;margin:6px 0;background:#fff;border-radius:6px';
-      body.append(box); obs.observe(box);
+      box.dataset.n = n;
+      box.style.cssText = 'min-height:400px;margin:8px 0;background:#fff;border-radius:8px;display:grid;place-items:center;color:#777;font-size:0.85rem;';
+      box.textContent = `جاري تجهيز صفحة ${n}...`;
+      body.append(box);
+      obs.observe(box);
     }
   } catch (e) {
-    body.innerHTML = '<div class="loader">تعذر فتح ملف الـ PDF (الملف كبير أو الموقع يمنع تحميله).</div>';
+    body.innerHTML = '<div class="loader">⚠️ تعذّر تحميل ملف الـ PDF (قد يكون حجم الكتاب كبيراً جداً أو الاتصال بطيئاً) — جرّب «قراءة نصية سريعة» أو نسخة أخرى من الكتاب.</div>';
   }
 }
 
-async function openEmbeddedSite(url, name) {
+async function openEmbeddedSite(url, name, cfgObj) {
   if (/\.pdf(\?|#|$)/i.test(url)) return openPdfReader(url, name);
-  if (!/^https:\/\//.test(url)) return;
+  if (!/^https?:\/\//.test(url)) return;
+  if (cfgObj) activeEmbedCfg = cfgObj;
   if (name) siteHist.length = 0;
   siteHist.push(url);
-  document.getElementById('modalTitle').textContent = '📚 ' + (name || 'قراءة');
+  document.getElementById('modalTitle').textContent = '📚 ' + (name || (activeEmbedCfg && activeEmbedCfg.name) || 'مكتبة منارة');
   document.getElementById('modalToolbar').style.display = 'none';
   const body = document.getElementById('modalBody');
-  body.innerHTML = '<div class="loader">⏳ جاري التحميل...</div>';
+  const searchBarHtml = (activeEmbedCfg && activeEmbedCfg.search)
+    ? `<div class="search-row" style="margin-bottom:10px;">
+         <input id="embedSiteSearchInp" class="input" type="text" placeholder="ابحث باسم أي كتاب داخل ${activeEmbedCfg.name}..." onkeydown="if(event.key==='Enter') runEmbedSiteSearch()" />
+         <button type="button" class="btn btn-sm btn-gold" onclick="runEmbedSiteSearch()">🔍 بحث</button>
+       </div>`
+    : '';
+  body.innerHTML = searchBarHtml + '<div class="loader">⏳ جاري جلب الكتب داخل «منارة»...</div>';
   openModal('readerModal');
   try {
     const html = siteToHtml(await siteFetch(url), url);
-    if (html.replace(/<[^>]+>/g, '').trim().length < 40) throw 0;
-    body.innerHTML = (siteHist.length > 1 ? '<button type="button" class="btn btn-sm btn-outline" id="siteBack">↩ رجوع</button>' : '') + html;
+    if (html.replace(/<[^>]+>/g, '').trim().length < 30) throw 0;
+    body.innerHTML = searchBarHtml +
+      (siteHist.length > 1 ? '<button type="button" class="btn btn-sm btn-outline" id="siteBack" style="margin-bottom:10px;">↩ رجوع للصفحة السابقة</button>' : '') +
+      html;
     const back = document.getElementById('siteBack');
     if (back) back.onclick = () => { siteHist.pop(); openEmbeddedSite(siteHist.pop()); };
     body.querySelectorAll('.lnk').forEach(l => l.onclick = () => /\.pdf(\?|#|$)/i.test(l.dataset.href) ? openPdfReader(l.dataset.href, l.textContent) : openEmbeddedSite(l.dataset.href));
     body.scrollTop = 0;
   } catch (e) {
     siteHist.pop();
-    body.innerHTML = '<div class="loader">تعذر تحميل المحتوى من هذا الموقع (قد يعتمد على جافاسكربت أو يمنع التحميل).</div>';
+    body.innerHTML = searchBarHtml + '<div class="loader">⚠️ لم يستجب هذا القسم الآن — جرّب البحث باسم الكتاب في خانة البحث بالأعلى أو من «رف القراءة» في تبويب الكتب.</div>';
   }
 }
+
+window.runEmbedSiteSearch = function() {
+  const inp = document.getElementById('embedSiteSearchInp');
+  if (!inp || !inp.value.trim() || !activeEmbedCfg || !activeEmbedCfg.search) return;
+  const target = activeEmbedCfg.search.replace('{q}', encodeURIComponent(inp.value.trim()));
+  openEmbeddedSite(target, null, activeEmbedCfg);
+};
 
 ;(() => {
   const tab = document.getElementById('tab-books');
@@ -3108,11 +3394,11 @@ async function openEmbeddedSite(url, name) {
   const box = document.createElement('div');
   box.id = 'embedShelf';
   box.className = 'tool-box';
-  box.innerHTML = '<h3>🌐 مكتبات المواقع</h3><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>';
-  window.EMBED_SITES.forEach(([n, u]) => {
+  box.innerHTML = '<h3>🏛️ خزائن ومكتبات إضافية (تُقرأ داخل منارة)</h3><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>';
+  window.EMBED_SITES.forEach(cfg => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'chip'; b.textContent = n;
-    b.onclick = () => openEmbeddedSite(u, n);
+    b.type = 'button'; b.className = 'chip'; b.textContent = cfg.name;
+    b.onclick = () => openEmbeddedSite(cfg.url, cfg.name, cfg);
     box.lastChild.append(b);
   });
   const shelf = document.getElementById('readShelf');
