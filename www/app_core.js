@@ -563,6 +563,13 @@ function fillAndAsk(q) {
   askAI();
 }
 
+function fiqhCoverage(text, raw) {
+  const skip = new Set(['ما','هو','هي','هل','حكم','يجوز','ينفع','ايه','عن','في','من','علي','اذا','لو','انا','وانا','كيف','الحكم']);
+  const words = expandColloquialWords(raw).join(' ') && raw.split(/\s+/).map(w => normalizeAr(w).replace(/[^\u0600-\u06FF]/g, '')).filter(w => w.length > 1 && !skip.has(w)).map(w => w.replace(/^(وال|بال|لل|ال)/, ''));
+  const h = normalizeAr(text);
+  return words && words.length ? words.filter(w => h.includes(w)).length / words.length : 0;
+}
+
 async function askAI() {
   const raw = document.getElementById('aiInput').value.trim();
   if (!raw) return;
@@ -582,12 +589,17 @@ async function askAI() {
   const fatwaHits = fatwaPool.map((item, idx) => ({
     item, idx,
     score: scoreTextMatch(`${item.cat} ${item.keywords} ${item.summary} ${item.evidence} ${item.details}`, `${item.title} ${item.keywords}`, tokens)
-  })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 6);
+  })).map(x => ({ ...x, cov: fiqhCoverage(`${x.item.title} ${x.item.keywords} ${x.item.summary} ${x.item.details}`, raw) }))
+    .filter(x => x.score > 0 && x.cov >= 0.6).sort((a, b) => b.cov - a.cov || b.score - a.score).slice(0, 3);
 
   const userHits = userJsonDb.map(r => ({
     r,
     score: scoreTextMatch(`${r['باب'] || ''} ${r['جواب'] || ''}`, r['سؤال'] || '', tokens)
   })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 4);
+
+  setTimeout(() => {
+    if (!fatwaHits.length && !userHits.length) content.insertAdjacentHTML('afterbegin', '<p><b>لم أجد إجابة مطابقة لسؤالك في المسائل المحفوظة.</b> جرّب كلمات أخرى، أو اسأل أهل العلم.</p>');
+  }, 400);
 
   // 2. Curated 218+ Books Catalog
   const booksPool = (typeof BOOKS_CATALOG_DB !== 'undefined') ? BOOKS_CATALOG_DB : [];
