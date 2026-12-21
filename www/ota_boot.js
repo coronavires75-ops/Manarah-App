@@ -201,14 +201,12 @@
 
       const autoApply = localStorage.getItem('manarah_ota_auto_apply') !== '0';
       if (manual) {
-        if (confirm(`✅ تم تحميل التحديث الجديد (${payload.version}) بنجاح!\nهل تريد تطبيقه الآن؟`)) {
-          location.reload();
-        }
+        sessionStorage.setItem('manarah_ota_reloaded_once', '1');
+        location.reload();
       } else if (autoApply && !sessionStorage.getItem('manarah_ota_reloaded_once')) {
-        // Show clear banner with instant apply button (and auto-apply on next open without interrupting user)
-        showOtaBanner(`✨ تم تحميل تحديث جديد (${payload.version}) تلقائياً!`);
-      } else {
-        showOtaBanner(`✨ تم تحميل تحديث جديد (${payload.version}) تلقائياً!`);
+        // Apply immediately & automatically without requiring any user click!
+        sessionStorage.setItem('manarah_ota_reloaded_once', '1');
+        location.reload();
       }
     } catch (err) {
       window.MANARAH_OTA_STATE.statusNote = 'تعمل النسخة المحلية بنجاح (سيُعاد الفحص عند استقرار الإنترنت).';
@@ -282,5 +280,6 @@
   }
 
   window.addEventListener('error', function(){ try { sessionStorage.removeItem('manarah_ota_booting'); } catch(_){} });
+  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible' && navigator.onLine) { setTimeout(() => window.checkManarahOtaUpdate && window.checkManarahOtaUpdate(false), 1500); } });
   bootManarah();
 })();

@@ -47,7 +47,7 @@ def main():
     with open(PKG_PATH, "r", encoding="utf-8") as f:
         pkg = json.load(f)
     pkg_ver = pkg.get("version", "7.0.0")
-    apk_major = int(pkg_ver.split(".")[0]) if pkg_ver[0].isdigit() else 7
+    apk_major = 7
 
     with open(os.path.join(WWW_DIR, "index.html"), "r", encoding="utf-8") as f:
         index_html = f.read()
