@@ -216,23 +216,56 @@ function renderSitesDirectory() {
 /* =================== 2. MASSIVE BOOKS CATALOG + ARCHIVE.ORG =================== */
 function initBooksCatalogUI() {
   const cats = (typeof BOOKS_CATEGORIES !== 'undefined') ? BOOKS_CATEGORIES : [];
+  const meta = (typeof BOOKS_SECTIONS_META !== 'undefined') ? BOOKS_SECTIONS_META : [];
   const allBooks = (typeof BOOKS_CATALOG_DB !== 'undefined') ? BOOKS_CATALOG_DB : [];
-  document.getElementById('catalogCountBadge').textContent = allBooks.length;
-  document.getElementById('statBooks').textContent = allBooks.length;
+  const cBadge = document.getElementById('catalogCountBadge');
+  if (cBadge) cBadge.textContent = allBooks.length;
+  const sBadge = document.getElementById('statBooks');
+  if (sBadge) sBadge.textContent = allBooks.length;
+
+  // Render visual Section Cards (سكاشن المكتبة)
+  const secGrid = document.getElementById('bookSectionsGrid');
+  if (secGrid && meta.length) {
+    secGrid.innerHTML = meta.map(s => {
+      const cnt = allBooks.filter(b => b.c === s.cat).length;
+      return `
+        <div class="book-sec-card ${currentCatalogCat === s.cat ? 'active' : ''}" data-sec="${s.cat}" onclick="openBookSection('${escapeJs(s.cat)}')">
+          <div class="sec-top">
+            <span class="sec-ico">${s.ico}</span>
+            <span class="badge">${cnt} كتاباً</span>
+          </div>
+          <div class="sec-title">${s.cat}</div>
+          <div class="sec-sub">${s.sub}</div>
+        </div>`;
+    }).join('');
+  }
+
   document.getElementById('catalogCatChips').innerHTML =
-    `<button class="chip active" onclick="setCatalogCat('الكل', this)">الكل (${allBooks.length})</button>` +
+    `<button class="chip ${currentCatalogCat === 'الكل' ? 'active' : ''}" data-cat="الكل" onclick="setCatalogCat('الكل', this)">الكل (${allBooks.length})</button>` +
     cats.map(c => {
       const cnt = allBooks.filter(b => b.c === c).length;
-      return `<button class="chip" onclick="setCatalogCat('${escapeJs(c)}', this)">${c} (${cnt})</button>`;
+      return `<button class="chip ${currentCatalogCat === c ? 'active' : ''}" data-cat="${c}" onclick="setCatalogCat('${escapeJs(c)}', this)">${c} (${cnt})</button>`;
     }).join('');
   renderBooksCatalog();
+}
+
+function openBookSection(cat) {
+  setCatalogCat(cat, null);
+  const card = document.getElementById('booksCatalogCard');
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function setCatalogCat(cat, btn) {
   currentCatalogCat = cat;
   catalogPage = 1;
-  document.querySelectorAll('#catalogCatChips .chip').forEach(c => c.classList.remove('active'));
-  if (btn) btn.classList.add('active');
+  document.querySelectorAll('#catalogCatChips .chip').forEach(c => {
+    c.classList.toggle('active', c.dataset.cat === cat);
+  });
+  document.querySelectorAll('#bookSectionsGrid .book-sec-card').forEach(c => {
+    c.classList.toggle('active', c.dataset.sec === cat);
+  });
+  const h = document.getElementById('activeBookSectionHeading');
+  if (h) h.textContent = cat === 'الكل' ? '🏛️ جميع أمهات الكتب المصنّفة' : `📚 قسم: ${cat}`;
   renderBooksCatalog();
 }
 
@@ -352,6 +385,7 @@ async function summarizeBookAI(title, author) {
       <p style="font-size:0.95rem;line-height:1.8;"><strong>نبذة وقيمة الكتاب العلمية:</strong> ${displayDesc}</p>
       <div class="card-actions" style="margin-top:12px;">
         <button class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');searchBookFromCatalog('${escapeJs(cleanTitle)}')">📖 افتح واقرأ الكتاب داخل التطبيق</button>
+        <button class="btn btn-sm" onclick="openWikisourceBookReader('${escapeJs(cleanTitle)}')">📑 قراءة نصية فورية</button>
         <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب مرجعي', '${escapeJs(title)}', '${escapeJs('المؤلف: ' + displayAuthor + '\\nالقسم: ' + displayCat + '\\n' + displayDesc)}')">🔖 حفظ في المحفوظات</button>
         <button class="btn btn-sm btn-outline" onclick="closeModal('readerModal');openCardWithText('${escapeJs('📚 ' + title + '\\n✍️ ' + displayAuthor + '\\n' + displayDesc)}', 'مكتبة تطبيق منارة')">🎨 بطاقة للكتاب</button>
       </div>
@@ -435,18 +469,61 @@ async function fetchInAppWikiSummary(query) {
 }
 
 async function fetchInAppWikiFullArticle(query) {
+  // Fetch FULL UNCUT Arabic article (no exchars truncation!)
   const sRes = await fetch(`https://ar.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=1&format=json&origin=*`);
   if (!sRes.ok) return null;
   const sData = await sRes.json();
   const hit = sData && sData.query && sData.query.search && sData.query.search[0];
   if (!hit) return null;
-  const eRes = await fetch(`https://ar.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exchars=6500&titles=${encodeURIComponent(hit.title)}&format=json&origin=*`);
+  const eRes = await fetch(`https://ar.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(hit.title)}&format=json&origin=*`);
   if (!eRes.ok) return null;
   const eData = await eRes.json();
   const pages = eData && eData.query && eData.query.pages ? Object.values(eData.query.pages) : [];
   const page = pages[0];
   if (!page || !page.extract || page.extract.length < 60) return null;
   return { title: page.title, extract: page.extract };
+}
+
+async function fetchWikisourceText(query) {
+  // Fetch full heritage book / prophet story text natively from Arabic Wikisource (CORS open!)
+  const sRes = await fetch(`https://ar.wikisource.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=3&format=json&origin=*`);
+  if (!sRes.ok) return null;
+  const sData = await sRes.json();
+  const hits = (sData && sData.query && sData.query.search) ? sData.query.search : [];
+  if (!hits.length) return null;
+  const eRes = await fetch(`https://ar.wikisource.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(hits[0].title)}&format=json&origin=*`);
+  if (!eRes.ok) return null;
+  const eData = await eRes.json();
+  const pages = eData && eData.query && eData.query.pages ? Object.values(eData.query.pages) : [];
+  const page = pages[0];
+  if (!page || !page.extract || page.extract.length < 60) return null;
+  return { title: page.title, extract: page.extract };
+}
+
+async function openWikisourceBookReader(title) {
+  document.getElementById('modalTitle').textContent = '📖 النص الكامل: ' + title;
+  document.getElementById('modalToolbar').style.display = 'flex';
+  document.getElementById('modalBody').innerHTML = '<div class="loader">⏳ جاري جلب النص العربي الكامل من المكتبة النصية (ويكي مصدر)...</div>';
+  openModal('readerModal');
+  try {
+    let art = await fetchWikisourceText(title);
+    if (!art) art = await fetchInAppWikiFullArticle(title);
+    if (!art) {
+      document.getElementById('modalBody').innerHTML = '<div class="loader">⚠️ لم يُعثر على نص مباشر — جرّب زر «افتح واقرأ الكتاب داخل التطبيق» للقراءة المصوّرة من الأرشيف.</div>';
+      return;
+    }
+    const paras = art.extract.split(/
++/).filter(p => p.trim().length > 2);
+    document.getElementById('modalTitle').textContent = '📖 ' + art.title;
+    document.getElementById('modalBody').innerHTML = paras.map(p =>
+      p.startsWith('==')
+        ? `<h4 class="chapter-title">${p.replace(/=+/g, '').trim()}</h4>`
+        : `<p class="story-para" style="font-size:${readerFontSize}px;">${p}</p>`
+    ).join('');
+    document.getElementById('modalSaveBtn').onclick = () => saveItem('كتاب نصي', art.title, art.extract.slice(0, 12000));
+  } catch (e) {
+    document.getElementById('modalBody').innerHTML = '<div class="loader">⚠️ تعذّر الجلب، تأكد من اتصال الإنترنت.</div>';
+  }
 }
 
 /* =================== 3. COMPREHENSIVE 100% IN-APP RESEARCHER (ZERO EXTERNAL REDIRECTS) =================== */
@@ -988,23 +1065,40 @@ async function explainHadithAI(book, num, text) {
   }
 }
 
-/* =================== 6. SAHABA & PROPHETS STORIES =================== */
-function renderStories(filter = 'all') {
+/* =================== 6. ALL 25 PROPHETS + SAHABA & SCHOLARS =================== */
+let currentStoryFilter = 'أنبياء';
+
+function renderStories(filter = currentStoryFilter) {
+  currentStoryFilter = filter || 'أنبياء';
   const baseStories = (typeof STORIES_DB !== 'undefined') ? STORIES_DB : [];
   const custom = JSON.parse(localStorage.getItem('manarah_custom_stories') || '[]');
-  const combined = [...custom, ...baseStories].filter(s => filter === 'all' || s.cat === filter);
+  const q = normalizeAr((document.getElementById('customStoryInput') && document.getElementById('customStoryInput').value) || '');
+
+  const combined = [...custom, ...baseStories].filter(s => {
+    const mCat = currentStoryFilter === 'all' || s.cat === currentStoryFilter;
+    const mTxt = !q || normalizeAr(`${s.title} ${s.sub} ${s.meta ? Object.values(s.meta).join(' ') : ''}`).includes(q);
+    return mCat && mTxt;
+  });
+
   document.getElementById('storiesGrid').innerHTML = combined.map(s => `
     <div class="item-card">
       <div>
-        <span class="badge">${s.cat} • ${s.chapters.length} فصول</span>
-        <h3 style="margin-top:5px;">${s.title}</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="badge">${s.cat === 'أنبياء' ? '🌟 نبي ورسول' : s.cat} • ${s.chapters.length} فصول</span>
+          ${s.meta && s.meta.mentions ? `<span class="meta" style="font-size:0.74rem;font-weight:700;">📖 ${s.meta.mentions.split('(')[0].trim()}</span>` : ''}
+        </div>
+        <h3 style="margin-top:6px;">${s.title}</h3>
         <div class="meta">${s.sub}</div>
+        ${s.meta && s.meta.people ? `<div class="meta" style="font-size:0.77rem;margin-top:4px;color:var(--gold);font-weight:700;">📍 ${s.meta.people}</div>` : ''}
       </div>
       <div class="card-actions">
-        <button class="btn btn-sm btn-gold" onclick="openStoryReader('${s.id}')">📖 اقرأ القصة كاملة</button>
+        <button class="btn btn-sm btn-gold" onclick="openStoryReader('${s.id}')">📖 اقرأ كل شيء عنه</button>
       </div>
     </div>
-  `).join('');
+  `).join('') || `<div class="fed-box" style="grid-column:1/-1;text-align:center;">
+    <p class="meta" style="margin-bottom:8px;">لم يُطابق الاسم قصة في هذا القسم — اضغط الزر لجلب السيرة الكاملة بلا قص داخل قارئ منارة:</p>
+    <button class="btn btn-gold btn-sm" onclick="generateCustomStory()">📖 جلب السيرة الكاملة الآن</button>
+  </div>`;
 }
 
 function filterStories(cat, btn) {
@@ -1018,13 +1112,74 @@ function openStoryReader(id) {
   const custom = JSON.parse(localStorage.getItem('manarah_custom_stories') || '[]');
   const s = [...custom, ...baseStories].find(x => x.id === id);
   if (!s) return;
+
+  const cleanName = s.title.replace(/^\d+\.\s*/, '').replace(/نبي الله\s*|خاتم الأنبياء والمرسلين\s*|عليه السلام|رضي الله عنه[ما]*|رحمه الله|ﷺ/g, '').trim();
+  const wikiQuery = s.cat === 'أنبياء'
+    ? (cleanName === 'محمد' ? 'محمد' : `${cleanName} في الإسلام`)
+    : cleanName;
+
+  let metaHtml = '';
+  if (s.meta) {
+    metaHtml = `
+      <div class="prophet-meta-card">
+        <div style="font-weight:800;color:var(--gold);font-size:0.96rem;">📋 بطاقة التعريف الكاملة — ${s.title}</div>
+        <div class="prophet-meta-grid">
+          <div class="prophet-meta-item"><b>🏷️ اللقب والصفة</b>${s.meta.nick}</div>
+          <div class="prophet-meta-item"><b>📍 القوم ومكان البعثة</b>${s.meta.people}</div>
+          <div class="prophet-meta-item"><b>📖 الذكر في القرآن</b>${s.meta.mentions}</div>
+          <div class="prophet-meta-item"><b>📜 الكتاب / الرسالة</b>${s.meta.scripture}</div>
+          <div class="prophet-meta-item"><b>✨ أبرز المعجزات والآيات</b>${s.meta.miracles}</div>
+          <div class="prophet-meta-item"><b>🌳 النسب والأسرة</b>${s.meta.lineage}</div>
+        </div>
+        <div class="prophet-meta-item" style="margin-top:8px;"><b>💡 أبرز الدروس والعبر المستفادة</b>${s.meta.lessons}</div>
+      </div>`;
+  }
+
   document.getElementById('modalTitle').textContent = s.title;
   document.getElementById('modalToolbar').style.display = 'flex';
-  document.getElementById('modalBody').innerHTML = s.chapters.map(c =>
-    `<h4 class="chapter-title">${c.h}</h4><p class="story-para" style="font-size:${readerFontSize}px;">${c.p}</p>`
-  ).join('');
-  document.getElementById('modalSaveBtn').onclick = () => saveItem('سيرة وقصة', s.title, s.chapters.map(c => c.h + '\n' + c.p).join('\n\n'));
+  document.getElementById('modalBody').innerHTML =
+    metaHtml +
+    s.chapters.map(c =>
+      `<h4 class="chapter-title">${c.h}</h4><p class="story-para" style="font-size:${readerFontSize}px;">${c.p}</p>`
+    ).join('') +
+    `<div style="margin-top:18px;padding-top:14px;border-top:1.5px dashed var(--border);text-align:center;">
+      <button class="btn btn-gold" id="expandStoryFullBtn" onclick="loadUncutBiographyIntoReader('${escapeJs(wikiQuery)}', '${escapeJs(s.title)}')">📚 اقرأ السيرة الموسّعة كاملة بلا قص (التفاصيل التاريخية الكاملة)</button>
+    </div>
+    <div id="uncutBiographyContainer" style="margin-top:14px;"></div>`;
+
+  document.getElementById('modalSaveBtn').onclick = () => {
+    const metaTxt = s.meta ? `اللقب: ${s.meta.nick}\nالقوم: ${s.meta.people}\nالمعجزات: ${s.meta.miracles}\n\n` : '';
+    saveItem('سيرة وقصة', s.title, metaTxt + s.chapters.map(c => c.h + '\n' + c.p).join('\n\n'));
+  };
   openModal('readerModal');
+}
+
+async function loadUncutBiographyIntoReader(query, title) {
+  const btn = document.getElementById('expandStoryFullBtn');
+  const box = document.getElementById('uncutBiographyContainer');
+  if (!box) return;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري جلب كامل التفاصيل بدون قص...'; }
+  box.innerHTML = '<div class="loader">⏳ جاري تحميل السيرة الموسّعة الكاملة داخل قارئ منارة...</div>';
+  try {
+    let art = await fetchInAppWikiFullArticle(query);
+    if (!art) art = await fetchWikisourceText(query);
+    if (!art) {
+      box.innerHTML = '<div class="loader">⚠️ تعذّر جلب التوسّع الإضافي الآن — تأكد من اتصال الإنترنت.</div>';
+      if (btn) { btn.disabled = false; btn.textContent = '🔄 إعادة المحاولة'; }
+      return;
+    }
+    const paras = art.extract.split(/\n+/).filter(p => p.trim().length > 2);
+    box.innerHTML = `<div class="fed-box" style="margin-bottom:10px;"><strong>📚 التوسّع التاريخي والموسوعي الكامل (${art.title}) — النص كاملاً بدون أي قص:</strong></div>` +
+      paras.map(p =>
+        p.startsWith('==')
+          ? `<h4 class="chapter-title">${p.replace(/=+/g, '').trim()}</h4>`
+          : `<p class="story-para" style="font-size:${readerFontSize}px;">${p}</p>`
+      ).join('');
+    if (btn) btn.style.display = 'none';
+  } catch (e) {
+    box.innerHTML = '<div class="loader">⚠️ تعذّر الاتصال بالإنترنت لجلب التوسّع الإضافي.</div>';
+    if (btn) { btn.disabled = false; btn.textContent = '🔄 إعادة المحاولة'; }
+  }
 }
 
 function changeReaderFont(delta) {
@@ -1086,7 +1241,7 @@ async function generateCustomStory() {
         const saved = JSON.parse(localStorage.getItem('manarah_custom_stories') || '[]');
         saved.unshift(newStory);
         localStorage.setItem('manarah_custom_stories', JSON.stringify(saved));
-        renderStories('all');
+        renderStories('أنبياء');
         saveBtn.textContent = '✅ تم حفظ السيرة أوفلاين داخل التطبيق';
         saveBtn.disabled = true;
       };

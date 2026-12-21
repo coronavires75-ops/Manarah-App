@@ -523,6 +523,69 @@
       padding: 5px 9px;
     }
 
+
+    /* === V7.4 BOOK SECTIONS SHELVES & PROPHET PROFILE CARD === */
+    .book-sections-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+      margin: 12px 0 16px;
+    }
+    .book-sec-card {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      cursor: pointer;
+      transition: 0.18s;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: right;
+    }
+    .book-sec-card:hover, .book-sec-card.active {
+      border-color: var(--gold);
+      background: var(--gold-soft);
+      transform: translateY(-2px);
+    }
+    .book-sec-card .sec-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .book-sec-card .sec-ico { font-size: 1.45rem; }
+    .book-sec-card .sec-title { font-weight: 800; font-size: 0.88rem; color: var(--text); line-height: 1.35; }
+    .book-sec-card .sec-sub { font-size: 0.75rem; color: var(--muted); line-height: 1.45; }
+
+    .prophet-meta-card {
+      background: var(--bg);
+      border: 1.5px solid var(--gold);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .prophet-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .prophet-meta-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      line-height: 1.55;
+    }
+    .prophet-meta-item b {
+      display: block;
+      color: var(--gold);
+      font-size: 0.78rem;
+      margin-bottom: 2px;
+    }
+
   </style>
 </head>
 <body>
@@ -545,7 +608,7 @@
           <div class="brand-icon"><img src="icon.png" alt="منارة" onerror="this.style.display='none';this.parentNode.textContent='🕌';" /></div>
           <div>
             <h1>منارة — الموسوعة الإسلامية الشاملة</h1>
-            <small>تطبيق إسلامي متكامل ومستقل • فقه وفتاوى • قرآن وتفسير • +35,000 حديث • +218 كتاباً • سير • أدوات</small>
+            <small>تطبيق إسلامي متكامل ومستقل • كل الأنبياء الـ 25 • 18 قسم كتب (+266 كتاباً) • فقه • قرآن • حديث • أدوات</small>
           </div>
         </div>
         <div class="top-actions">
@@ -555,10 +618,10 @@
       </div>
       <div class="stats-bar">
         <span class="stat-pill">⚖️ <span id="statFatwas">133</span> مسألة وفتوى أوفلاين</span>
-        <span class="stat-pill">📚 <span id="statBooks">218</span> كتاباً مرجعياً + Archive.org</span>
+        <span class="stat-pill">📚 <span id="statBooks">266</span> كتاباً مرجعياً + Archive.org</span>
         <span class="stat-pill">📖 114 سورة / 6,236 آية</span>
         <span class="stat-pill">📜 +35,000 حديث نبوي</span>
-        <span class="stat-pill">🛡️ 25 سيرة وقصة كاملة</span>
+        <span class="stat-pill">🌟 الأنبياء الـ 25 + 16 سيرة كاملة</span>
       </div>
     </div>
   </header>
@@ -567,7 +630,7 @@
   <nav class="desktop-nav">
     <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">🏠 يومك</button>
     <button class="nav-btn" data-tab="sites" onclick="switchTab('sites')">⚖️ الموسوعة الفقهية</button>
-    <button class="nav-btn" data-tab="books" onclick="switchTab('books')">📚 مكتبة الكتب (+218)</button>
+    <button class="nav-btn" data-tab="books" onclick="switchTab('books')">📚 مكتبة الكتب (18 قسماً)</button>
     <button class="nav-btn" data-tab="ai" onclick="switchTab('ai')">🔎 الباحث الشرعي</button>
     <button class="nav-btn" data-tab="quran" onclick="switchTab('quran')">📖 القرآن الكريم</button>
     <button class="nav-btn" data-tab="hadith" onclick="switchTab('hadith')">📜 موسوعة الحديث</button>
@@ -712,28 +775,41 @@
       </div>
     </section>
 
-    <!-- 2. MASSIVE BOOKS LIBRARY (218+ Curated + Live Archive.org) -->
+    <!-- 2. ORGANIZED BOOKS SECTIONS & LIBRARY (18 SECTIONS • 266+ BOOKS + LIVE ARCHIVE & WIKISOURCE) -->
     <section id="tab-books" class="tab-section">
+      <!-- Visual Organized Book Sections (Shelves) -->
       <div class="card">
-        <h2 class="section-title">📚 محرك البحث الحي في عشرات الآلاف من الكتب (Archive.org)</h2>
-        <p class="section-sub">بحث ذكي يراعي اختلاف الهمزات والتاء المربوطة لقراءة الكتب مباشرة داخل المنصة أو تحميلها PDF.</p>
-        <div class="search-row">
-          <input id="bookSearchInput" class="input" type="text" placeholder="ابحث باسم أي كتاب أو مؤلف (مثال: ابن القيم، ابن الجوزي، المغني، فتح الباري)..." onkeydown="if(event.key==='Enter') searchArchiveBooks()" />
-          <button class="btn btn-gold" onclick="searchArchiveBooks()">🔍 بحث في الأرشيف</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h2 class="section-title" style="margin:0;">🗂️ أقسام وسكاشن مكتبة منارة (<span id="catalogCountBadge">266</span> كتاباً في 18 قسماً)</h2>
+          <button class="btn btn-sm btn-outline" onclick="setCatalogCat('الكل', null)">📚 عرض كل الكتب</button>
         </div>
-        <div id="booksResults" class="grid"></div>
+        <p class="section-sub">اختر أي قسم (كتب السيرة، قصص الأنبياء، التفسير، التجويد، الحديث، الفقه، العقيدة، الرقائق، الأسرة، الفكر، اللغة...) لتصفح كتبه وقراءتها مباشرة داخل التطبيق.</p>
+        <div id="bookSectionsGrid" class="book-sections-grid"></div>
       </div>
 
-      <div class="card">
-        <h2 class="section-title">🏛️ فهرس وموسوعة أمهات الكتب الإسلامية (<span id="catalogCountBadge">218</span> كتاباً عبر 14 قسماً)</h2>
-        <p class="section-sub">أضخم فهرس مصنف لمؤلفات ابن القيم، وابن الجوزي، وابن تيمية، والتفسير، والحديث، والفقه، والعقيدة، والسيرة، والتاريخ، والرقائق — اضغط على أي كتاب لقراءته في الأرشيف أو عرض بطاقته المرجعية والكتب المرتبطة به.</p>
+      <!-- Filtered Catalog Grid -->
+      <div class="card" id="booksCatalogCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <h2 class="section-title" id="activeBookSectionHeading" style="margin:0;">🏛️ جميع أمهات الكتب المصنّفة</h2>
+          <span class="badge" id="booksCatalogStatus">جاري التحميل...</span>
+        </div>
         <div class="search-row">
-          <input id="catalogFilterInput" class="input" type="text" placeholder="ابحث في الـ 218 كتاباً بالعنوان أو اسم المؤلف أو الموضوع..." oninput="renderBooksCatalog()" />
+          <input id="catalogFilterInput" class="input" type="text" placeholder="ابحث داخل المكتبة باسم الكتاب أو المؤلف أو الموضوع (مثال: الرحيق المختوم، ابن كثير، التجويد المصور)..." oninput="renderBooksCatalog()" />
         </div>
         <div class="chips" id="catalogCatChips"></div>
-        <div id="booksCatalogStatus" class="meta" style="margin-bottom:10px;"></div>
         <div id="booksCatalogGrid" class="grid"></div>
         <div id="booksCatalogPager" style="display:flex;justify-content:center;gap:10px;margin-top:14px;"></div>
+      </div>
+
+      <!-- Live Archive.org Book Reader -->
+      <div class="card">
+        <h2 class="section-title">📖 القارئ الحي لآلاف الكتب المصورة (Archive.org)</h2>
+        <p class="section-sub">ابحث باسم أي كتاب تراثي أو معاصر لتفتحه وتقرأه مباشرة داخل قارئ «منارة» المدمج.</p>
+        <div class="search-row">
+          <input id="bookSearchInput" class="input" type="text" placeholder="ابحث باسم أي كتاب أو مؤلف للقراءة المباشرة (مثال: الرحيق المختوم، قصص الأنبياء لابن كثير، المغني)..." onkeydown="if(event.key==='Enter') searchArchiveBooks()" />
+          <button class="btn btn-gold" onclick="searchArchiveBooks()">🔍 ابحث واقرأ الآن</button>
+        </div>
+        <div id="booksResults" class="grid"></div>
       </div>
     </section>
 
@@ -874,20 +950,20 @@
       </div>
     </section>
 
-    <!-- 6. SAHABA & PROPHETS STORIES -->
+    <!-- 6. ALL 25 PROPHETS + SAHABA & SCHOLARS COMPLETE ENCYCLOPEDIA -->
     <section id="tab-stories" class="tab-section">
       <div class="card">
-        <h2 class="section-title">🛡️ سير الصحابة والأنبياء والأعلام (25 سيرة كاملة + بحث فوري داخل القارئ)</h2>
-        <p class="section-sub">اقرأ السير الكاملة بفصول سردية داخل القارئ الكتابي (نهاري / ورقي / ليلي)، أو اكتب اسم أي صحابي أو عالم أو معركة لتُعرض سيرته الكاملة مباشرة داخل التطبيق بدون مغادرته.</p>
+        <h2 class="section-title">🌟 موسوعة الأنبياء الـ 25 وسير الصحابة والأعلام (41 سيرة كاملة + قارئ بلا قص)</h2>
+        <p class="section-sub">كل شيء عن كل نبي ذُكر في القرآن الكريم من آدم عليه السلام إلى خاتم الأنبياء محمد ﷺ (اللقب، القوم، عدد الذكر في القرآن، المعجزات، النسب، الدروس، وفصول القصة الكاملة) مع إمكانية جلب النص الموسّع كاملاً بلا قص داخل القارئ.</p>
         <div class="search-row">
-          <input id="customStoryInput" class="input" type="text" placeholder="اكتب اسم أي صحابي أو نبي أو عالم (مثال: سعد بن أبي وقاص، صلاح الدين)..." />
-          <button class="btn btn-gold" onclick="generateCustomStory()">🔍 ابحث عن سيرته</button>
+          <input id="customStoryInput" class="input" type="text" placeholder="اكتب اسم أي نبي أو صحابي أو عالم أو غزوة للبحث أو قراءة سيرته الكاملة داخل منارة..." onkeydown="if(event.key==='Enter') generateCustomStory()" oninput="renderStories(currentStoryFilter)" />
+          <button class="btn btn-gold" onclick="generateCustomStory()">📖 اقرأ سيرته كاملة</button>
         </div>
         <div class="chips" id="storyCatChips">
-          <button class="chip active" onclick="filterStories('all', this)">الكل</button>
-          <button class="chip" onclick="filterStories('صحابة', this)">سير الصحابة وأمهات المؤمنين</button>
-          <button class="chip" onclick="filterStories('أنبياء', this)">قصص الأنبياء</button>
-          <button class="chip" onclick="filterStories('علماء وقادة', this)">علماء وقادة الإسلام</button>
+          <button class="chip active" onclick="filterStories('أنبياء', this)">🌟 كل الأنبياء الـ 25 بالترتيب</button>
+          <button class="chip" onclick="filterStories('all', this)">📚 الكل (41 سيرة)</button>
+          <button class="chip" onclick="filterStories('صحابة', this)">🛡️ الصحابة وأمهات المؤمنين</button>
+          <button class="chip" onclick="filterStories('علماء وقادة', this)">🏛️ علماء وقادة الإسلام</button>
         </div>
         <div id="storiesGrid" class="grid"></div>
       </div>
