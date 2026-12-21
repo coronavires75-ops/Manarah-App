@@ -569,6 +569,7 @@ async function askAI() {
   const box = document.getElementById('aiResponseBox');
   const content = document.getElementById('aiResponseContent');
   box.style.display = 'block';
+  setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
 
   const tokens = extractSmartTokens(raw);
   const mode = currentAiMode || 'شامل';
@@ -2859,4 +2860,37 @@ switchAzkarSub('sabah');
       </details>
     `).join('');
   }
+})();
+
+;(() => {
+  const noLink = e => { const a = e.target.closest && e.target.closest('a[href^="http"]'); if (a) e.preventDefault(); };
+  document.addEventListener('click', noLink, true);
+  window.open = () => null;
+  const css = document.createElement('style');
+  css.textContent = 'a[href^="http"]{display:none!important}';
+  document.head.append(css);
+
+  const tab = document.getElementById('tab-stories');
+  if (!tab || document.getElementById('siteImport')) return;
+  const label = document.createElement('label');
+  label.className = 'btn btn-gold';
+  label.textContent = '📥 إضافة محتوى المواقع (ملف JSON)';
+  const input = document.createElement('input');
+  input.type = 'file'; input.id = 'siteImport'; input.accept = '.json'; input.hidden = true;
+  label.append(input); tab.prepend(label);
+  const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  input.onchange = async () => {
+    try {
+      const rows = JSON.parse(await input.files[0].text()).map(r => ({
+        id: 'site_' + esc(r.title), cat: esc(r.category || 'أنبياء'), title: esc(r.title), sub: esc(r.source),
+        chapters: (r.chapters || [{ heading: r.title, text: r.text }]).map(c => ({ h: esc(c.heading), p: esc(c.text) }))
+      })).filter(r => r.title && r.chapters.every(c => c.p));
+      if (!rows.length) throw 0;
+      const ids = new Set(rows.map(r => r.id));
+      const old = JSON.parse(localStorage.getItem('manarah_custom_stories') || '[]').filter(r => !ids.has(r.id));
+      localStorage.setItem('manarah_custom_stories', JSON.stringify([...rows, ...old]));
+      renderStories(rows[0].cat);
+      alert('تمت الإضافة');
+    } catch (e) { alert('تعذّرت الإضافة: تأكد من شكل الملف أو أن حجمه ليس كبيراً'); }
+  };
 })();

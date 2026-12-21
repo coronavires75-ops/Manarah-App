@@ -2,11 +2,11 @@
   "name": "manarah-app",
   "version": "7.5.0",
   "private": true,
-  "description": "تطبيق منارة v7.2 — تطبيق إسلامي مستقل 100% بدون تحويل لأي مواقع خارجية وبدون مفاتيح API + تحديث تلقائي OTA",
+  "description": "\u062a\u0637\u0628\u064a\u0642 \u0645\u0646\u0627\u0631\u0629 v7.2 \u2014 \u062a\u0637\u0628\u064a\u0642 \u0625\u0633\u0644\u0627\u0645\u064a \u0645\u0633\u062a\u0642\u0644 100% \u0628\u062f\u0648\u0646 \u062a\u062d\u0648\u064a\u0644 \u0644\u0623\u064a \u0645\u0648\u0627\u0642\u0639 \u062e\u0627\u0631\u062c\u064a\u0629 \u0648\u0628\u062f\u0648\u0646 \u0645\u0641\u0627\u062a\u064a\u062d API + \u062a\u062d\u062f\u064a\u062b \u062a\u0644\u0642\u0627\u0626\u064a OTA",
   "dependencies": {
     "@capacitor/android": "^6.1.2",
     "@capacitor/app": "^6.0.1",
-    "@capacitor/browser": "^6.0.2",
+    "@capacitor/browser": "^6.0.0",
     "@capacitor/core": "^6.1.2",
     "@capacitor/local-notifications": "^6.1.1"
   },
