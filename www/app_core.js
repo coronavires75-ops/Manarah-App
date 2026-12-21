@@ -314,69 +314,101 @@ function searchBookFromCatalog(title) {
   document.getElementById('booksResults').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+function quickSearchBook(q) {
+  const inp = document.getElementById('bookSearchInput');
+  if (inp) inp.value = q;
+  window.__bp = 1;
+  searchArchiveBooks();
+}
+
 async function searchArchiveBooks() {
-  const q = document.getElementById('bookSearchInput').value.trim() || 'ابن القيم';
+  const q = (document.getElementById('bookSearchInput') && document.getElementById('bookSearchInput').value.trim()) || 'ابن القيم';
   const pg = window.__bp || 1;
   const box = document.getElementById('booksResults');
-  box.innerHTML = '<div class="loader">⏳ جاري البحث في المكتبات...</div>';
+  if (!box) return;
+  box.innerHTML = '<div class="loader">⏳ جاري البحث في المكتبات العربية المفتوحة...</div>';
+
   const one = v => (Array.isArray(v) ? v[0] : v) || '';
   const ar = t => /[\u0621-\u064A]/.test(t) && !/[\u067E\u0686\u0698\u06AF\u06A9\u06CC\u06C0]/.test(t);
-  const esc = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const esc = x => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const get = u => fetch(u).then(r => { if (!r.ok) throw 0; return r.json(); });
-  const E = encodeURIComponent, sq = E('(' + smartQuery(q) + ') AND mediatype:texts');
-  const arch = lang => get(`https://archive.org/advancedsearch.php?q=${sq}${lang ? E(' AND language:(ara OR Arabic)') : ''}&fl[]=identifier,title,creator,language&sort[]=downloads+desc&rows=30&page=${pg}&output=json`)
-    .then(d => d.response.docs.map(x => ({ src: 'أرشيف الإنترنت', id: x.identifier, title: one(x.title), by: one(x.creator), lang: [].concat(x.language || []).join(' '), open: `openArchiveReader('${x.identifier}','TITLE')` })));
+  const E = encodeURIComponent;
+
+  // Exclude borrow-only/restricted Archive.org items so EVERY result is 100% freely readable!
+  const freeFilter = ' AND mediatype:texts AND NOT access-restricted-item:true';
+  const sq = E('(' + smartQuery(q) + ')' + freeFilter);
+
+  const arch = lang => get(`https://archive.org/advancedsearch.php?q=${sq}${lang ? E(' AND language:(ara OR Arabic)') : ''}&fl[]=identifier,title,creator,language&sort[]=downloads+desc&rows=24&page=${pg}&output=json`)
+    .then(d => (d.response && d.response.docs ? d.response.docs : []).map(x => ({
+      src: '📄 كتاب مصوّر + PDF',
+      priority: 2,
+      id: x.identifier,
+      title: one(x.title),
+      by: one(x.creator),
+      lang: [].concat(x.language || []).join(' '),
+      open: `openArchiveReader('${escapeJs(x.identifier)}','TITLE')`
+    })));
+
   const jobs = [
-    arch(true), arch(false),
-    get(`https://www.googleapis.com/books/v1/volumes?q=${E(q)}&langRestrict=ar&printType=books&maxResults=20&startIndex=${(pg - 1) * 20}`)
+    // 1. Arabic Wikisource (Instant Clean Full Arabic Text!)
+    get(`https://ar.wikisource.org/w/api.php?action=query&list=search&srsearch=${E(q)}&srlimit=12&sroffset=${(pg - 1) * 12}&format=json&origin=*`)
+      .then(d => ((d.query && d.query.search) || []).map(x => ({
+        src: '📝 نص عربي كامل فوري',
+        priority: 1,
+        id: x.title,
+        title: x.title,
+        by: '',
+        lang: 'ara',
+        open: `openWikiText('TITLE')`
+      }))),
+    // 2. Archive.org Free Arabic PDFs & Scans
+    arch(true),
+    arch(false),
+    // 3. Google Books Embeddable Previews
+    get(`https://www.googleapis.com/books/v1/volumes?q=${E(q)}&langRestrict=ar&printType=books&maxResults=12&startIndex=${(pg - 1) * 12}`)
       .then(d => (d.items || []).filter(x => x.accessInfo && x.accessInfo.viewability !== 'NO_PAGES' && x.accessInfo.embeddable)
-        .map(x => ({ src: 'كتب جوجل (معاينة)', id: x.id, title: x.volumeInfo.title, by: (x.volumeInfo.authors || []).join('، '), lang: x.volumeInfo.language, open: `openGoogleBook('${x.id}','TITLE')` }))),
-    get(`https://openlibrary.org/search.json?q=${E(q)}&language=ara&limit=20&page=${pg}`)
-      .then(d => d.docs.filter(x => x.ia && x.ia[0]).map(x => ({ src: 'المكتبة المفتوحة', id: x.ia[0], title: x.title, by: one(x.author_name), lang: 'ara', open: `openArchiveReader('${x.ia[0]}','TITLE')` }))),
-    get(`https://ar.wikisource.org/w/api.php?action=query&list=search&srsearch=${E(q)}&srlimit=15&sroffset=${(pg - 1) * 15}&format=json&origin=*`)
-      .then(d => d.query.search.map(x => ({ src: 'ويكي مصدر', id: x.title, title: x.title, by: '', lang: 'ara', open: `openWikiText('TITLE')` })))
+        .map(x => ({
+          src: '📖 معاينة كتاب',
+          priority: 3,
+          id: x.id,
+          title: x.volumeInfo.title,
+          by: (x.volumeInfo.authors || []).join('، '),
+          lang: x.volumeInfo.language,
+          open: `openGoogleBook('${escapeJs(x.id)}','TITLE')`
+        })))
   ];
-  const path = (o, p) => String(p || '').split('.').filter(Boolean).reduce((a, k) => (a == null ? a : a[k]), o);
-  (window.BOOK_SOURCES || []).filter(c => c.enabled).forEach(c => jobs.push(
-    get(c.url.replace('{q}', E(q)).replace('{page}', pg)).then(d => (path(d, c.list) || []).map(x => ({
-      src: c.name, id: String(path(x, c.id)), title: String(path(x, c.title) || ''), by: String(path(x, c.author) || ''), lang: 'ara',
-      open: `openSourceReader('${(c.reader || '').replace('{id}', encodeURIComponent(String(path(x, c.id))))}','TITLE')` })))));
+
   const res = await Promise.allSettled(jobs);
   const seen = new Set();
   const items = res.flatMap(r => r.status === 'fulfilled' ? r.value : []).filter(x => {
     const lang = String(x.lang || '').toLowerCase();
     if (!x.title || !ar(x.title + ' ' + x.by) || /per|fas|persian|urd|urdu/.test(lang)) return false;
-    const k = x.src + x.id; if (seen.has(k)) return false; seen.add(k); return true;
-  }).slice(0, 40);
+    const k = x.src + normalizeAr(x.title).slice(0, 35);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).sort((a, b) => a.priority - b.priority).slice(0, 36);
+
   if (!items.length) {
     box.innerHTML = res.every(r => r.status === 'rejected')
-      ? '<div class="loader">⚠️ تعذر الاتصال بالمكتبات، تأكد من الإنترنت.</div>'
-      : '<div class="loader">لم يتم العثور على كتب عربية مطابقة، جرّب اسم الكتاب أو المؤلف مختصراً.</div>';
+      ? '<div class="loader">⚠️ تعذر الاتصال بالمكتبات، تأكد من اتصال الإنترنت.</div>'
+      : '<div class="loader">لم يتم العثور على كتب عربية مطابقة — جرّب اسم الكتاب مختصراً (مثال: «الرحيق المختوم» أو «الداء والدواء»).</div>';
     return;
   }
+
   box.innerHTML = items.map(x => `
-    <div class="item-card"><div>
-      <span class="badge">${x.src}</span>
-      <h3 style="margin-top:4px;">${esc(x.title)}</h3>
-      ${x.by ? `<div class="meta">✍️ ${esc(x.by)}</div>` : ''}
-    </div><div class="card-actions">
-      <button class="btn btn-sm" onclick="${x.open.replace('TITLE', () => escapeJs(x.title))}">📖 قراءة</button>
-      <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب من المكتبة', '${escapeJs(x.title)}', '${escapeJs('المصدر: ' + x.src + (x.by ? ' — ' + x.by : ''))}')">🔖 حفظ</button>
-    </div></div>`).join('') +
-    `<div style="display:flex;gap:8px;justify-content:center;margin:12px 0">${pg > 1 ? '<button class="btn btn-sm btn-outline" onclick="bookPage(-1)">السابق</button>' : ''}<button class="btn btn-sm btn-gold" onclick="bookPage(1)">صفحة أخرى من الكتب</button></div>`;
-}
-
-/* مصادر كتب إضافية (بعد الاتفاق مع الموقع). كل مصدر:
-   { enabled:true, name:'اسم الموقع', url:'https://.../search?q={q}&page={page}', list:'data.items',
-     id:'id', title:'title', author:'author', reader:'https://.../read/{id}' }  */
-window.BOOK_SOURCES = window.BOOK_SOURCES || [];
-
-function openSourceReader(url, title) {
-  if (!/^https:\/\//.test(url)) return;
-  document.getElementById('modalTitle').textContent = '📖 ' + title;
-  document.getElementById('modalToolbar').style.display = 'none';
-  document.getElementById('modalBody').innerHTML = `<iframe src="${url.replace(/"/g, '')}" style="width:100%;height:72vh;border:0;border-radius:12px;background:#fff"></iframe>`;
-  openModal('readerModal');
+    <div class="item-card">
+      <div>
+        <span class="badge">${x.src}</span>
+        <h3 style="margin-top:6px;">${esc(x.title)}</h3>
+        ${x.by ? `<div class="meta">✍️ ${esc(x.by)}</div>` : ''}
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-sm btn-gold" onclick="${x.open.replace('TITLE', () => escapeJs(x.title))}">📖 افتح واقرأ الآن</button>
+        <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب من المكتبة', '${escapeJs(x.title)}', '${escapeJs(x.src + (x.by ? ' — ' + x.by : ''))}')">🔖 حفظ</button>
+      </div>
+    </div>`).join('') +
+    `<div style="grid-column:1/-1;display:flex;gap:8px;justify-content:center;margin:10px 0">${pg > 1 ? '<button class="btn btn-sm btn-outline" onclick="bookPage(-1)">السابق</button>' : ''}<button class="btn btn-sm btn-gold" onclick="bookPage(1)">صفحة أخرى من الكتب ⬅️</button></div>`;
 }
 
 function openGoogleBook(id, title) {
@@ -388,59 +420,112 @@ function openGoogleBook(id, title) {
 
 async function openWikiText(title) {
   document.getElementById('modalTitle').textContent = '📖 ' + title;
-  document.getElementById('modalToolbar').style.display = 'none';
+  document.getElementById('modalToolbar').style.display = 'flex';
   const body = document.getElementById('modalBody');
-  body.innerHTML = '<div class="loader">⏳ جاري التحميل...</div>';
+  body.innerHTML = '<div class="loader">⏳ جاري تحميل النص العربي الكامل داخل «منارة»...</div>';
   openModal('readerModal');
   try {
-    const d = await fetch(`https://ar.wikisource.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(title)}&format=json&origin=*`).then(r => r.json());
-    const txt = Object.values(d.query.pages)[0].extract || '';
-    if (!txt) throw 0;
-    body.innerHTML = txt.split(/\n+/).filter(p => p.trim()).map(p => `<p class="story-para">${p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('');
-  } catch (e) { body.innerHTML = '<div class="loader">تعذر تحميل النص.</div>'; }
+    const ch = await fetchWikisourceChapterExact(title);
+    if (!ch || !ch.extract) {
+      const subLinks = await extractWikisourceIndexLinks(title);
+      if (subLinks.length) {
+        activeClassicalChapters = subLinks;
+        body.innerHTML = `<div class="fed-box" style="margin-bottom:10px;"><strong style="color:var(--gold);">📑 فصول الكتاب (${subLinks.length} فصلاً — اختر للقراءة):</strong></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;">
+            ${subLinks.map((t, i) => `<button type="button" class="chip" style="text-align:right;white-space:normal;border-radius:10px;padding:8px 10px;" onclick="openClassicalChapterReader(${i})">📖 ${t.includes('/') ? t.split('/').slice(1).join(' — ') : t}</button>`).join('')}
+          </div>`;
+        return;
+      }
+      throw 0;
+    }
+    const paras = ch.extract.split(/\n+/).filter(p => p.trim().length > 2);
+    body.innerHTML = `<div style="margin-bottom:10px;"><span class="badge">📝 نص كامل — ${ch.words.toLocaleString('ar-EG')} كلمة (محفوظ أوفلاين)</span></div>` +
+      paras.map(p => p.startsWith('==')
+        ? `<h4 class="chapter-title">${p.replace(/=+/g, '').trim()}</h4>`
+        : `<p class="story-para" style="font-size:${readerFontSize}px;">${p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`
+      ).join('');
+    document.getElementById('modalSaveBtn').onclick = () => saveItem('كتاب نصي', title, ch.extract.slice(0, 15000));
+  } catch (e) {
+    body.innerHTML = '<div class="loader">⚠️ تعذّر تحميل هذا النص — جرّب نسخة أخرى من الكتاب.</div>';
+  }
 }
 
 function bookPage(d) {
   window.__bp = Math.max(1, (window.__bp || 1) + d);
   searchArchiveBooks();
-  document.getElementById('booksResults').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const el = document.getElementById('booksResults');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+/* ---- 3-MODE SMART BOOK READER (PDF + PLAIN TEXT + VISUAL EMBED) ---- */
 function openArchiveReader(identifier, title) {
   try { localStorage.setItem('manarah_last_book', JSON.stringify({ identifier, title })); } catch (e) {}
   const cleanTitle = String(title || '').replace(/\(.*?\)/g, '').trim();
   document.getElementById('modalTitle').textContent = '📖 ' + title;
-  document.getElementById('modalToolbar').style.display = 'none';
-  document.getElementById('modalBody').innerHTML = `
-    <div id="archPdfActionBar" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:10px;">
-      <button type="button" class="btn btn-sm btn-gold" id="archSmartPdfBtn" disabled>⏳ جاري فحص نسخة PDF المباشرة...</button>
-      <button type="button" class="btn btn-sm btn-outline" onclick="openWikisourceBookReader('${escapeJs(cleanTitle)}')">📑 قراءة نصية سريعة</button>
+  document.getElementById('modalToolbar').style.display = 'flex';
+  const body = document.getElementById('modalBody');
+  body.innerHTML = `
+    <div id="archReaderTabs" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px;">
+      <button type="button" class="btn btn-sm btn-gold" id="archTabPdf" disabled>⏳ فحص PDF...</button>
+      <button type="button" class="btn btn-sm btn-outline" id="archTabTxt" onclick="openWikisourceBookReader('${escapeJs(cleanTitle)}')">📝 القراءة النصية</button>
+      <button type="button" class="btn btn-sm btn-outline" id="archTabVisual">📖 القارئ المصوّر</button>
     </div>
-    <iframe src="https://archive.org/embed/${encodeURIComponent(identifier)}" style="width:100%;height:68vh;border:none;border-radius:10px;background:#fff;" allowfullscreen></iframe>
-    <div style="margin-top:8px;text-align:center;" class="meta">📖 إذا لم تظهر الصفحات بالأعلى اضغط زر «قراءة PDF داخل منارة» أو «قراءة نصية سريعة»</div>
+    <div id="archReaderStage">
+      <iframe src="https://archive.org/embed/${encodeURIComponent(identifier)}" style="width:100%;height:68vh;border:none;border-radius:10px;background:#fff;" allowfullscreen></iframe>
+    </div>
   `;
   openModal('readerModal');
 
-  // Auto-discover direct PDF file from Archive.org metadata so user can always read natively via pdf.js!
+  const visBtn = document.getElementById('archTabVisual');
+  if (visBtn) {
+    visBtn.onclick = () => {
+      const stage = document.getElementById('archReaderStage');
+      if (stage) stage.innerHTML = `<iframe src="https://archive.org/embed/${encodeURIComponent(identifier)}" style="width:100%;height:68vh;border:none;border-radius:10px;background:#fff;" allowfullscreen></iframe>`;
+    };
+  }
+
+  // Auto-discover direct PDF & Plain Text (_djvu.txt) from Archive.org metadata!
   fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`)
     .then(r => r.ok ? r.json() : null)
     .then(meta => {
-      const btn = document.getElementById('archSmartPdfBtn');
-      if (!btn) return;
+      const pdfBtn = document.getElementById('archTabPdf');
+      const txtBtn = document.getElementById('archTabTxt');
       const files = (meta && Array.isArray(meta.files)) ? meta.files : [];
+
       const pdfFile = files.find(f => f && f.name && /\.pdf$/i.test(f.name) && !/_text\.pdf$/i.test(f.name))
         || files.find(f => f && f.name && /\.pdf$/i.test(f.name));
-      if (pdfFile) {
-        const pdfUrl = `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(pdfFile.name).replace(/%2F/g, '/')}`;
-        btn.disabled = false;
-        btn.textContent = '📄 افتح الكتاب بصيغة PDF داخل قارئ منارة';
-        btn.onclick = () => openPdfReader(pdfUrl, title);
-      } else {
-        btn.style.display = 'none';
+      if (pdfBtn) {
+        if (pdfFile) {
+          const pdfUrl = `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(pdfFile.name).replace(/%2F/g, '/')}`;
+          pdfBtn.disabled = false;
+          pdfBtn.textContent = '📄 قراءة PDF داخل منارة';
+          pdfBtn.onclick = () => openPdfReader(pdfUrl, title);
+        } else {
+          pdfBtn.style.display = 'none';
+        }
+      }
+
+      const txtFile = files.find(f => f && f.name && /_djvu\.txt$/i.test(f.name));
+      if (txtBtn && txtFile) {
+        const txtUrl = `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(txtFile.name).replace(/%2F/g, '/')}`;
+        txtBtn.textContent = '📝 نص الكتاب مباشرة';
+        txtBtn.onclick = async () => {
+          const stage = document.getElementById('archReaderStage');
+          if (!stage) return;
+          stage.innerHTML = '<div class="loader">⏳ جاري جلب نص الكتاب...</div>';
+          try {
+            const rawTxt = await manarahLiveFetchText(txtUrl, 12000);
+            if (!rawTxt || rawTxt.trim().length < 80) throw 0;
+            const paras = rawTxt.split(/\n{2,}/).filter(p => p.trim().length > 10).slice(0, 250);
+            stage.innerHTML = paras.map(p => `<p class="story-para" style="font-size:${readerFontSize}px;">${p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('');
+          } catch (e) {
+            openWikisourceBookReader(cleanTitle);
+          }
+        };
       }
     }).catch(() => {
-      const btn = document.getElementById('archSmartPdfBtn');
-      if (btn) btn.style.display = 'none';
+      const pdfBtn = document.getElementById('archTabPdf');
+      if (pdfBtn) pdfBtn.style.display = 'none';
     });
 }
 
@@ -750,38 +835,76 @@ function parseSearchLinksFromHtml(html, baseUrl, label, linkFilterRe) {
 async function searchLiveIslamicSourcesAsManarah(query, mode) {
   const E = encodeURIComponent;
   const qClean = query.trim();
-  const isHadith = mode === 'حديث وتخريج';
-  const jobs = [
-    // 1. Fatwa & Sharia Answers (Direct)
-    manarahLiveFetchText(`https://islamqa.info/ar/search?q=${E(qClean)}`)
-      .then(h => parseSearchLinksFromHtml(h, 'https://islamqa.info', 'فتوى موثّقة — منارة', /islamqa\.info\/ar\/answers\/\d+/i)),
-    // 2. Scholarly Fatwas Archive (Direct)
-    manarahLiveFetchText(`https://binbaz.org.sa/search?q=${E(qClean)}`)
-      .then(h => parseSearchLinksFromHtml(h, 'https://binbaz.org.sa', 'فتوى علمية — منارة', /binbaz\.org\.sa\/(fatwas|audios|articles)\/\d+/i)),
-    // 3. Hadith / Fiqh Encyclopedia (Direct)
-    manarahLiveFetchText(isHadith ? `https://dorar.net/hadith/search?q=${E(qClean)}` : `https://dorar.net/feqhia/search?q=${E(qClean)}`)
-      .then(h => parseSearchLinksFromHtml(h, 'https://dorar.net', isHadith ? 'تخريج حديثي — منارة' : 'مسألة فقهية — منارة', /dorar\.net\/(feqhia|hadith|tafseer|aqeeda)\/\d+/i)),
-    // 4. Islamic Articles & Fatawa (Direct)
-    manarahLiveFetchText(`https://ar.islamway.net/search?query=${E(qClean)}`)
-      .then(h => parseSearchLinksFromHtml(h, 'https://ar.islamway.net', 'إجابة ومقال — منارة', /islamway\.net\/(fatwa|article|book)\/\d+/i)),
-    // 5. Universal Arabic Islamic Search Aggregator (High Reliability Fallback)
-    manarahLiveFetchText(`https://html.duckduckgo.com/html/?q=${E(qClean + ' (site:islamqa.info OR site:binbaz.org.sa OR site:islamweb.net OR site:dorar.net OR site:islamway.net)')}`)
-      .then(h => parseSearchLinksFromHtml(h, 'https://html.duckduckgo.com', 'نتيجة بحث موثّقة — منارة', /(islamqa\.info|binbaz\.org\.sa|islamweb\.net|dorar\.net|islamway\.net)/i))
-  ];
+  const jobs = [];
+
+  if (mode === 'تفسير قرآن') {
+    jobs.push(
+      manarahLiveFetchText(`https://dorar.net/tafseer/search?q=${E(qClean)}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://dorar.net', 'تفسير موثّق — منارة', /dorar\.net\/tafseer\/\d+/i)),
+      manarahLiveFetchText(`https://html.duckduckgo.com/html/?q=${E('تفسير ' + qClean + ' (site:dorar.net/tafseer OR site:islamweb.net OR site:islamqa.info)')}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://html.duckduckgo.com', 'تفسير قرآني — منارة', /(dorar\.net|islamweb\.net|islamqa\.info)/i))
+    );
+  } else if (mode === 'حديث وتخريج') {
+    jobs.push(
+      manarahLiveFetchText(`https://dorar.net/hadith/search?q=${E(qClean)}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://dorar.net', 'تخريج حديثي — منارة', /dorar\.net\/hadith/i)),
+      manarahLiveFetchText(`https://html.duckduckgo.com/html/?q=${E('حديث ' + qClean + ' (site:dorar.net/hadith OR site:islamqa.info OR site:binbaz.org.sa)')}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://html.duckduckgo.com', 'تخريج وشرح — منارة', /(dorar\.net|islamqa\.info|binbaz\.org\.sa)/i))
+    );
+  } else if (mode === 'عقيدة') {
+    jobs.push(
+      manarahLiveFetchText(`https://dorar.net/aqeeda/search?q=${E(qClean)}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://dorar.net', 'مسألة عقدية — منارة', /dorar\.net\/aqeeda\/\d+/i)),
+      manarahLiveFetchText(`https://islamqa.info/ar/search?q=${E(qClean)}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://islamqa.info', 'عقيدة وفتوى — منارة', /islamqa\.info\/ar\/answers\/\d+/i)),
+      manarahLiveFetchText(`https://html.duckduckgo.com/html/?q=${E('عقيدة ' + qClean + ' (site:dorar.net/aqeeda OR site:binbaz.org.sa OR site:islamqa.info)')}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://html.duckduckgo.com', 'عقيدة — منارة', /(dorar\.net|binbaz\.org\.sa|islamqa\.info)/i))
+    );
+  } else if (mode === 'تاريخ وسير') {
+    jobs.push(
+      manarahLiveFetchText(`https://dorar.net/history/search?q=${E(qClean)}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://dorar.net', 'تاريخ وسير — منارة', /dorar\.net\/history\/\d+/i)),
+      manarahLiveFetchText(`https://html.duckduckgo.com/html/?q=${E('سيرة ' + qClean + ' (site:dorar.net/history OR site:islamway.net OR site:islamweb.net)')}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://html.duckduckgo.com', 'سيرة وتاريخ — منارة', /(dorar\.net|islamway\.net|islamweb\.net)/i))
+    );
+  } else if (mode === 'بحث كتب') {
+    jobs.push(
+      manarahLiveFetchText(`https://shamela.ws/search?q=${E(qClean)}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://shamela.ws', 'كتاب تراثي — منارة', /shamela\.ws\/book\/\d+/i)),
+      manarahLiveFetchText(`https://ar.islamway.net/search?query=${E(qClean)}&type=book`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://ar.islamway.net', 'كتاب إسلامي — منارة', /islamway\.net\/book\/\d+/i))
+    );
+  } else {
+    // شامل أو فقه وفتوى
+    jobs.push(
+      manarahLiveFetchText(`https://islamqa.info/ar/search?q=${E(qClean)}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://islamqa.info', 'فتوى موثّقة — منارة', /islamqa\.info\/ar\/answers\/\d+/i)),
+      manarahLiveFetchText(`https://binbaz.org.sa/search?q=${E(qClean)}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://binbaz.org.sa', 'فتوى علمية — منارة', /binbaz\.org\.sa\/(fatwas|audios|articles)\/\d+/i)),
+      manarahLiveFetchText(`https://dorar.net/feqhia/search?q=${E(qClean)}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://dorar.net', 'مسألة فقهية — منارة', /dorar\.net\/feqhia\/\d+/i)),
+      manarahLiveFetchText(`https://ar.islamway.net/search?query=${E(qClean)}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://ar.islamway.net', 'إجابة ومقال — منارة', /islamway\.net\/(fatwa|article)\/\d+/i)),
+      manarahLiveFetchText(`https://html.duckduckgo.com/html/?q=${E(qClean + ' (site:islamqa.info OR site:binbaz.org.sa OR site:islamweb.net OR site:dorar.net)')}`)
+        .then(h => parseSearchLinksFromHtml(h, 'https://html.duckduckgo.com', 'نتيجة بحث موثّقة — منارة', /(islamqa\.info|binbaz\.org\.sa|islamweb\.net|dorar\.net)/i))
+    );
+  }
 
   const settled = await Promise.allSettled(jobs);
   const combined = [];
   const seenTitle = new Set();
+  const qTokens = extractSmartTokens(qClean);
   for (const res of settled) {
     if (res.status !== 'fulfilled' || !Array.isArray(res.value)) continue;
     for (const item of res.value) {
-      const k = normalizeAr(item.title).slice(0, 40);
+      const k = normalizeAr(item.title).slice(0, 42);
       if (seenTitle.has(k)) continue;
       seenTitle.add(k);
+      item._rel = scoreTextMatch(`${item.title} ${item.snippet}`, item.title, qTokens, qClean);
       combined.push(item);
     }
   }
-  return combined.slice(0, 12);
+  return combined.sort((a, b) => b._rel - a._rel).slice(0, 12);
 }
 
 window.openManarahLiveAnswer = async function(encodedUrl, encodedTitle) {
@@ -926,8 +1049,8 @@ async function askAI() {
   if (fatwaHits.length || userHits.length) {
     // When user explicitly chose "تفسير قرآن" or "حديث وتخريج" or "تاريخ وسير" or "بحث كتب", only show fatwas if they have high relevance (>=0.55)
     const strictFatwas = (mode === 'شامل' || mode === 'فقه وفتوى' || mode === 'عقيدة')
-      ? fatwaHits
-      : fatwaHits.filter(x => x.cov >= 0.65);
+      ? (mode === 'عقيدة' ? fatwaHits.filter(x => x.item.cat.includes('العقيدة') || x.cov >= 0.6) : fatwaHits)
+      : (mode === 'حديث وتخريج' ? fatwaHits.filter(x => x.item.cat.includes('الحديث')) : []);
     if (strictFatwas.length || userHits.length) {
       secFatwa += `<h3 class="section-title" style="font-size:1.02rem;margin-top:6px;">⚖️ إجابات ومسائل فقهية فورية (موسوعة منارة):</h3>`;
       secFatwa += strictFatwas.map(({ item, idx }) => `
@@ -1560,17 +1683,19 @@ const CLASSICAL_SEERAH_BOOKS = [
     id: 'qisas_ibn_kathir',
     title: 'قصص الأنبياء — ابن كثير',
     ico: '🌟',
-    sub: 'الكتاب الكامل مفصّلاً لكل الأنبياء',
-    prefixes: ['قصص الأنبياء/', 'قصص الأنبياء (ابن كثير)/'],
-    searchTerm: 'قصص الأنبياء'
+    sub: 'قصص الأنبياء كاملة من آدم إلى عيسى',
+    prefixes: ['قصص الأنبياء/', 'البداية والنهاية/الجزء الأول/'],
+    searchTerm: 'قصص الأنبياء',
+    archiveQuery: 'قصص الأنبياء ابن كثير'
   },
   {
     id: 'seerah_ibn_hisham',
     title: 'السيرة النبوية — ابن هشام',
     ico: '🕌',
-    sub: 'أشهر وأجمع كتاب في السيرة النبوية',
+    sub: 'أجمع كتاب في السيرة النبوية الشريفة',
     prefixes: ['السيرة النبوية لابن هشام/', 'سيرة ابن هشام/'],
-    searchTerm: 'السيرة النبوية لابن هشام'
+    searchTerm: 'السيرة النبوية لابن هشام',
+    archiveQuery: 'السيرة النبوية لابن هشام'
   },
   {
     id: 'bidaya_nihaya',
@@ -1578,7 +1703,8 @@ const CLASSICAL_SEERAH_BOOKS = [
     ico: '📜',
     sub: 'موسوعة التاريخ والأنبياء والفتوحات',
     prefixes: ['البداية والنهاية/'],
-    searchTerm: 'البداية والنهاية'
+    searchTerm: 'البداية والنهاية',
+    archiveQuery: 'البداية والنهاية ابن كثير'
   },
   {
     id: 'siyar_dhahabi',
@@ -1586,7 +1712,8 @@ const CLASSICAL_SEERAH_BOOKS = [
     ico: '🏛️',
     sub: 'أضخم موسوعة تراجم (ملايين الكلمات)',
     prefixes: ['سير أعلام النبلاء/'],
-    searchTerm: 'سير أعلام النبلاء'
+    searchTerm: 'سير أعلام النبلاء',
+    archiveQuery: 'سير أعلام النبلاء الذهبي'
   },
   {
     id: 'isaba_ibn_hajar',
@@ -1594,7 +1721,8 @@ const CLASSICAL_SEERAH_BOOKS = [
     ico: '🛡️',
     sub: 'تراجم الصحابة الكاملة لابن حجر',
     prefixes: ['الإصابة في تمييز الصحابة/'],
-    searchTerm: 'الإصابة في تمييز الصحابة'
+    searchTerm: 'الإصابة في تمييز الصحابة',
+    archiveQuery: 'الإصابة في تمييز الصحابة ابن حجر'
   },
   {
     id: 'tabaqat_ibn_saad',
@@ -1602,7 +1730,8 @@ const CLASSICAL_SEERAH_BOOKS = [
     ico: '📚',
     sub: 'سيرة النبي ﷺ وطبقات الصحابة',
     prefixes: ['الطبقات الكبرى/'],
-    searchTerm: 'الطبقات الكبرى'
+    searchTerm: 'الطبقات الكبرى',
+    archiveQuery: 'الطبقات الكبرى ابن سعد'
   }
 ];
 
@@ -1762,6 +1891,7 @@ function renderClassicalBookChaptersList() {
       <strong style="color:var(--gold);">${book.ico} ${book.title} (${activeClassicalChapters.length} فصلاً${activeClassicalContinue ? '+' : ''})</strong>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="btn btn-sm btn-gold" id="dlBookOfflineBtn" onclick="downloadClassicalBookBatchOffline()">📥 حفظ الفصول أوفلاين</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="switchTab('books');quickSearchBook('${escapeJs(book.archiveQuery || book.searchTerm)}')">📄 نسخ PDF كاملة</button>
         <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('classicalBookBrowser').style.display='none';activeClassicalBook=null;renderClassicalSeerahBooksShelf();">✕ إغلاق</button>
       </div>
     </div>
@@ -3503,36 +3633,8 @@ switchAzkarSub('sabah');
   }
 })();
 
-;(() => {
-  const noLink = e => { const a = e.target.closest && e.target.closest('a[href^="http"]'); if (a) e.preventDefault(); };
-  document.addEventListener('click', noLink, true);
-  window.open = () => null;
-  const css = document.createElement('style');
-  css.textContent = 'a[href^="http"]{display:none!important}';
-  document.head.append(css);
+/* Footer developer channel & username preserved */
 
-})();
-
-
-;(() => {
-  const tab = document.getElementById('tab-books');
-  if (!tab || document.getElementById('readShelf')) return;
-  const wrap = document.createElement('div');
-  wrap.id = 'readShelf';
-  wrap.className = 'tool-box';
-  wrap.innerHTML = '<h3>📚 رف القراءة</h3><div class="chips" id="readChips" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>';
-  const cats = [['العقيدة','عقيدة التوحيد'],['التفسير','تفسير القرآن'],['الحديث','شرح الحديث'],['الفقه','الفقه'],['أصول الفقه','أصول الفقه'],['السيرة','السيرة النبوية'],['التاريخ','التاريخ الإسلامي'],['الرقائق','الزهد والرقائق'],['اللغة','النحو واللغة'],['التراجم','تراجم العلماء'],['الفكر الإسلامي','الفكر الإسلامي'],['الفلسفة','الفلسفة الإسلامية'],['علم النفس','علم النفس'],['الاجتماع','علم الاجتماع'],['السياسة الشرعية','السياسة الشرعية'],['مقارنة الأديان','مقارنة الأديان'],['الأدب','الأدب العربي'],['الشعر','ديوان شعر'],['الإعجاز العلمي','الإعجاز العلمي'],['التربية','التربية الإسلامية'],['الاقتصاد الإسلامي','الاقتصاد الإسلامي'],['الأسرة','الأسرة المسلمة'],['الحضارة','الحضارة الإسلامية'],['المرأة','المرأة في الإسلام'],['الشبهات','الرد على الشبهات'],['المذاهب والفرق','الفرق والمذاهب']];
-  const chips = wrap.querySelector('#readChips');
-  const mk = (t, f) => { const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = t; b.onclick = f; chips.append(b); };
-  try {
-    const last = JSON.parse(localStorage.getItem('manarah_last_book') || 'null');
-    if (last) mk('▶️ تابع القراءة: ' + last.title.slice(0, 24), () => openArchiveReader(last.identifier, last.title));
-  } catch (e) {}
-  cats.forEach(([t, q]) => mk(t, () => { window.__bp = 1; document.getElementById('bookSearchInput').value = q; searchArchiveBooks(); document.getElementById('booksResults').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
-  tab.prepend(wrap);
-  const inp = document.getElementById('bookSearchInput');
-  if (inp) inp.addEventListener('input', () => { window.__bp = 1; });
-})();
 
 /* ===== مكتبات الكتب المدمجة داخل منارة v9.0.7 (عرض بطاقات منظّم + قارئ نصوص وPDF فوري) ===== */
 window.EMBED_SITES = [
@@ -3908,6 +4010,5 @@ window.runEmbedSiteSearch = function() {
     card.onclick = () => openEmbeddedSite(cfg.url, cfg.name, cfg);
     grid.append(card);
   });
-  const shelf = document.getElementById('readShelf');
-  shelf ? shelf.after(box) : tab.prepend(box);
+  tab.append(box);
 })();

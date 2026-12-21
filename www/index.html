@@ -452,7 +452,7 @@
     }
     .compass-svg { width: 100%; height: 100%; transition: transform 0.25s ease-out; }
 
-    .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+    .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
     .radio-card {
       background: var(--bg); border: 1.5px solid var(--border); border-radius: 12px;
       padding: 11px 13px; display: flex; justify-content: space-between; align-items: center;
@@ -592,7 +592,7 @@
     /* === V9.0.7 STRUCTURED LIBRARY CARDS & BOOK CHAPTER READER === */
     .lib-cards-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
       gap: 10px;
       margin-top: 10px;
     }
@@ -831,41 +831,51 @@
       </div>
     </section>
 
-    <!-- 2. ORGANIZED BOOKS SECTIONS & LIBRARY (18 SECTIONS • 266+ BOOKS + LIVE ARCHIVE & WIKISOURCE) -->
+    <!-- 2. CLEAN UNIFIED BOOKS LIBRARY & MULTI-MODE READER -->
     <section id="tab-books" class="tab-section">
-      <!-- Visual Organized Book Sections (Shelves) -->
+      <!-- 1. Instant Search & Multi-Mode Book Reader (TOP) -->
+      <div class="card">
+        <h2 class="section-title">📚 ابحث واقرأ أي كتاب مباشرة داخل «منارة»</h2>
+        <p class="section-sub">يبحث في آلاف الكتب العربية المفتوحة (نصوص كاملة + نسخ PDF مصوّرة) مع قارئ مدمج بثلاثة أوضاع (نصي / PDF / مصوّر).</p>
+        <div class="search-row">
+          <input id="bookSearchInput" class="input" type="text" placeholder="اكتب اسم الكتاب أو المؤلف (مثال: الرحيق المختوم، الداء والدواء، تفسير ابن كثير، صحيح البخاري)..." onkeydown="if(event.key==='Enter'){window.__bp=1;searchArchiveBooks();}" oninput="window.__bp=1;" />
+          <button class="btn btn-gold" onclick="window.__bp=1;searchArchiveBooks()">🔍 ابحث واقرأ</button>
+        </div>
+        <div class="chips" id="quickBookTopicChips">
+          <button class="chip" onclick="quickSearchBook('تفسير ابن كثير')">تفسير ابن كثير</button>
+          <button class="chip" onclick="quickSearchBook('الرحيق المختوم')">الرحيق المختوم</button>
+          <button class="chip" onclick="quickSearchBook('الداء والدواء')">الداء والدواء</button>
+          <button class="chip" onclick="quickSearchBook('رياض الصالحين')">رياض الصالحين</button>
+          <button class="chip" onclick="quickSearchBook('قصص الأنبياء ابن كثير')">قصص الأنبياء</button>
+          <button class="chip" onclick="quickSearchBook('البداية والنهاية')">البداية والنهاية</button>
+          <button class="chip" onclick="quickSearchBook('الفقه الميسر')">الفقه الميسر</button>
+          <button class="chip" onclick="quickSearchBook('العقيدة الواسطية')">العقيدة</button>
+        </div>
+        <div id="booksResults" class="grid" style="margin-top:10px;"></div>
+      </div>
+
+      <!-- 2. Organized 18 Sections (266 Curated Books) -->
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <h2 class="section-title" style="margin:0;">🗂️ أقسام وسكاشن مكتبة منارة (<span id="catalogCountBadge">266</span> كتاباً في 18 قسماً)</h2>
-          <button class="btn btn-sm btn-outline" onclick="setCatalogCat('الكل', null)">📚 عرض كل الكتب</button>
+          <h2 class="section-title" style="margin:0;">🗂️ أقسام مكتبة منارة (<span id="catalogCountBadge">266</span> كتاباً في 18 قسماً)</h2>
+          <button class="btn btn-sm btn-outline" onclick="setCatalogCat('الكل', null)">📚 عرض الكل</button>
         </div>
-        <p class="section-sub">اختر أي قسم (كتب السيرة، قصص الأنبياء، التفسير، التجويد، الحديث، الفقه، العقيدة، الرقائق، الأسرة، الفكر، اللغة...) لتصفح كتبه وقراءتها مباشرة داخل التطبيق.</p>
+        <p class="section-sub">اضغط على أي قسم لتصفح أهم كتبه المختارة وفتحها للقراءة فوراً.</p>
         <div id="bookSectionsGrid" class="book-sections-grid"></div>
       </div>
 
-      <!-- Filtered Catalog Grid -->
+      <!-- 3. Filtered Catalog Grid -->
       <div class="card" id="booksCatalogCard">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
           <h2 class="section-title" id="activeBookSectionHeading" style="margin:0;">🏛️ جميع أمهات الكتب المصنّفة</h2>
           <span class="badge" id="booksCatalogStatus">جاري التحميل...</span>
         </div>
         <div class="search-row">
-          <input id="catalogFilterInput" class="input" type="text" placeholder="ابحث داخل المكتبة باسم الكتاب أو المؤلف أو الموضوع (مثال: الرحيق المختوم، ابن كثير، التجويد المصور)..." oninput="renderBooksCatalog()" />
+          <input id="catalogFilterInput" class="input" type="text" placeholder="تصفية سريعة داخل الفهرس باسم الكتاب أو المؤلف..." oninput="renderBooksCatalog()" />
         </div>
         <div class="chips" id="catalogCatChips"></div>
         <div id="booksCatalogGrid" class="grid"></div>
         <div id="booksCatalogPager" style="display:flex;justify-content:center;gap:10px;margin-top:14px;"></div>
-      </div>
-
-      <!-- Live Archive.org Book Reader -->
-      <div class="card">
-        <h2 class="section-title">📖 القارئ الحي لآلاف الكتب المصورة (Archive.org)</h2>
-        <p class="section-sub">ابحث باسم أي كتاب تراثي أو معاصر لتفتحه وتقرأه مباشرة داخل قارئ «منارة» المدمج.</p>
-        <div class="search-row">
-          <input id="bookSearchInput" class="input" type="text" placeholder="ابحث باسم أي كتاب أو مؤلف للقراءة المباشرة (مثال: الرحيق المختوم، قصص الأنبياء لابن كثير، المغني)..." onkeydown="if(event.key==='Enter') searchArchiveBooks()" />
-          <button class="btn btn-gold" onclick="searchArchiveBooks()">🔍 ابحث واقرأ الآن</button>
-        </div>
-        <div id="booksResults" class="grid"></div>
       </div>
     </section>
 
