@@ -1,8 +1,8 @@
 {
   "name": "manarah-app",
-  "version": "9.0.2",
+  "version": "9.0.3",
   "private": true,
-  "description": "تطبيق منارة v9.0.2 — محرك بحث حي شامل باسم منارة + قارئ كتب وPDF مدمج + تحديث تلقائي OTA",
+  "description": "تطبيق منارة v9.0.3 — موسوعة السير الكبرى (أكثر من 3 ملايين كلمة من أمهات الكتب) + قارئ فصل بفصل + بحث حي باسم منارة",
   "dependencies": {
     "@capacitor/android": "^6.1.2",
     "@capacitor/app": "^6.0.1",

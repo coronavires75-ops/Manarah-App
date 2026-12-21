@@ -952,35 +952,36 @@
       </div>
     </section>
 
-    <!-- 6. ALL 25 PROPHETS + SAHABA + BATTLES + SCHOLARS MASSIVE ENCYCLOPEDIA -->
+    <!-- 6. MASSIVE CLASSICAL SEERAH & PROPHETS ENCYCLOPEDIA (MULTI-MILLION WORDS — SINGLE CLEAN VIEW) -->
     <section id="tab-stories" class="tab-section">
       <div class="card">
-        <h2 class="section-title">🌟 الموسوعة الكبرى: الأنبياء الـ 25 والصحابة والغزوات والأئمة (70 سيرة كاملة + توسّع غير محدود)</h2>
-        <p class="section-sub">تضم كل الأنبياء الـ 25 بالترتيب، 24 صحابياً وأم مؤمنين، 9 غزوات ومعارك فاصلة، و12 من الأئمة والعلماء — وبمجرد فتح أي سيرة يُحمَّل نصها التاريخي والموسوعي الكامل بلا أي قص ويُحفظ أوفلاين على جهازك.</p>
-        <div class="fed-box" style="margin-bottom:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <div>
-              <strong style="color:var(--gold);font-size:0.93rem;">📚 مكتبة القصص والسير الموسّعة أوفلاين (IndexedDB)</strong>
-              <div class="meta" id="uncutCacheStats">جاري فحص المخزون المحفوظ على جهازك...</div>
-            </div>
-            <button type="button" class="btn btn-gold btn-sm" id="downloadAllStoriesBtn" onclick="downloadAllUncutStoriesOffline()">📥 تحميل الموسوعة الكاملة أوفلاين (مئات الآلاف من الكلمات)</button>
+        <h2 class="section-title">📚 موسوعة السير والتاريخ الكبرى (أكثر من 3 ملايين كلمة من أمهات الكتب)</h2>
+        <p class="section-sub">تصفح كل الأنبياء والصحابة والغزوات، أو افتح أمهات كتب السيرة والتراجم الكاملة (قصص الأنبياء، السيرة النبوية لابن هشام، البداية والنهاية، سير أعلام النبلاء، الإصابة، الطبقات الكبرى) فصلاً فصلاً داخل «منارة» مع الحفظ أوفلاين.</p>
+
+        <!-- Classical Multi-Million-Word Seerah Books Shelf -->
+        <div class="fed-box" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <strong style="color:var(--gold);font-size:0.95rem;">🏛️ أمهات كتب السير والتراجم الكاملة (تُقرأ فصلاً فصلاً داخل التطبيق):</strong>
+            <span class="badge" id="uncutCacheStats">جاري فحص المخزون أوفلاين...</span>
           </div>
-          <div id="downloadAllProgressWrap" style="display:none;margin-top:8px;">
-            <div class="progress-track"><div id="downloadAllProgressFill" class="progress-fill" style="width:0%;"></div></div>
-            <div class="meta" id="downloadAllProgressText"></div>
-          </div>
+          <div class="book-sections-grid" id="classicalSeerahBooksGrid" style="margin:6px 0 8px;"></div>
+          <div id="classicalBookBrowser" style="display:none;margin-top:10px;padding-top:10px;border-top:1.5px dashed var(--border);"></div>
         </div>
+
+        <!-- Unified Search inside All Seerah Books & 70 Profiles -->
         <div class="search-row">
-          <input id="customStoryInput" class="input" type="text" placeholder="اكتب اسم أي نبي أو صحابي أو عالم أو غزوة للبحث أو قراءة سيرته الكاملة بلا قص..." onkeydown="if(event.key==='Enter') generateCustomStory()" oninput="renderStories(currentStoryFilter)" />
-          <button class="btn btn-gold" onclick="generateCustomStory()">📖 اقرأ سيرته كاملة</button>
+          <input id="customStoryInput" class="input" type="text" placeholder="ابحث عن أي نبي أو صحابي أو غزوة في كل كتب السيرة (مثال: موسى، عمر بن الخطاب، غزوة بدر، صلاح الدين)..." onkeydown="if(event.key==='Enter') generateCustomStory()" oninput="renderStories(currentStoryFilter)" />
+          <button class="btn btn-gold" onclick="generateCustomStory()">🔍 ابحث في كل كتب السير</button>
         </div>
+
         <div class="chips" id="storyCatChips">
           <button class="chip active" onclick="filterStories('أنبياء', this)">🌟 كل الأنبياء الـ 25</button>
-          <button class="chip" onclick="filterStories('all', this)">📚 الكل (70 سيرة)</button>
           <button class="chip" onclick="filterStories('صحابة', this)">🛡️ الصحابة (24)</button>
           <button class="chip" onclick="filterStories('غزوات', this)">⚔️ الغزوات والفتوحات (9)</button>
           <button class="chip" onclick="filterStories('علماء وقادة', this)">🏛️ الأئمة والقادة (12)</button>
+          <button class="chip" onclick="filterStories('all', this)">📚 الكل (70)</button>
         </div>
+
         <div id="storiesGrid" class="grid"></div>
       </div>
     </section>

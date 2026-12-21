@@ -1500,6 +1500,296 @@ function formatUncutTextHtml(artTitle, text, wordsCount) {
   ).join('');
 }
 
+/* =================== CLASSICAL MULTI-MILLION-WORD SEERAH ENGINE (WIKISOURCE FULL BOOKS + IDB CACHE) =================== */
+const CLASSICAL_SEERAH_BOOKS = [
+  {
+    id: 'qisas_ibn_kathir',
+    title: 'قصص الأنبياء — ابن كثير',
+    ico: '🌟',
+    sub: 'الكتاب الكامل مفصّلاً لكل الأنبياء',
+    prefixes: ['قصص الأنبياء/', 'قصص الأنبياء (ابن كثير)/'],
+    searchTerm: 'قصص الأنبياء'
+  },
+  {
+    id: 'seerah_ibn_hisham',
+    title: 'السيرة النبوية — ابن هشام',
+    ico: '🕌',
+    sub: 'أشهر وأجمع كتاب في السيرة النبوية',
+    prefixes: ['السيرة النبوية لابن هشام/', 'سيرة ابن هشام/'],
+    searchTerm: 'السيرة النبوية لابن هشام'
+  },
+  {
+    id: 'bidaya_nihaya',
+    title: 'البداية والنهاية — ابن كثير',
+    ico: '📜',
+    sub: 'موسوعة التاريخ والأنبياء والفتوحات',
+    prefixes: ['البداية والنهاية/'],
+    searchTerm: 'البداية والنهاية'
+  },
+  {
+    id: 'siyar_dhahabi',
+    title: 'سير أعلام النبلاء — الذهبي',
+    ico: '🏛️',
+    sub: 'أضخم موسوعة تراجم (ملايين الكلمات)',
+    prefixes: ['سير أعلام النبلاء/'],
+    searchTerm: 'سير أعلام النبلاء'
+  },
+  {
+    id: 'isaba_ibn_hajar',
+    title: 'الإصابة في تمييز الصحابة',
+    ico: '🛡️',
+    sub: 'تراجم الصحابة الكاملة لابن حجر',
+    prefixes: ['الإصابة في تمييز الصحابة/'],
+    searchTerm: 'الإصابة في تمييز الصحابة'
+  },
+  {
+    id: 'tabaqat_ibn_saad',
+    title: 'الطبقات الكبرى — ابن سعد',
+    ico: '📚',
+    sub: 'سيرة النبي ﷺ وطبقات الصحابة',
+    prefixes: ['الطبقات الكبرى/'],
+    searchTerm: 'الطبقات الكبرى'
+  }
+];
+
+let activeClassicalBook = null;
+let activeClassicalChapters = [];
+let activeClassicalContinue = '';
+let activeClassicalChapterIdx = -1;
+
+async function wsApiJson(params) {
+  const qs = Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  const url = `https://ar.wikisource.org/w/api.php?${qs}&format=json&origin=*`;
+  const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+  if (H) {
+    try {
+      const r = await H.request({ url, method: 'GET', headers: { Accept: 'application/json' }, connectTimeout: 12000, readTimeout: 15000 });
+      if (r && r.status < 400 && r.data) return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+    } catch (e) {}
+  }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('ws_http_' + res.status);
+  return await res.json();
+}
+
+async function fetchWikisourceChapterExact(exactTitle) {
+  const cacheKey = 'ws_' + exactTitle;
+  const cached = await getCachedUncutStory(cacheKey);
+  if (cached && cached.extract) return cached;
+
+  // Try extracts first (clean plain text)
+  let text = '';
+  try {
+    const d = await wsApiJson({ action: 'query', prop: 'extracts', explaintext: '1', titles: exactTitle });
+    const page = d && d.query && d.query.pages ? Object.values(d.query.pages)[0] : null;
+    if (page && page.extract && page.extract.trim().length > 40) text = page.extract.trim();
+  } catch (e) {}
+
+  // Fallback to parsed HTML -> clean paragraphs if extracts is empty
+  if (!text) {
+    const d = await wsApiJson({ action: 'parse', page: exactTitle, prop: 'text' });
+    const rawHtml = d && d.parse && d.parse.text ? d.parse.text['*'] : '';
+    if (rawHtml) {
+      const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+      doc.querySelectorAll('script,style,.mw-editsection,.navbox,table.toc,.header_notes,.ws-noexport').forEach(e => e.remove());
+      const parts = [];
+      doc.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,dd').forEach(el => {
+        const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (t.length > 8) parts.push(/^H[1-4]$/.test(el.tagName) ? `== ${t} ==` : t);
+      });
+      text = parts.join('\n\n') || (doc.body.textContent || '').trim();
+    }
+  }
+  if (!text || text.length < 25) return null;
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const obj = { id: cacheKey, title: exactTitle, extract: text, words };
+  await saveCachedUncutStory(cacheKey, obj);
+  return obj;
+}
+
+function renderClassicalSeerahBooksShelf() {
+  const grid = document.getElementById('classicalSeerahBooksGrid');
+  if (!grid) return;
+  grid.innerHTML = CLASSICAL_SEERAH_BOOKS.map(b => `
+    <div class="book-sec-card ${activeClassicalBook && activeClassicalBook.id === b.id ? 'active' : ''}" onclick="openClassicalSeerahBook('${b.id}')">
+      <div class="sec-top">
+        <span class="sec-ico">${b.ico}</span>
+        <span class="badge">موسوعة كاملة</span>
+      </div>
+      <div class="sec-title">${b.title}</div>
+      <div class="sec-sub">${b.sub}</div>
+    </div>
+  `).join('');
+}
+
+window.openClassicalSeerahBook = async function(bookId, loadMore = false) {
+  const book = CLASSICAL_SEERAH_BOOKS.find(b => b.id === bookId);
+  if (!book) return;
+  const box = document.getElementById('classicalBookBrowser');
+  if (!box) return;
+  box.style.display = 'block';
+
+  if (!loadMore) {
+    activeClassicalBook = book;
+    activeClassicalChapters = [];
+    activeClassicalContinue = '';
+    renderClassicalSeerahBooksShelf();
+    box.innerHTML = `<div class="loader">⏳ جاري جلب فهرس فصول «${book.title}» الكاملة...</div>`;
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  try {
+    let foundPrefix = book._activePrefix || '';
+    let pages = [];
+    let nextCont = '';
+
+    const prefixesToTry = foundPrefix ? [foundPrefix] : book.prefixes;
+    for (const pref of prefixesToTry) {
+      const params = { action: 'query', list: 'allpages', apprefix: pref, aplimit: '100' };
+      if (loadMore && activeClassicalContinue) params.apcontinue = activeClassicalContinue;
+      const d = await wsApiJson(params);
+      const list = (d && d.query && d.query.allpages) ? d.query.allpages : [];
+      if (list.length) {
+        book._activePrefix = pref;
+        pages = list.map(p => p.title);
+        nextCont = (d && d.continue && d.continue.apcontinue) ? d.continue.apcontinue : '';
+        break;
+      }
+    }
+
+    // Fallback to search if prefix list is empty
+    if (!pages.length && !loadMore) {
+      const d = await wsApiJson({ action: 'query', list: 'search', srsearch: `intitle:"${book.searchTerm}"`, srlimit: '50' });
+      pages = ((d && d.query && d.query.search) || []).map(x => x.title);
+    }
+
+    if (!pages.length && !activeClassicalChapters.length) {
+      box.innerHTML = `<div class="loader">⚠️ تعذّر جلب فهرس «${book.title}» حالياً — تأكد من اتصال الإنترنت.</div>`;
+      return;
+    }
+
+    activeClassicalChapters = activeClassicalChapters.concat(pages);
+    activeClassicalContinue = nextCont;
+    renderClassicalBookChaptersList();
+  } catch (e) {
+    box.innerHTML = `<div class="loader">⚠️ تعذّر الاتصال لجلب فصول «${book.title}» — تحقق من الإنترنت وأعد المحاولة.</div>`;
+  }
+};
+
+function renderClassicalBookChaptersList() {
+  const box = document.getElementById('classicalBookBrowser');
+  const book = activeClassicalBook;
+  if (!box || !book) return;
+  const filterInp = document.getElementById('classicalChapterFilterInp');
+  const q = normalizeAr(filterInp ? filterInp.value : '');
+  const list = q
+    ? activeClassicalChapters.map((t, i) => ({ t, i })).filter(x => normalizeAr(x.t).includes(q))
+    : activeClassicalChapters.map((t, i) => ({ t, i }));
+
+  const pref = book._activePrefix || '';
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+      <strong style="color:var(--gold);">${book.ico} ${book.title} (${activeClassicalChapters.length} فصلاً${activeClassicalContinue ? '+' : ''})</strong>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm btn-gold" id="dlBookOfflineBtn" onclick="downloadClassicalBookBatchOffline()">📥 حفظ الفصول أوفلاين</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('classicalBookBrowser').style.display='none';activeClassicalBook=null;renderClassicalSeerahBooksShelf();">✕ إغلاق</button>
+      </div>
+    </div>
+    <div id="dlBookProgressWrap" style="display:none;margin-bottom:8px;">
+      <div class="progress-track"><div id="dlBookProgressFill" class="progress-fill" style="width:0%;"></div></div>
+      <div class="meta" id="dlBookProgressText"></div>
+    </div>
+    <div class="search-row" style="margin-bottom:8px;">
+      <input id="classicalChapterFilterInp" class="input" type="text" value="${(filterInp && filterInp.value || '').replace(/"/g, '&quot;')}" placeholder="ابحث داخل فصول ${book.title} (مثال: بدر، عمر، موسى، يوسف)..." oninput="renderClassicalBookChaptersList()" />
+    </div>
+    <div style="max-height:310px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;padding:2px;">
+      ${list.slice(0, 120).map(({ t, i }) => {
+        const shortName = pref && t.startsWith(pref) ? t.slice(pref.length) : t;
+        return `<button type="button" class="chip" style="text-align:right;white-space:normal;border-radius:10px;padding:8px 10px;" onclick="openClassicalChapterReader(${i})">📖 ${shortName || t}</button>`;
+      }).join('') || '<div class="meta">لا يوجد فصل مطابق لهذا البحث.</div>'}
+    </div>
+    ${activeClassicalContinue ? `<div style="text-align:center;margin-top:10px;"><button type="button" class="btn btn-sm btn-outline" onclick="openClassicalSeerahBook('${book.id}', true)">➕ تحميل 100 فصل إضافي من الكتاب</button></div>` : ''}
+  `;
+}
+
+window.openClassicalChapterReader = async function(idx, customTitleList) {
+  const list = customTitleList || activeClassicalChapters;
+  const exactTitle = list[idx];
+  if (!exactTitle) return;
+  activeClassicalChapterIdx = idx;
+
+  const shortTitle = exactTitle.includes('/') ? exactTitle.split('/').slice(1).join(' — ') : exactTitle;
+  document.getElementById('modalTitle').textContent = '📖 ' + shortTitle;
+  document.getElementById('modalToolbar').style.display = 'flex';
+  const body = document.getElementById('modalBody');
+  body.innerHTML = '<div class="loader">⏳ جاري تحميل النص الكامل للفصل داخل قارئ «منارة»...</div>';
+  openModal('readerModal');
+
+  try {
+    const ch = await fetchWikisourceChapterExact(exactTitle);
+    if (!ch) {
+      body.innerHTML = '<div class="loader">⚠️ هذا العنوان عبارة عن صفحة فهرس — اختر فصلاً آخر من القائمة.</div>';
+      return;
+    }
+    const navBar = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed var(--border);">
+        <span class="badge">📊 ${ch.words.toLocaleString('ar-EG')} كلمة • محفوظ أوفلاين</span>
+        <div style="display:flex;gap:6px;">
+          ${idx > 0 ? `<button type="button" class="btn btn-sm btn-outline" onclick="openClassicalChapterReader(${idx - 1})">➡️ الفصل السابق</button>` : ''}
+          ${idx + 1 < list.length ? `<button type="button" class="btn btn-sm btn-gold" onclick="openClassicalChapterReader(${idx + 1})">الفصل التالي ⬅️</button>` : ''}
+        </div>
+      </div>`;
+    const paras = ch.extract.split(/\n+/).filter(p => p.trim().length > 2);
+    body.innerHTML = navBar +
+      paras.map(p => p.startsWith('==')
+        ? `<h4 class="chapter-title">${p.replace(/=+/g, '').trim()}</h4>`
+        : `<p class="story-para" style="font-size:${readerFontSize}px;">${p}</p>`
+      ).join('') +
+      `<div style="margin-top:16px;padding-top:12px;border-top:1px dashed var(--border);display:flex;justify-content:space-between;gap:8px;">
+        ${idx > 0 ? `<button type="button" class="btn btn-sm btn-outline" onclick="openClassicalChapterReader(${idx - 1})">➡️ الفصل السابق</button>` : '<span></span>'}
+        ${idx + 1 < list.length ? `<button type="button" class="btn btn-sm btn-gold" onclick="openClassicalChapterReader(${idx + 1})">الفصل التالي ⬅️</button>` : '<span></span>'}
+      </div>`;
+    body.scrollTop = 0;
+    document.getElementById('modalSaveBtn').onclick = () => saveItem('فصل سيرة', shortTitle, ch.extract.slice(0, 15000));
+  } catch (e) {
+    body.innerHTML = '<div class="loader">⚠️ تعذّر تحميل الفصل حالياً — تأكد من اتصال الإنترنت.</div>';
+  }
+};
+
+window.downloadClassicalBookBatchOffline = async function() {
+  if (!navigator.onLine) return alert('⚠️ يلزم اتصال بالإنترنت (يفضّل Wi-Fi) لتحميل فصول الكتاب أوفلاين.');
+  const btn = document.getElementById('dlBookOfflineBtn');
+  const wrap = document.getElementById('dlBookProgressWrap');
+  const fill = document.getElementById('dlBookProgressFill');
+  const txt = document.getElementById('dlBookProgressText');
+  const targets = activeClassicalChapters.slice(0, 80);
+  if (!targets.length) return;
+  if (btn) btn.disabled = true;
+  if (wrap) wrap.style.display = 'block';
+  let done = 0, wordsSum = 0;
+  // Fetch in batches of 4 for fast download
+  for (let i = 0; i < targets.length; i += 4) {
+    const batch = targets.slice(i, i + 4);
+    const res = await Promise.allSettled(batch.map(t => fetchWikisourceChapterExact(t)));
+    res.forEach(r => { if (r.status === 'fulfilled' && r.value) wordsSum += (r.value.words || 0); });
+    done += batch.length;
+    const pct = Math.round((done / targets.length) * 100);
+    if (fill) fill.style.width = pct + '%';
+    if (txt) txt.textContent = `⏳ تم حفظ ${done} من ${targets.length} فصلاً أوفلاين (${pct}%) • ~${wordsSum.toLocaleString('ar-EG')} كلمة`;
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '✅ تم الحفظ أوفلاين'; }
+  if (txt) txt.textContent = `🎉 تم حفظ ${done} فصلاً (~${wordsSum.toLocaleString('ar-EG')} كلمة) للقراءة بدون نت!`;
+  updateUncutCacheStatsUI();
+};
+
+async function searchClassicalChaptersForTopic(topicName) {
+  const clean = topicName.replace(/^\d+\.\s*/, '').replace(/نبي الله\s*|خاتم الأنبياء والمرسلين\s*|عليه السلام|رضي الله عنه[ما]*|رحمه الله|ﷺ/g, '').replace(/\(.*?\)/g, '').trim();
+  const q = `"${clean}" (قصص الأنبياء OR السيرة النبوية OR البداية والنهاية OR سير أعلام النبلاء OR الإصابة OR الطبقات الكبرى)`;
+  const d = await wsApiJson({ action: 'query', list: 'search', srsearch: q, srlimit: '25' });
+  return ((d && d.query && d.query.search) || []).map(x => x.title);
+}
+
+/* ---- Single Clean Unified Story Reader (ZERO "Two Pages" Duplication!) ---- */
 async function openStoryReader(id) {
   const baseStories = (typeof STORIES_DB !== 'undefined') ? STORIES_DB : [];
   const custom = JSON.parse(localStorage.getItem('manarah_custom_stories') || '[]');
@@ -1512,7 +1802,7 @@ async function openStoryReader(id) {
   if (s.meta) {
     metaHtml = `
       <div class="prophet-meta-card">
-        <div style="font-weight:800;color:var(--gold);font-size:0.96rem;">📋 بطاقة التعريف الكاملة — ${s.title}</div>
+        <div style="font-weight:800;color:var(--gold);font-size:0.96rem;">📋 بطاقة التعريف — ${s.title}</div>
         <div class="prophet-meta-grid">
           <div class="prophet-meta-item"><b>🏷️ اللقب والصفة</b>${s.meta.nick}</div>
           <div class="prophet-meta-item"><b>📍 القوم / المكان</b>${s.meta.people}</div>
@@ -1521,103 +1811,64 @@ async function openStoryReader(id) {
           <div class="prophet-meta-item"><b>✨ أبرز الآيات والأحداث</b>${s.meta.miracles}</div>
           <div class="prophet-meta-item"><b>🌳 النسب / القيادة</b>${s.meta.lineage}</div>
         </div>
-        <div class="prophet-meta-item" style="margin-top:8px;"><b>💡 أبرز الدروس والعبر المستفادة</b>${s.meta.lessons}</div>
+        <div class="prophet-meta-item" style="margin-top:8px;"><b>💡 أبرز الدروس والعبر</b>${s.meta.lessons}</div>
       </div>`;
   }
 
   document.getElementById('modalTitle').textContent = s.title;
   document.getElementById('modalToolbar').style.display = 'flex';
-  document.getElementById('modalBody').innerHTML =
+  const body = document.getElementById('modalBody');
+  body.innerHTML =
     metaHtml +
-    s.chapters.map(c =>
-      `<h4 class="chapter-title">${c.h}</h4><p class="story-para" style="font-size:${readerFontSize}px;">${c.p}</p>`
-    ).join('') +
-    `<div id="uncutBiographyContainer" style="margin-top:16px;padding-top:12px;border-top:1.5px dashed var(--border);">
-      <div class="loader">⏳ جاري تحميل التوسّع التاريخي والموسوعي الكامل بلا قص...</div>
-    </div>`;
+    `<div id="storyClassicalChaptersBox" class="fed-box" style="margin-bottom:14px;">
+       <div class="meta">⏳ جاري جلب الفصول الكاملة من أمهات كتب السيرة (قصص الأنبياء، ابن هشام، البداية والنهاية، سير أعلام النبلاء)...</div>
+     </div>` +
+    `<div id="storyMainBody">${s.chapters.map(c => `<h4 class="chapter-title">${c.h}</h4><p class="story-para" style="font-size:${readerFontSize}px;">${c.p}</p>`).join('')}</div>`;
 
   document.getElementById('modalSaveBtn').onclick = () => {
-    const metaTxt = s.meta ? `اللقب: ${s.meta.nick}\nالمكان: ${s.meta.people}\nالمعجزات: ${s.meta.miracles}\n\n` : '';
-    const extraTxt = (document.getElementById('uncutBiographyContainer') && document.getElementById('uncutBiographyContainer').innerText) || '';
-    saveItem('سيرة وقصة', s.title, (metaTxt + s.chapters.map(c => c.h + '\n' + c.p).join('\n\n') + '\n\n' + extraTxt).slice(0, 15000));
+    const mainTxt = (document.getElementById('storyMainBody') && document.getElementById('storyMainBody').innerText) || '';
+    saveItem('سيرة وقصة', s.title, mainTxt.slice(0, 15000));
   };
   openModal('readerModal');
+  body.scrollTop = 0;
 
-  // Auto-load Uncut Full Text from IndexedDB cache first, or fetch live & cache permanently!
-  const box = document.getElementById('uncutBiographyContainer');
+  // 1) Replace short summary cleanly with cached/live full article (single page, never stacked twice!)
+  const mainEl = document.getElementById('storyMainBody');
   const cached = await getCachedUncutStory(s.id);
-  if (cached && cached.extract) {
-    if (box) box.innerHTML = formatUncutTextHtml(cached.title, cached.extract, cached.words || cached.extract.split(/\s+/).length);
-    return;
+  if (cached && cached.extract && cached.words > 350 && mainEl) {
+    mainEl.innerHTML = formatUncutTextHtml(cached.title, cached.extract, cached.words);
+  } else if (navigator.onLine) {
+    fetchInAppWikiFullArticle(wikiQuery).then(async art => {
+      if (art && art.extract) {
+        const w = art.extract.trim().split(/\s+/).length;
+        await saveCachedUncutStory(s.id, { id: s.id, title: art.title, extract: art.extract, words: w });
+        const curMain = document.getElementById('storyMainBody');
+        if (curMain && w > 350) curMain.innerHTML = formatUncutTextHtml(art.title, art.extract, w);
+      }
+    }).catch(() => {});
   }
-  if (!navigator.onLine) {
-    if (box) box.innerHTML = '<div class="meta" style="text-align:center;">ℹ️ أنت في وضع عدم الاتصال — افتح هذه السيرة مرة واحدة بالنت (أو اضغط «تحميل الموسوعة الكاملة أوفلاين») لحفظ كامل نصها الموسّع على جهازك.</div>';
-    return;
+
+  // 2) Load ALL matching full classical chapters from Ibn Kathir / Ibn Hisham / Dhahabi!
+  const chBox = document.getElementById('storyClassicalChaptersBox');
+  if (chBox && navigator.onLine) {
+    searchClassicalChaptersForTopic(s.title).then(titles => {
+      if (!titles.length) { chBox.style.display = 'none'; return; }
+      activeClassicalChapters = titles;
+      chBox.innerHTML = `
+        <strong style="color:var(--gold);display:block;margin-bottom:6px;">📚 فصول السيرة المطوّلة في أمهات الكتب (${titles.length} فصلاً كاملاً — اضغط للقراءة):</strong>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:190px;overflow-y:auto;">
+          ${titles.map((t, i) => `<button type="button" class="chip" style="white-space:normal;text-align:right;border-radius:10px;" onclick="openClassicalChapterReader(${i})">📖 ${t.replace(/\//g, ' — ')}</button>`).join('')}
+        </div>`;
+    }).catch(() => { if (chBox) chBox.style.display = 'none'; });
+  } else if (chBox) {
+    chBox.style.display = 'none';
   }
-  await loadUncutBiographyIntoReader(wikiQuery, s.title, s.id);
 }
 
-async function loadUncutBiographyIntoReader(query, title, storyId) {
-  const box = document.getElementById('uncutBiographyContainer');
-  if (!box) return;
-  try {
-    let art = await fetchInAppWikiFullArticle(query);
-    if (!art) art = await fetchWikisourceText(query);
-    if (!art) {
-      box.innerHTML = '<div class="meta" style="text-align:center;">✅ هذه كامل الفصول المتاحة حالياً.</div>';
-      return;
-    }
-    const words = art.extract.trim().split(/\s+/).length;
-    if (storyId) {
-      await saveCachedUncutStory(storyId, { id: storyId, title: art.title, extract: art.extract, words });
-    }
-    box.innerHTML = formatUncutTextHtml(art.title, art.extract, words);
-  } catch (e) {
-    box.innerHTML = '<div class="meta" style="text-align:center;">⚠️ تعذّر جلب التوسّع الإضافي الآن — تأكد من اتصال الإنترنت.</div>';
-  }
-}
-
-window.downloadAllUncutStoriesOffline = async function() {
-  if (!navigator.onLine) return alert('⚠️ تحتاج لاتصال بالإنترنت (يفضّل Wi-Fi) لتحميل الموسوعة الكاملة وحفظها أوفلاين.');
-  const btn = document.getElementById('downloadAllStoriesBtn');
-  const wrap = document.getElementById('downloadAllProgressWrap');
-  const fill = document.getElementById('downloadAllProgressFill');
-  const txt = document.getElementById('downloadAllProgressText');
-  const stories = (typeof STORIES_DB !== 'undefined') ? STORIES_DB : [];
-  if (!stories.length) return;
-
-  btn.disabled = true;
-  wrap.style.display = 'block';
-  let done = 0, totalWords = 0;
-
-  for (const s of stories) {
-    const existing = await getCachedUncutStory(s.id);
-    if (existing && existing.extract) {
-      totalWords += existing.words || existing.extract.split(/\s+/).length;
-    } else {
-      try {
-        const q = getStoryWikiQuery(s);
-        let art = await fetchInAppWikiFullArticle(q);
-        if (!art) art = await fetchWikisourceText(q);
-        if (art && art.extract) {
-          const w = art.extract.trim().split(/\s+/).length;
-          totalWords += w;
-          await saveCachedUncutStory(s.id, { id: s.id, title: art.title, extract: art.extract, words: w });
-        }
-      } catch (e) {}
-    }
-    done++;
-    const pct = Math.round((done / stories.length) * 100);
-    fill.style.width = pct + '%';
-    txt.textContent = `⏳ تم حفظ ${done} من ${stories.length} سيرة كاملة (${pct}%) • إجمالي الكلمات المحفوظة: ~${totalWords.toLocaleString('ar-EG')} كلمة`;
-  }
-  btn.disabled = false;
-  btn.textContent = '✅ الموسوعة الكاملة محفوظة أوفلاين!';
-  txt.textContent = `🎉 اكتمل التحميل! تم تخزين ${done} سيرة كاملة (~${totalWords.toLocaleString('ar-EG')} كلمة) على جهازك للعمل بدون نت.`;
-  updateUncutCacheStatsUI();
-};
-
-setTimeout(() => { if (typeof updateUncutCacheStatsUI === 'function') updateUncutCacheStatsUI(); }, 2200);
+setTimeout(() => {
+  renderClassicalSeerahBooksShelf();
+  if (typeof updateUncutCacheStatsUI === 'function') updateUncutCacheStatsUI();
+}, 800);
 
 function changeReaderFont(delta) {
   readerFontSize = Math.min(30, Math.max(15, readerFontSize + delta));
@@ -1635,57 +1886,46 @@ async function generateCustomStory() {
   const custom = JSON.parse(localStorage.getItem('manarah_custom_stories') || '[]');
   const all = [...custom, ...baseStories];
 
-  // 1. Check local 25+ stories & saved custom stories first
   const localMatch = all.find(s => normalizeAr(s.title).includes(qNorm) || normalizeAr(s.sub).includes(qNorm));
   if (localMatch) {
     openStoryReader(localMatch.id);
     return;
   }
 
-  // 2. Fetch full Arabic biography live inside Manarah's reader modal (ZERO leaving the app!)
-  document.getElementById('modalTitle').textContent = '🛡️ سيرة وترجمة: ' + name;
+  document.getElementById('modalTitle').textContent = '📚 نتائج السيرة في أمهات الكتب: ' + name;
   document.getElementById('modalToolbar').style.display = 'flex';
-  document.getElementById('modalBody').innerHTML = '<div class="loader">⏳ جاري جلب السيرة الكاملة داخل قارئ «منارة»...</div>';
+  const body = document.getElementById('modalBody');
+  body.innerHTML = '<div class="loader">⏳ جاري البحث في أمهات كتب السيرة والتراجم (البداية والنهاية، سير أعلام النبلاء، ابن هشام، قصص الأنبياء)...</div>';
   openModal('readerModal');
 
   try {
-    const art = await fetchInAppWikiFullArticle(name);
-    if (!art) {
-      document.getElementById('modalBody').innerHTML = '<div class="loader">⚠️ لم يُعثر على سيرة مطابقة — جرّب كتابة الاسم بشكل أوضح (مثال: خالد بن الوليد، الإمام مالك، غزوة بدر).</div>';
-      return;
-    }
-    const paras = art.extract.split(/\n+/).filter(p => p.trim().length > 2);
-    document.getElementById('modalTitle').textContent = '🛡️ ' + art.title;
-    document.getElementById('modalBody').innerHTML =
-      `<div style="margin-bottom:10px;"><button class="btn btn-sm btn-gold" id="saveFetchedStoryBtn">💾 أضف هذه السيرة لمكتبة السير أوفلاين</button></div>` +
-      paras.map(p =>
-        p.startsWith('==')
-          ? `<h4 class="chapter-title">${p.replace(/=+/g, '').trim()}</h4>`
-          : `<p class="story-para" style="font-size:${readerFontSize}px;">${p}</p>`
-      ).join('');
+    const [titles, art] = await Promise.all([
+      searchClassicalChaptersForTopic(name).catch(() => []),
+      fetchInAppWikiFullArticle(name).catch(() => null)
+    ]);
 
-    const saveBtn = document.getElementById('saveFetchedStoryBtn');
-    if (saveBtn) {
-      saveBtn.onclick = () => {
-        const id = 'custom_' + Date.now();
-        const newStory = {
-          id,
-          cat: 'علماء وقادة',
-          title: art.title,
-          sub: 'سيرة محفوظة للقراءة بدون إنترنت داخل منارة',
-          chapters: [{ h: 'السيرة الكاملة', p: art.extract }]
-        };
-        const saved = JSON.parse(localStorage.getItem('manarah_custom_stories') || '[]');
-        saved.unshift(newStory);
-        localStorage.setItem('manarah_custom_stories', JSON.stringify(saved));
-        renderStories('أنبياء');
-        saveBtn.textContent = '✅ تم حفظ السيرة أوفلاين داخل التطبيق';
-        saveBtn.disabled = true;
-      };
+    let outHtml = '';
+    if (titles.length) {
+      activeClassicalChapters = titles;
+      outHtml += `
+        <div class="fed-box" style="margin-bottom:14px;">
+          <strong style="color:var(--gold);display:block;margin-bottom:8px;">🏛️ الفصول المطابقة في أمهات كتب السيرة (${titles.length} فصلاً كاملاً):</strong>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:240px;overflow-y:auto;">
+            ${titles.map((t, i) => `<button type="button" class="chip" style="white-space:normal;text-align:right;border-radius:10px;" onclick="openClassicalChapterReader(${i})">📖 ${t.replace(/\//g, ' — ')}</button>`).join('')}
+          </div>
+        </div>`;
     }
-    document.getElementById('modalSaveBtn').onclick = () => saveItem('سيرة وقصة', art.title, art.extract);
+    if (art && art.extract) {
+      const w = art.extract.trim().split(/\s+/).length;
+      outHtml += formatUncutTextHtml(art.title, art.extract, w);
+      document.getElementById('modalSaveBtn').onclick = () => saveItem('سيرة وقصة', art.title, art.extract.slice(0, 15000));
+    }
+    if (!outHtml) {
+      outHtml = '<div class="loader">⚠️ لم يُعثر على سيرة مطابقة — جرّب كتابة الاسم بشكل أوضح (مثال: خالد بن الوليد، معاوية، غزوة مؤتة).</div>';
+    }
+    body.innerHTML = outHtml;
   } catch (e) {
-    document.getElementById('modalBody').innerHTML = '<div class="loader">⚠️ تعذّر جلب السيرة حالياً — تأكد من اتصال الإنترنت.</div>';
+    body.innerHTML = '<div class="loader">⚠️ تعذّر البحث حالياً — تأكد من اتصال الإنترنت.</div>';
   }
 }
 
@@ -3178,29 +3418,6 @@ switchAzkarSub('sabah');
   css.textContent = 'a[href^="http"]{display:none!important}';
   document.head.append(css);
 
-  const tab = document.getElementById('tab-stories');
-  if (!tab || document.getElementById('siteImport')) return;
-  const label = document.createElement('label');
-  label.className = 'btn btn-gold';
-  label.textContent = '📥 إضافة محتوى المواقع (ملف JSON)';
-  const input = document.createElement('input');
-  input.type = 'file'; input.id = 'siteImport'; input.accept = '.json'; input.hidden = true;
-  label.append(input); tab.prepend(label);
-  const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  input.onchange = async () => {
-    try {
-      const rows = JSON.parse(await input.files[0].text()).map(r => ({
-        id: 'site_' + esc(r.title), cat: esc(r.category || 'أنبياء'), title: esc(r.title), sub: esc(r.source),
-        chapters: (r.chapters || [{ heading: r.title, text: r.text }]).map(c => ({ h: esc(c.heading), p: esc(c.text) }))
-      })).filter(r => r.title && r.chapters.every(c => c.p));
-      if (!rows.length) throw 0;
-      const ids = new Set(rows.map(r => r.id));
-      const old = JSON.parse(localStorage.getItem('manarah_custom_stories') || '[]').filter(r => !ids.has(r.id));
-      localStorage.setItem('manarah_custom_stories', JSON.stringify([...rows, ...old]));
-      renderStories(rows[0].cat);
-      alert('تمت الإضافة');
-    } catch (e) { alert('تعذّرت الإضافة: تأكد من شكل الملف أو أن حجمه ليس كبيراً'); }
-  };
 })();
 
 
