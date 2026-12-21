@@ -1,6 +1,6 @@
 {
   "appId": "com.mohamedbasem.manarah",
-  "appName": "منارة",
+  "appName": "\u0645\u0646\u0627\u0631\u0629",
   "webDir": "www",
   "server": {
     "androidScheme": "https",
@@ -31,6 +31,9 @@
       "smallIcon": "ic_launcher",
       "iconColor": "#C89B3C",
       "sound": "adhan.mp3"
+    },
+    "CapacitorHttp": {
+      "enabled": true
     }
   },
   "android": {

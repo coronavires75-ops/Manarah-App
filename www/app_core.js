@@ -336,6 +336,11 @@ async function searchArchiveBooks() {
     get(`https://ar.wikisource.org/w/api.php?action=query&list=search&srsearch=${E(q)}&srlimit=15&sroffset=${(pg - 1) * 15}&format=json&origin=*`)
       .then(d => d.query.search.map(x => ({ src: 'ويكي مصدر', id: x.title, title: x.title, by: '', lang: 'ara', open: `openWikiText('TITLE')` })))
   ];
+  const path = (o, p) => String(p || '').split('.').filter(Boolean).reduce((a, k) => (a == null ? a : a[k]), o);
+  (window.BOOK_SOURCES || []).filter(c => c.enabled).forEach(c => jobs.push(
+    get(c.url.replace('{q}', E(q)).replace('{page}', pg)).then(d => (path(d, c.list) || []).map(x => ({
+      src: c.name, id: String(path(x, c.id)), title: String(path(x, c.title) || ''), by: String(path(x, c.author) || ''), lang: 'ara',
+      open: `openSourceReader('${(c.reader || '').replace('{id}', encodeURIComponent(String(path(x, c.id))))}','TITLE')` })))));
   const res = await Promise.allSettled(jobs);
   const seen = new Set();
   const items = res.flatMap(r => r.status === 'fulfilled' ? r.value : []).filter(x => {
@@ -359,6 +364,19 @@ async function searchArchiveBooks() {
       <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب من المكتبة', '${escapeJs(x.title)}', '${escapeJs('المصدر: ' + x.src + (x.by ? ' — ' + x.by : ''))}')">🔖 حفظ</button>
     </div></div>`).join('') +
     `<div style="display:flex;gap:8px;justify-content:center;margin:12px 0">${pg > 1 ? '<button class="btn btn-sm btn-outline" onclick="bookPage(-1)">السابق</button>' : ''}<button class="btn btn-sm btn-gold" onclick="bookPage(1)">صفحة أخرى من الكتب</button></div>`;
+}
+
+/* مصادر كتب إضافية (بعد الاتفاق مع الموقع). كل مصدر:
+   { enabled:true, name:'اسم الموقع', url:'https://.../search?q={q}&page={page}', list:'data.items',
+     id:'id', title:'title', author:'author', reader:'https://.../read/{id}' }  */
+window.BOOK_SOURCES = window.BOOK_SOURCES || [];
+
+function openSourceReader(url, title) {
+  if (!/^https:\/\//.test(url)) return;
+  document.getElementById('modalTitle').textContent = '📖 ' + title;
+  document.getElementById('modalToolbar').style.display = 'none';
+  document.getElementById('modalBody').innerHTML = `<iframe src="${url.replace(/"/g, '')}" style="width:100%;height:72vh;border:0;border-radius:12px;background:#fff"></iframe>`;
+  openModal('readerModal');
 }
 
 function openGoogleBook(id, title) {
@@ -2965,4 +2983,84 @@ switchAzkarSub('sabah');
   tab.prepend(wrap);
   const inp = document.getElementById('bookSearchInput');
   if (inp) inp.addEventListener('input', () => { window.__bp = 1; });
+})();
+
+/* ===== مكتبات المواقع المدمجة (تُعرض داخل التطبيق) ===== */
+window.EMBED_SITES = window.EMBED_SITES || [
+  ['المكتبة الشاملة', 'https://shamela.ws/'], ['المكتبة الوقفية', 'https://waqfeya.net/'],
+  ['إسلام ويب', 'https://www.islamweb.net/'], ['دار الإسلام', 'https://islamhouse.com/ar/'],
+  ['طريق الإسلام', 'https://ar.islamway.net/'], ['شبكة الألوكة', 'https://www.alukah.net/'],
+  ['الدرر السنية', 'https://dorar.net/'], ['مؤسسة هنداوي', 'https://www.hindawi.org/'],
+  ['نور بوك', 'https://www.noor-book.com/'], ['كتبي', 'https://www.kotobati.com/']
+];
+
+const siteHist = [];
+
+async function siteFetch(url) {
+  const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+  if (H) { const r = await H.request({ url, method: 'GET', headers: { Accept: 'text/html' } }); if (r.status >= 400) throw 0; return typeof r.data === 'string' ? r.data : ''; }
+  const r = await fetch(url); if (!r.ok) throw 0; return r.text();
+}
+
+function siteToHtml(html, base) {
+  const allowed = new Set(window.EMBED_SITES.map(x => new URL(x[1]).hostname.replace(/^www\./, '')));
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script,style,nav,header,footer,aside,form,iframe,noscript,svg,button,select,input,img,video,audio').forEach(e => e.remove());
+  const root = doc.querySelector('main,article,#content,.content,#main') || doc.body;
+  const E = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const walk = n => {
+    if (n.nodeType === 3) return E(n.textContent.replace(/\s+/g, ' '));
+    if (n.nodeType !== 1) return '';
+    const inner = Array.from(n.childNodes).map(walk).join('');
+    const tag = n.tagName.toLowerCase();
+    if (tag === 'a') {
+      let u; try { u = new URL(n.getAttribute('href'), base); } catch (e) { return inner; }
+      return /^https:$/.test(u.protocol) && allowed.has(u.hostname.replace(/^www\./, '')) && inner.trim()
+        ? `<span class="lnk" data-href="${u.href.replace(/"/g, '')}" style="color:var(--gold);cursor:pointer;text-decoration:underline">${inner}</span>` : inner;
+    }
+    if (/^h[1-4]$/.test(tag)) return inner.trim() ? `<h4 class="chapter-title">${inner}</h4>` : '';
+    if (/^(p|li|div|tr|blockquote|section|br)$/.test(tag)) return inner.trim() ? `<p class="story-para">${inner}</p>` : (tag === 'br' ? '<br>' : '');
+    return inner;
+  };
+  return walk(root).slice(0, 250000);
+}
+
+async function openEmbeddedSite(url, name) {
+  if (!/^https:\/\//.test(url)) return;
+  if (name) siteHist.length = 0;
+  siteHist.push(url);
+  document.getElementById('modalTitle').textContent = '📚 ' + (name || 'قراءة');
+  document.getElementById('modalToolbar').style.display = 'none';
+  const body = document.getElementById('modalBody');
+  body.innerHTML = '<div class="loader">⏳ جاري التحميل...</div>';
+  openModal('readerModal');
+  try {
+    const html = siteToHtml(await siteFetch(url), url);
+    if (html.replace(/<[^>]+>/g, '').trim().length < 40) throw 0;
+    body.innerHTML = (siteHist.length > 1 ? '<button type="button" class="btn btn-sm btn-outline" id="siteBack">↩ رجوع</button>' : '') + html;
+    const back = document.getElementById('siteBack');
+    if (back) back.onclick = () => { siteHist.pop(); openEmbeddedSite(siteHist.pop()); };
+    body.querySelectorAll('.lnk').forEach(l => l.onclick = () => openEmbeddedSite(l.dataset.href));
+    body.scrollTop = 0;
+  } catch (e) {
+    siteHist.pop();
+    body.innerHTML = '<div class="loader">تعذر تحميل المحتوى من هذا الموقع (قد يعتمد على جافاسكربت أو يمنع التحميل).</div>';
+  }
+}
+
+;(() => {
+  const tab = document.getElementById('tab-books');
+  if (!tab || document.getElementById('embedShelf')) return;
+  const box = document.createElement('div');
+  box.id = 'embedShelf';
+  box.className = 'tool-box';
+  box.innerHTML = '<h3>🌐 مكتبات المواقع</h3><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>';
+  window.EMBED_SITES.forEach(([n, u]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = n;
+    b.onclick = () => openEmbeddedSite(u, n);
+    box.lastChild.append(b);
+  });
+  const shelf = document.getElementById('readShelf');
+  shelf ? shelf.after(box) : tab.prepend(box);
 })();
