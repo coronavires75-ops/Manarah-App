@@ -81,17 +81,21 @@ function saveItem(type, title, content) {
   alert('🔖 تم الحفظ في المحفوظات');
 }
 
-/* =================== 1. ISLAMIC WEBSITES DB & FEDERATED SEARCH =================== */
-function buildSiteSearchUrl(site, query) {
-  const q = query.trim();
-  if (!q) return site.url;
-  if (site.nativeSearch) return site.nativeSearch.replace('{q}', encodeURIComponent(q));
-  return `https://www.google.com/search?q=${encodeURIComponent('site:' + site.domain + ' ' + q)}`;
-}
+/* =================== 1. IN-APP FIQH & FATWA ENCYCLOPEDIA (ZERO EXTERNAL REDIRECTS) =================== */
+let fiqhPage = 1;
 
 function quickFedSearch(q) {
-  document.getElementById('federatedQueryInput').value = q;
-  runFederatedSearch();
+  const inp = document.getElementById('federatedQueryInput');
+  if (inp) inp.value = q;
+  currentSiteCat = 'الكل';
+  document.querySelectorAll('#siteCatChips .chip').forEach((c, i) => c.classList.toggle('active', i === 0));
+  fiqhPage = 1;
+  renderSitesDirectory();
+}
+
+function runFederatedSearch() {
+  fiqhPage = 1;
+  renderSitesDirectory();
 }
 
 function expandColloquialWords(rawQuery) {
@@ -106,121 +110,107 @@ function expandColloquialWords(rawQuery) {
   return Array.from(expanded);
 }
 
-function runFederatedSearch() {
-  const raw = document.getElementById('federatedQueryInput').value.trim();
-  if (!raw) return;
-  const area = document.getElementById('federatedResultsArea');
-  area.style.display = 'block';
-  document.getElementById('fedSearchHeading').textContent = `نتائج البحث الشامل عن: «${raw}»`;
-
-  const terms = expandColloquialWords(raw).filter(t => t.length > 1);
-  const db = (typeof LOCAL_FATWA_ENC_DB !== 'undefined') ? LOCAL_FATWA_ENC_DB : [];
-  const scored = db.map(item => {
-    const hay = normalizeAr(`${item.title} ${item.keywords} ${item.summary} ${item.details}`);
-    let score = 0;
-    terms.forEach(t => { if (hay.includes(t)) score += (normalizeAr(item.title + ' ' + item.keywords).includes(t) ? 2 : 1); });
-    return { item, score };
-  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
-
-  const localBox = document.getElementById('fedLocalMatches');
-  if (scored.length) {
-    localBox.innerHTML = `<h4 style="margin-bottom:8px;color:var(--gold);">✅ إجابات موثقة جاهزة من القاعدة المدمجة (تعمل بدون نت):</h4>` +
-      scored.map(({ item }) => `
-        <div class="fatwa-hit">
-          <span class="badge">${item.cat} • ${item.source}</span>
-          <h3 style="margin:6px 0;">${item.title}</h3>
-          <p><strong>الخلاصة:</strong> ${item.summary}</p>
-          <p style="margin-top:6px;"><strong>الدليل:</strong> ${item.evidence}</p>
-          <p class="meta" style="margin-top:6px;"><strong>التفصيل الفقهي:</strong> ${item.details}</p>
-          <div class="card-actions" style="margin-top:8px;">
-            <button class="btn btn-sm btn-outline" onclick="copyText('${escapeJs(item.title + '\\n' + item.summary + '\\n' + item.evidence)}')">📋 نسخ</button>
-            <button class="btn btn-sm btn-gold" onclick="saveItem('فتوى موثقة', '${escapeJs(item.title)}', '${escapeJs(item.summary + '\\n\\nالدليل: ' + item.evidence + '\\n\\nالمصدر: ' + item.source)}')">🔖 حفظ</button>
-          </div>
-        </div>
-      `).join('');
-  } else {
-    localBox.innerHTML = `<div class="meta" style="margin-bottom:8px;">💡 لم يُعثر على مطابقة مباشرة في القاعدة المدمجة — افتح النتائج من كبرى المواقع بالأسفل أو اضغط <strong>«🔎 بحث موسوعي شامل»</strong> للبحث في الآيات والكتب والسير أيضاً.</div>`;
-  }
-
-  const sites = (typeof ISLAMIC_SITES_DB !== 'undefined') ? ISLAMIC_SITES_DB : [];
-  const topIds = ['islamweb', 'islamqa', 'binbaz', 'binothaimin', 'dorar_hadith', 'shamela', 'turath', 'tafsir_app', 'alifta', 'daralifta', 'islamway', 'alukah'];
-  const prioritySites = topIds.map(id => sites.find(s => s.id === id)).filter(Boolean);
-
-  document.getElementById('fedSitesLinks').innerHTML = prioritySites.map(s => {
-    const searchUrl = buildSiteSearchUrl(s, raw);
-    return `
-      <div class="item-card" style="padding:12px;">
-        <div>
-          <span class="badge">${s.cat}</span>
-          <h3 style="font-size:0.94rem;margin-top:4px;">${s.name}</h3>
-          <div class="meta">${s.domain}</div>
-        </div>
-        <div class="card-actions">
-          <a class="btn btn-sm btn-gold" href="${searchUrl}" target="_blank" rel="noopener">🔍 اعرض النتائج</a>
-          <a class="btn btn-sm btn-outline" href="${s.url}" target="_blank" rel="noopener">🏠 الرئيسية</a>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-function synthesizeQueryWithAI() {
-  const q = document.getElementById('federatedQueryInput').value.trim();
-  if (!q) return;
-  switchTab('ai');
-  fillAndAsk(q);
-}
-
 function setSiteCategory(cat, btn) {
   currentSiteCat = cat;
+  fiqhPage = 1;
   document.querySelectorAll('#siteCatChips .chip').forEach(c => c.classList.remove('active'));
   if (btn) btn.classList.add('active');
   renderSitesDirectory();
 }
 
-function renderSitesDirectory() {
-  const sites = (typeof ISLAMIC_SITES_DB !== 'undefined') ? ISLAMIC_SITES_DB : [];
-  document.getElementById('sitesCountBadge').textContent = sites.length;
-  document.getElementById('statSites').textContent = sites.length;
-  const q = normalizeAr(document.getElementById('siteFilterInput').value);
-  const filtered = sites.filter(s => {
-    const matchCat = currentSiteCat === 'الكل' || s.cat === currentSiteCat;
-    const matchTxt = !q || normalizeAr(`${s.name} ${s.domain} ${s.cat} ${s.badge} ${s.desc}`).includes(q);
-    return matchCat && matchTxt;
-  });
-
-  document.getElementById('sitesDirectoryGrid').innerHTML = filtered.map(s => `
-    <div class="item-card">
-      <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span class="badge">${s.cat}</span>
-          <span class="meta" style="font-weight:700;">${s.badge}</span>
-        </div>
-        <h3 style="margin-top:6px;">${s.name}</h3>
-        <div class="meta" style="direction:ltr;text-align:right;margin-bottom:4px;">🔗 ${s.domain}</div>
-        <p class="meta">${s.desc}</p>
-      </div>
-      <div>
-        <div class="site-mini-search">
-          <input id="mini_q_${s.id}" type="text" placeholder="ابحث داخل ${s.domain}..." onkeydown="if(event.key==='Enter') searchInsideSite('${s.id}')" />
-          <button class="btn btn-sm btn-gold" onclick="searchInsideSite('${s.id}')">بحث</button>
-        </div>
-        <div class="card-actions" style="margin-top:8px;">
-          <a class="btn btn-sm" href="${s.url}" target="_blank" rel="noopener">🌐 فتح الموقع</a>
-          <button class="btn btn-sm btn-outline" onclick="saveItem('موقع إسلامي', '${escapeJs(s.name)}', '${escapeJs(s.desc + '\\nالرابط: ' + s.url)}')">🔖 حفظ</button>
-        </div>
-      </div>
+function openFatwaDetailModal(idx) {
+  const db = (typeof LOCAL_FATWA_ENC_DB !== 'undefined') ? LOCAL_FATWA_ENC_DB : [];
+  const item = db[idx];
+  if (!item) return;
+  document.getElementById('modalTitle').textContent = '⚖️ ' + item.title;
+  document.getElementById('modalToolbar').style.display = 'none';
+  document.getElementById('modalBody').innerHTML = `
+    <div style="margin-bottom:10px;"><span class="badge">${item.cat} • ${item.source}</span></div>
+    <div class="fatwa-hit" style="margin-bottom:12px;">
+      <h4 style="color:var(--gold);margin-bottom:6px;">📌 الخلاصة والحكم الشرعي:</h4>
+      <p style="font-size:0.98rem;line-height:1.9;">${item.summary}</p>
     </div>
-  `).join('') || '<div class="loader">لا يوجد موقع مطابق لبحثك.</div>';
+    <div class="fatwa-hit" style="border-right-color:#1E7E4A;margin-bottom:12px;">
+      <h4 style="color:#1E7E4A;margin-bottom:6px;">📖 الدليل من الكتاب والسنة:</h4>
+      <p style="font-family:'Amiri',serif;font-size:1.18rem;line-height:2;">${item.evidence}</p>
+    </div>
+    <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
+      <h4 style="font-size:0.95rem;color:var(--gold);">🔎 التفصيل الفقهي وأقوال أهل العلم:</h4>
+      <p style="font-size:0.94rem;line-height:1.85;">${item.details}</p>
+    </div>
+    <div class="card-actions">
+      <button class="btn btn-sm btn-gold" onclick="saveItem('مسألة فقهية', '${escapeJs(item.title)}', '${escapeJs(item.summary + '\\n\\nالدليل: ' + item.evidence + '\\n\\nالتفصيل: ' + item.details + '\\nالمصدر: ' + item.source)}')">🔖 حفظ في المحفوظات</button>
+      <button class="btn btn-sm btn-outline" onclick="copyText('${escapeJs(item.title + '\\n\\nالخلاصة: ' + item.summary + '\\nالدليل: ' + item.evidence + '\\nالتفصيل: ' + item.details)}')">📋 نسخ كامل المسألة</button>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('readerModal');openCardWithText('${escapeJs(item.title + '\\n' + item.summary.slice(0, 210))}', '${escapeJs(item.cat + ' — تطبيق منارة')}')">🎨 تصميم بطاقة</button>
+    </div>
+  `;
+  openModal('readerModal');
 }
 
-function searchInsideSite(siteId) {
-  const sites = (typeof ISLAMIC_SITES_DB !== 'undefined') ? ISLAMIC_SITES_DB : [];
-  const site = sites.find(s => s.id === siteId);
-  if (!site) return;
-  const inp = document.getElementById('mini_q_' + siteId);
-  const q = inp ? inp.value.trim() : '';
-  window.open(buildSiteSearchUrl(site, q), '_blank', 'noopener');
+function renderSitesDirectory() {
+  const db = (typeof LOCAL_FATWA_ENC_DB !== 'undefined') ? LOCAL_FATWA_ENC_DB : [];
+  const countBadge = document.getElementById('sitesCountBadge');
+  if (countBadge) countBadge.textContent = db.length;
+  const statFatwas = document.getElementById('statFatwas');
+  if (statFatwas) statFatwas.textContent = db.length;
+
+  const inp = document.getElementById('federatedQueryInput');
+  const raw = inp ? inp.value.trim() : '';
+  const terms = raw ? extractSmartTokens(raw) : [];
+
+  let rows = db.map((item, idx) => {
+    const matchCat = currentSiteCat === 'الكل' || item.cat === currentSiteCat;
+    if (!matchCat) return null;
+    if (!terms.length) return { item, idx, score: 1 };
+    const score = scoreTextMatch(`${item.cat} ${item.keywords} ${item.summary} ${item.evidence} ${item.details}`, `${item.title} ${item.keywords}`, terms);
+    return score > 0 ? { item, idx, score } : null;
+  }).filter(Boolean);
+
+  if (terms.length) rows.sort((a, b) => b.score - a.score);
+
+  const perPage = 18;
+  const totalPages = Math.max(1, Math.ceil(rows.length / perPage));
+  if (fiqhPage > totalPages) fiqhPage = 1;
+  const slice = rows.slice((fiqhPage - 1) * perPage, fiqhPage * perPage);
+
+  const statusEl = document.getElementById('fiqhStatusLine');
+  if (statusEl) {
+    statusEl.textContent = `عرض ${slice.length} من أصل ${rows.length} مسألة موثّقة (${currentSiteCat}) — جميع النتائج تُقرأ داخل التطبيق بدون نت`;
+  }
+
+  const grid = document.getElementById('sitesDirectoryGrid');
+  if (!grid) return;
+  if (!slice.length) {
+    grid.innerHTML = `<div class="fed-box" style="grid-column:1/-1;text-align:center;">
+      <p class="meta" style="margin-bottom:10px;">لم تُطابق الكلمة مسألة فقهية مباشرة في هذا القسم — جرّب البحث الشامل داخل القرآن والحديث والكتب والسير:</p>
+      <button class="btn btn-gold btn-sm" onclick="switchTab('ai');fillAndAsk('${escapeJs(raw)}')">🔎 ابحث في الباحث الشامل داخل التطبيق</button>
+    </div>`;
+  } else {
+    grid.innerHTML = slice.map(({ item, idx }) => `
+      <div class="item-card">
+        <div>
+          <span class="badge">${item.cat}</span>
+          <h3 style="margin-top:6px;">${item.title}</h3>
+          <p class="meta" style="margin-top:5px;">${item.summary.slice(0, 155)}${item.summary.length > 155 ? '...' : ''}</p>
+          <div class="meta" style="font-size:0.76rem;margin-top:6px;color:var(--gold);font-weight:700;">📚 ${item.source}</div>
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-sm btn-gold" onclick="openFatwaDetailModal(${idx})">📖 اقرأ الحكم والدليل</button>
+          <button class="btn btn-sm btn-outline" onclick="copyText('${escapeJs(item.title + '\\n' + item.summary + '\\nالدليل: ' + item.evidence)}')">📋 نسخ</button>
+          <button class="btn btn-sm btn-outline" onclick="saveItem('مسألة فقهية', '${escapeJs(item.title)}', '${escapeJs(item.summary + '\\n\\nالدليل: ' + item.evidence)}')">🔖</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  const pager = document.getElementById('fiqhPager');
+  if (pager) {
+    pager.innerHTML = totalPages > 1 ? `
+      <button class="btn btn-sm btn-outline" ${fiqhPage <= 1 ? 'disabled' : ''} onclick="fiqhPage--;renderSitesDirectory();window.scrollTo(0,220)">السابق</button>
+      <span class="meta" style="align-self:center;">صفحة ${fiqhPage} من ${totalPages}</span>
+      <button class="btn btn-sm btn-outline" ${fiqhPage >= totalPages ? 'disabled' : ''} onclick="fiqhPage++;renderSitesDirectory();window.scrollTo(0,220)">التالي</button>
+    ` : '';
+  }
 }
 
 /* =================== 2. MASSIVE BOOKS CATALOG + ARCHIVE.ORG =================== */
@@ -316,7 +306,7 @@ async function searchArchiveBooks() {
           </div>
           <div class="card-actions">
             <button class="btn btn-sm" onclick="openArchiveReader('${d.identifier}', '${escapeJs(title)}')">📖 قراءة مدمجة</button>
-            <a class="btn btn-sm btn-outline" href="https://archive.org/details/${d.identifier}" target="_blank" rel="noopener">⬇️ PDF</a>
+            <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب من المكتبة', '${escapeJs(title)}', '${escapeJs('المؤلف: ' + creator + '\nمعرّف القراءة داخل منارة: ' + d.identifier)}')">🔖 حفظ</button>
             <button class="btn btn-sm btn-gold" onclick="summarizeBookAI('${escapeJs(title)}', '${escapeJs(creator)}')">📋 بطاقة ومراجع</button>
           </div>
         </div>
@@ -332,9 +322,7 @@ function openArchiveReader(identifier, title) {
   document.getElementById('modalToolbar').style.display = 'none';
   document.getElementById('modalBody').innerHTML = `
     <iframe src="https://archive.org/embed/${identifier}" style="width:100%;height:72vh;border:none;border-radius:10px;" allowfullscreen></iframe>
-    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-      <a class="btn btn-gold btn-sm" href="https://archive.org/details/${identifier}" target="_blank" rel="noopener">🔗 فتح وتحميل PDF من Archive.org</a>
-    </div>
+    <div style="margin-top:8px;text-align:center;" class="meta">📖 تقرأ هذا الكتاب مباشرة داخل قارئ تطبيق «منارة» المدمج</div>
   `;
   openModal('readerModal');
 }
@@ -348,9 +336,8 @@ async function summarizeBookAI(title, author) {
   const displayCat = (found && found.c) ? found.c : 'التراث الإسلامي';
   const displayDesc = (found && found.d)
     ? found.d
-    : 'كتاب متوفر للقراءة والتحميل عبر أرشيف الكتب الإسلامية والمكتبات التراثية الموثوقة.';
+    : 'كتاب مرجعي متوفر للقراءة المباشرة داخل قارئ تطبيق منارة المدمج.';
 
-  // Find related books by same author or same category
   const related = allBooks.filter(b => b.t !== (found ? found.t : title) && (
     (found && b.c === found.c) || (displayAuthor.length > 4 && normalizeAr(b.a).includes(normalizeAr(displayAuthor).split(' ')[0]))
   )).slice(0, 6);
@@ -364,13 +351,12 @@ async function summarizeBookAI(title, author) {
       <div class="meta" style="font-weight:700;margin-bottom:8px;">✍️ المؤلف: ${displayAuthor}</div>
       <p style="font-size:0.95rem;line-height:1.8;"><strong>نبذة وقيمة الكتاب العلمية:</strong> ${displayDesc}</p>
       <div class="card-actions" style="margin-top:12px;">
-        <button class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');searchBookFromCatalog('${escapeJs(cleanTitle)}')">📖 قراءة في الأرشيف (Archive.org)</button>
-        <a class="btn btn-sm" href="https://shamela.ws/search?q=${encodeURIComponent(cleanTitle)}" target="_blank" rel="noopener">📚 المكتبة الشاملة</a>
-        <a class="btn btn-sm btn-outline" href="https://app.turath.io/?q=${encodeURIComponent(cleanTitle)}" target="_blank" rel="noopener">⚡ منصة تراث</a>
-        <a class="btn btn-sm btn-outline" href="https://www.google.com/search?q=${encodeURIComponent('site:waqfeya.net ' + cleanTitle)}" target="_blank" rel="noopener">⬇️ مصوّر PDF (الوقفية)</a>
-        <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب مرجعي', '${escapeJs(title)}', '${escapeJs('المؤلف: ' + displayAuthor + '\\nالقسم: ' + displayCat + '\\n' + displayDesc)}')">🔖 حفظ</button>
+        <button class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');searchBookFromCatalog('${escapeJs(cleanTitle)}')">📖 افتح واقرأ الكتاب داخل التطبيق</button>
+        <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب مرجعي', '${escapeJs(title)}', '${escapeJs('المؤلف: ' + displayAuthor + '\\nالقسم: ' + displayCat + '\\n' + displayDesc)}')">🔖 حفظ في المحفوظات</button>
+        <button class="btn btn-sm btn-outline" onclick="closeModal('readerModal');openCardWithText('${escapeJs('📚 ' + title + '\\n✍️ ' + displayAuthor + '\\n' + displayDesc)}', 'مكتبة تطبيق منارة')">🎨 بطاقة للكتاب</button>
       </div>
     </div>
+    <div id="bookLiveWikiInfo" style="margin-bottom:12px;"></div>
     ${related.length ? `
       <h4 style="margin-bottom:8px;font-size:0.95rem;color:var(--gold);">📖 كتب مرجعية مرتبطة في نفس التخصص:</h4>
       <div class="grid">
@@ -389,9 +375,81 @@ async function summarizeBookAI(title, author) {
     ` : ''}
   `;
   openModal('readerModal');
+
+  // Fetch extra scholarly overview natively inside the modal (Arabic Wikipedia CORS API — stays 100% inside Manarah!)
+  if (navigator.onLine) {
+    fetchInAppWikiSummary(cleanTitle).then(info => {
+      const el = document.getElementById('bookLiveWikiInfo');
+      if (el && info && info.extract) {
+        el.innerHTML = `<details class="acc-box" open><summary>📑 نبذة موسوعية إضافية عن الكتاب</summary><div class="acc-body" style="line-height:1.9;">${info.extract}</div></details>`;
+      }
+    }).catch(() => {});
+  }
 }
 
-/* =================== 3. COMPREHENSIVE ZERO-KEY SCHOLARLY RESEARCHER =================== */
+/* =================== IN-APP KNOWLEDGE & LIVE HADITH CACHES (ZERO REDIRECTS) =================== */
+let cachedSahihayn = null;
+let loadingSahihaynPromise = null;
+
+async function getSahihaynCache() {
+  if (cachedSahihayn) return cachedSahihayn;
+  if (loadingSahihaynPromise) return loadingSahihaynPromise;
+  loadingSahihaynPromise = (async () => {
+    const combined = [];
+    const books = [
+      { ed: 'ara-bukhari', name: 'صحيح البخاري' },
+      { ed: 'ara-muslim', name: 'صحيح مسلم' }
+    ];
+    const resList = await Promise.allSettled(books.map(async b => {
+      const r = await fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${b.ed}.min.json`);
+      if (!r.ok) throw 0;
+      const d = await r.json();
+      return (d.hadiths || []).filter(h => h.text && h.text.trim().length > 8).map(h => ({
+        book: b.name,
+        num: h.hadithnumber,
+        text: h.text,
+        norm: normalizeAr(h.text)
+      }));
+    }));
+    resList.forEach(x => { if (x.status === 'fulfilled') combined.push(...x.value); });
+    if (combined.length) cachedSahihayn = combined;
+    loadingSahihaynPromise = null;
+    return cachedSahihayn || [];
+  })();
+  return loadingSahihaynPromise;
+}
+
+async function fetchInAppWikiSummary(query) {
+  const sRes = await fetch(`https://ar.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=2&format=json&origin=*`);
+  if (!sRes.ok) return null;
+  const sData = await sRes.json();
+  const hit = sData && sData.query && sData.query.search && sData.query.search[0];
+  if (!hit) return null;
+  const eRes = await fetch(`https://ar.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(hit.title)}&format=json&origin=*`);
+  if (!eRes.ok) return null;
+  const eData = await eRes.json();
+  const pages = eData && eData.query && eData.query.pages ? Object.values(eData.query.pages) : [];
+  const page = pages[0];
+  if (!page || !page.extract || page.extract.length < 40) return null;
+  return { title: page.title, extract: page.extract };
+}
+
+async function fetchInAppWikiFullArticle(query) {
+  const sRes = await fetch(`https://ar.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=1&format=json&origin=*`);
+  if (!sRes.ok) return null;
+  const sData = await sRes.json();
+  const hit = sData && sData.query && sData.query.search && sData.query.search[0];
+  if (!hit) return null;
+  const eRes = await fetch(`https://ar.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exchars=6500&titles=${encodeURIComponent(hit.title)}&format=json&origin=*`);
+  if (!eRes.ok) return null;
+  const eData = await eRes.json();
+  const pages = eData && eData.query && eData.query.pages ? Object.values(eData.query.pages) : [];
+  const page = pages[0];
+  if (!page || !page.extract || page.extract.length < 60) return null;
+  return { title: page.title, extract: page.extract };
+}
+
+/* =================== 3. COMPREHENSIVE 100% IN-APP RESEARCHER (ZERO EXTERNAL REDIRECTS) =================== */
 const AR_STOPWORDS = new Set(['ما','هو','هي','هل','في','من','عن','على','الي','إلى','ان','أن','او','أو','و','مع','لا','لم','لن','كان','يكون','كيف','متى','اين','لماذا','ايه','إيه','ازاي','امتى','اللي','الذي','التي','ده','دي','عشان','علشان','يا','لو','بس','لي','له','لها','عنها','عنه','فيه','فيها','بين','كل','بعض','عند','حكم','ماحكم']);
 
 function extractSmartTokens(rawQuery) {
@@ -401,7 +459,6 @@ function extractSmartTokens(rawQuery) {
     const clean = normalizeAr(w).replace(/[^\u0600-\u06FFa-z0-9]/gi, '');
     if (clean.length < 2 || AR_STOPWORDS.has(clean)) return;
     tokens.add(clean);
-    // Strip common Arabic definite article / conjunction prefixes for better root matching
     if (clean.length > 4 && clean.startsWith('ال')) tokens.add(clean.slice(2));
     if (clean.length > 5 && /^(وال|بال|كال|فال|لل)/.test(clean)) tokens.add(clean.slice(3));
     if (clean.length > 4 && /^[وبفلك]/.test(clean)) tokens.add(clean.slice(1));
@@ -440,13 +497,13 @@ async function askAI() {
   const tokens = extractSmartTokens(raw);
   const mode = currentAiMode || 'شامل';
 
-  // 1. Search Verified Offline Fatwas & Sharia Issues DB + User JSON DB
+  // 1. Offline Fiqh Encyclopedia (133+ rulings) + User JSON DB
   const fatwaPool = (typeof LOCAL_FATWA_ENC_DB !== 'undefined') ? LOCAL_FATWA_ENC_DB : [];
   let userJsonDb = [];
   try { userJsonDb = JSON.parse(localStorage.getItem('manaraDB') || '[]'); } catch (e) {}
 
-  const fatwaHits = fatwaPool.map(item => ({
-    item,
+  const fatwaHits = fatwaPool.map((item, idx) => ({
+    item, idx,
     score: scoreTextMatch(`${item.cat} ${item.keywords} ${item.summary} ${item.evidence} ${item.details}`, `${item.title} ${item.keywords}`, tokens)
   })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 6);
 
@@ -455,14 +512,14 @@ async function askAI() {
     score: scoreTextMatch(`${r['باب'] || ''} ${r['جواب'] || ''}`, r['سؤال'] || '', tokens)
   })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 4);
 
-  // 2. Search Curated 218+ Books Catalog
+  // 2. Curated 218+ Books Catalog
   const booksPool = (typeof BOOKS_CATALOG_DB !== 'undefined') ? BOOKS_CATALOG_DB : [];
   const bookHits = booksPool.map(b => ({
     b,
     score: scoreTextMatch(`${b.a} ${b.c} ${b.d}`, b.t, tokens)
   })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 6);
 
-  // 3. Search 19 Full Stories & Practical Guides
+  // 3. Complete Stories (25+) & Practical Guides
   const storiesPool = (typeof STORIES_DB !== 'undefined') ? STORIES_DB : [];
   const storyHits = storiesPool.map(s => ({
     s,
@@ -475,30 +532,16 @@ async function askAI() {
     score: scoreTextMatch(g.steps.join(' '), g.title, tokens)
   })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 2);
 
-  // 4. Select best official websites according to active mode
-  const sites = (typeof ISLAMIC_SITES_DB !== 'undefined') ? ISLAMIC_SITES_DB : [];
-  const modeSiteMap = {
-    'فقه وفتوى': ['islamweb', 'islamqa', 'binbaz', 'binothaimin', 'dorar_fiqh', 'daralifta'],
-    'عقيدة': ['dorar_aqeeda', 'islamqa', 'binbaz', 'kalemtayeb', 'bayanelislam', 'dorar_adyan'],
-    'حديث وتخريج': ['dorar_hadith', 'sunnah_one', 'hadith_islamweb', 'alalbany', 'sunnah_com', 'hadeethenc'],
-    'تفسير قرآن': ['tafsir_app', 'quran_com', 'tafsir_center', 'altafsir', 'surahquran', 'shamela'],
-    'تاريخ وسير': ['tarajm', 'dorar_seerah', 'islamstory', 'seerah_islamweb', 'shamela', 'turath'],
-    'بحث كتب': ['shamela', 'turath', 'waqfeya', 'archive_islamic', 'ketabonline', 'alukah'],
-    'شامل': ['islamweb', 'islamqa', 'binbaz', 'binothaimin', 'dorar_hadith', 'tafsir_app', 'shamela', 'turath']
-  };
-  const chosenIds = modeSiteMap[mode] || modeSiteMap['شامل'];
-  const prioritySites = chosenIds.map(id => sites.find(s => s.id === id)).filter(Boolean);
-
-  // Build crisp structured HTML output immediately (0ms latency!)
+  // Build crisp 100% In-App structured results immediately
   let htmlOut = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
-    <span class="badge">🎯 نطاق البحث: ${mode}</span>
-    <span class="meta">تم الفحص في 72 مسألة + 218 كتاباً + 19 سيرة + 65 موقعاً موثقاً</span>
+    <span class="badge">🎯 نطاق البحث داخل منارة: ${mode}</span>
+    <span class="meta">100% داخل التطبيق — فقه + قرآن + صحيحين + كتب + سير</span>
   </div>`;
 
-  // Section A: Verified Fatwas & Sharia Answers
+  // Section A: Verified Fatwas & Fiqh Rulings
   if (fatwaHits.length || userHits.length) {
-    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:4px;">⚖️ إجابات ومسائل شرعية موثّقة (أوفلاين):</h3>`;
-    htmlOut += fatwaHits.map(({ item }) => `
+    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:4px;">⚖️ إجابات ومسائل فقهية موثّقة (من موسوعة منارة):</h3>`;
+    htmlOut += fatwaHits.map(({ item, idx }) => `
       <div class="fatwa-hit">
         <span class="badge">${item.cat} • ${item.source}</span>
         <h3 style="margin:6px 0;font-size:1rem;">${item.title}</h3>
@@ -506,8 +549,9 @@ async function askAI() {
         <p style="margin-top:6px;font-size:0.92rem;"><strong>الدليل:</strong> ${item.evidence}</p>
         <p class="meta" style="margin-top:6px;"><strong>التفصيل الفقهي:</strong> ${item.details}</p>
         <div class="card-actions" style="margin-top:8px;">
+          <button class="btn btn-sm btn-gold" onclick="openFatwaDetailModal(${idx})">📖 عرض كامل</button>
           <button class="btn btn-sm btn-outline" onclick="copyText('${escapeJs(item.title + '\\n' + item.summary + '\\nالدليل: ' + item.evidence)}')">📋 نسخ</button>
-          <button class="btn btn-sm btn-gold" onclick="saveItem('فتوى موثقة', '${escapeJs(item.title)}', '${escapeJs(item.summary + '\\n\\nالدليل: ' + item.evidence + '\\nالمصدر: ' + item.source)}')">🔖 حفظ</button>
+          <button class="btn btn-sm btn-outline" onclick="saveItem('مسألة فقهية', '${escapeJs(item.title)}', '${escapeJs(item.summary + '\\n\\nالدليل: ' + item.evidence)}')">🔖 حفظ</button>
         </div>
       </div>
     `).join('');
@@ -520,7 +564,7 @@ async function askAI() {
     `).join('');
   }
 
-  // Section B: Practical Guides if matched
+  // Section B: Practical Guides
   if (guideHits.length) {
     htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:14px;">📘 أدلة عملية خطوة بخطوة:</h3>`;
     htmlOut += guideHits.map(({ g }) => `
@@ -533,12 +577,14 @@ async function askAI() {
     `).join('');
   }
 
-  // Section C: Live Quran Verses Container (populated asynchronously from AlQuran.cloud — FREE, NO KEY!)
+  // Live In-App Asynchronous Containers (Quran + Sahihayn Hadiths + In-App Encyclopedia Overview)
   htmlOut += `<div id="liveQuranSearchHits" style="margin-top:14px;"></div>`;
+  htmlOut += `<div id="liveHadithSearchHits" style="margin-top:14px;"></div>`;
+  htmlOut += `<div id="liveWikiSearchHits" style="margin-top:14px;"></div>`;
 
-  // Section D: Matching Curated Books
+  // Section D: Matching Curated Books (opens inside Manarah's reader)
   if (bookHits.length) {
-    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:14px;">📚 أمهات الكتب المرتبطة ببحثك:</h3>
+    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:14px;">📚 أمهات الكتب المرتبطة (تُقرأ داخل منارة):</h3>
       <div class="grid" style="margin-bottom:12px;">
         ${bookHits.map(({ b }) => `
           <div class="item-card" style="padding:12px;">
@@ -549,7 +595,7 @@ async function askAI() {
               <p class="meta" style="margin-top:3px;">${b.d}</p>
             </div>
             <div class="card-actions">
-              <button class="btn btn-sm" onclick="switchTab('books');searchBookFromCatalog('${escapeJs(b.t)}')">📖 قراءة</button>
+              <button class="btn btn-sm" onclick="switchTab('books');searchBookFromCatalog('${escapeJs(b.t)}')">📖 قراءة داخل التطبيق</button>
               <button class="btn btn-sm btn-gold" onclick="summarizeBookAI('${escapeJs(b.t)}', '${escapeJs(b.a)}')">📋 بطاقة</button>
             </div>
           </div>
@@ -557,9 +603,9 @@ async function askAI() {
       </div>`;
   }
 
-  // Section E: Matching Sahaba & Prophets Stories
+  // Section E: Matching Stories
   if (storyHits.length) {
-    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:14px;">🛡️ سير وقصص مرتبطة:</h3>
+    htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:14px;">🛡️ سير وقصص كاملة داخل منارة:</h3>
       <div class="grid" style="margin-bottom:12px;">
         ${storyHits.map(({ s }) => `
           <div class="item-card" style="padding:12px;">
@@ -576,58 +622,114 @@ async function askAI() {
       </div>`;
   }
 
-  // Section F: Official Verified Institutions Direct Deep Links
-  htmlOut += `<h3 class="section-title" style="font-size:1.02rem;margin-top:14px;">🌐 البحث الموثّق المباشر في المصادر الرسمية (${mode}):</h3>
-    <div class="grid">
-      ${prioritySites.map(s => `
-        <div class="item-card" style="padding:11px;">
-          <div>
-            <span class="badge">${s.cat}</span>
-            <h3 style="font-size:0.9rem;margin-top:4px;">${s.name}</h3>
-            <div class="meta">${s.domain}</div>
-          </div>
-          <div class="card-actions">
-            <a class="btn btn-sm btn-gold" href="${buildSiteSearchUrl(s, raw)}" target="_blank" rel="noopener">🔍 اعرض الفتاوى والنتائج</a>
-          </div>
-        </div>
-      `).join('')}
-    </div>`;
-
   content.innerHTML = htmlOut;
 
-  // Async Live Quran Search (Free AlQuran.cloud API — Zero Key!)
-  const quranSearchTerm = tokens.find(t => t.length >= 3) || raw.split(/\s+/)[0];
-  if (quranSearchTerm && quranSearchTerm.length >= 3 && navigator.onLine) {
+  // ---- LIVE IN-APP ENGINE 1: QURAN VERSES (AlQuran.cloud JSON API) ----
+  const searchWord = tokens.find(t => t.length >= 3) || normalizeAr(raw).split(/\s+/)[0];
+  if (searchWord && searchWord.length >= 3 && navigator.onLine) {
     const qBox = document.getElementById('liveQuranSearchHits');
     if (qBox) {
       qBox.innerHTML = '<div class="meta">⏳ جاري البحث في آيات القرآن الكريم...</div>';
-      try {
-        const res = await fetch(`https://api.alquran.cloud/v1/search/${encodeURIComponent(quranSearchTerm)}/all/ar`);
-        if (res.ok) {
-          const data = await res.json();
+      fetch(`https://api.alquran.cloud/v1/search/${encodeURIComponent(searchWord)}/all/ar`)
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
           const matches = (data && data.data && data.data.matches) ? data.data.matches.slice(0, 5) : [];
-          if (matches.length) {
-            qBox.innerHTML = `<h3 class="section-title" style="font-size:1.02rem;">📖 آيات قرآنية مرتبطة بكلمة «${quranSearchTerm}» (${data.data.count} نتيجة):</h3>` +
-              matches.map(m => `
-                <div class="fatwa-hit" style="border-right-color:#1E7E4A;">
-                  <span class="badge">${m.surah.name} — آية ${m.numberInSurah}</span>
-                  <div class="quran-text" style="font-size:1.3rem;margin:6px 0;">﴿${m.text}﴾</div>
-                  <div class="card-actions">
-                    <button class="btn btn-sm btn-gold" onclick="openSurah(${m.surah.number}, '${escapeJs(m.surah.name.replace('سورة ', ''))}');switchTab('quran');">📖 افتح السورة</button>
-                    <button class="btn btn-sm btn-outline" onclick="openCardWithText('${escapeJs('﴿' + m.text + '﴾')}', '${escapeJs(m.surah.name + ' — آية ' + m.numberInSurah)}')">🎨 بطاقة</button>
-                  </div>
+          if (!matches.length) { qBox.innerHTML = ''; return; }
+          qBox.innerHTML = `<h3 class="section-title" style="font-size:1.02rem;">📖 آيات قرآنية مرتبطة بـ «${searchWord}» (${data.data.count} آية):</h3>` +
+            matches.map(m => `
+              <div class="fatwa-hit" style="border-right-color:#1E7E4A;">
+                <span class="badge">${m.surah.name} — آية ${m.numberInSurah}</span>
+                <div class="quran-text" style="font-size:1.3rem;margin:6px 0;">﴿${m.text}﴾</div>
+                <div class="card-actions">
+                  <button class="btn btn-sm btn-gold" onclick="openSurah(${m.surah.number}, '${escapeJs(m.surah.name.replace('سورة ', ''))}');switchTab('quran');">📖 افتح السورة والتفسير</button>
+                  <button class="btn btn-sm btn-outline" onclick="openCardWithText('${escapeJs('﴿' + m.text + '﴾')}', '${escapeJs(m.surah.name + ' — آية ' + m.numberInSurah)}')">🎨 بطاقة</button>
                 </div>
-              `).join('');
-          } else {
-            qBox.innerHTML = '';
-          }
-        } else {
-          qBox.innerHTML = '';
-        }
-      } catch (e) {
-        qBox.innerHTML = '';
-      }
+              </div>
+            `).join('');
+        }).catch(() => { qBox.innerHTML = ''; });
     }
+  }
+
+  // ---- LIVE IN-APP ENGINE 2: SAHIH BUKHARI & MUSLIM (+14,000 HADITHS DIRECTLY INSIDE MANARAH) ----
+  if (tokens.length && navigator.onLine) {
+    const hBox = document.getElementById('liveHadithSearchHits');
+    if (hBox) {
+      hBox.innerHTML = '<div class="meta">⏳ جاري البحث داخل صحيحي البخاري ومسلم...</div>';
+      getSahihaynCache().then(pool => {
+        if (!pool || !pool.length) { hBox.innerHTML = ''; return; }
+        const coreTerms = tokens.filter(t => t.length >= 3).slice(0, 4);
+        const searchTerms = coreTerms.length ? coreTerms : tokens.slice(0, 2);
+        const hits = [];
+        for (let i = 0; i < pool.length; i++) {
+          const h = pool[i];
+          let sc = 0;
+          for (const t of searchTerms) { if (h.norm.includes(t)) sc++; }
+          if (sc >= Math.min(2, searchTerms.length)) {
+            hits.push({ h, sc });
+            if (hits.length >= 40) break;
+          }
+        }
+        hits.sort((a, b) => b.sc - a.sc);
+        const top = hits.slice(0, 5);
+        if (!top.length) { hBox.innerHTML = ''; return; }
+        hBox.innerHTML = `<h3 class="section-title" style="font-size:1.02rem;">📜 أحاديث نبوية صحيحة من البخاري ومسلم:</h3>` +
+          top.map(({ h }) => `
+            <div class="fatwa-hit">
+              <span class="badge">✅ ${h.book} — حديث رقم ${h.num}</span>
+              <div class="hadith-text" style="font-size:1.12rem;margin:6px 0;">${h.text}</div>
+              <div class="card-actions">
+                <button class="btn btn-sm btn-outline" onclick="copyText('${escapeJs(h.text)}')">📋 نسخ</button>
+                <button class="btn btn-sm btn-gold" onclick="saveItem('حديث صحيح', '${escapeJs(h.book + ' #' + h.num)}', '${escapeJs(h.text)}')">🔖 حفظ</button>
+                <button class="btn btn-sm btn-outline" onclick="openCardWithText('${escapeJs(h.text.slice(0, 240))}', '${escapeJs(h.book + ' — #' + h.num)}')">🎨 بطاقة</button>
+              </div>
+            </div>
+          `).join('');
+      }).catch(() => { hBox.innerHTML = ''; });
+    }
+  }
+
+  // ---- LIVE IN-APP ENGINE 3: IN-APP ENCYCLOPEDIA OVERVIEW (If few local hits or history/bio mode) ----
+  if (navigator.onLine && (fatwaHits.length === 0 || mode === 'تاريخ وسير' || mode === 'بحث كتب')) {
+    const wBox = document.getElementById('liveWikiSearchHits');
+    if (wBox) {
+      wBox.innerHTML = '<div class="meta">⏳ جاري جلب معلومات موسوعية إضافية داخل التطبيق...</div>';
+      fetchInAppWikiSummary(raw).then(info => {
+        if (!info || !info.extract) { wBox.innerHTML = ''; return; }
+        wBox.innerHTML = `
+          <h3 class="section-title" style="font-size:1.02rem;">🏛️ نبذة معرفية وموسوعية داخل التطبيق:</h3>
+          <div class="fatwa-hit" style="border-right-color:var(--primary-light);">
+            <h3 style="margin-bottom:6px;font-size:1rem;">${info.title}</h3>
+            <p style="font-size:0.93rem;line-height:1.9;white-space:pre-line;">${info.extract}</p>
+            <div class="card-actions" style="margin-top:8px;">
+              <button class="btn btn-sm btn-gold" onclick="openFullInAppArticle('${escapeJs(info.title)}')">📖 اقرأ المقال الكامل داخل منارة</button>
+              <button class="btn btn-sm btn-outline" onclick="saveItem('معلومة موسوعية', '${escapeJs(info.title)}', '${escapeJs(info.extract)}')">🔖 حفظ</button>
+            </div>
+          </div>`;
+      }).catch(() => { wBox.innerHTML = ''; });
+    }
+  }
+}
+
+async function openFullInAppArticle(title) {
+  document.getElementById('modalTitle').textContent = '📖 ' + title;
+  document.getElementById('modalToolbar').style.display = 'flex';
+  document.getElementById('modalBody').innerHTML = '<div class="loader">⏳ جاري تحميل النص الكامل داخل قارئ منارة...</div>';
+  openModal('readerModal');
+  try {
+    const art = await fetchInAppWikiFullArticle(title);
+    if (!art) {
+      document.getElementById('modalBody').innerHTML = '<div class="loader">⚠️ تعذّر تحميل المقال، تأكد من اتصال الإنترنت.</div>';
+      return;
+    }
+    const paras = art.extract.split(/\n+/).filter(p => p.trim().length > 2);
+    document.getElementById('modalBody').innerHTML = paras.map(p =>
+      p.startsWith('==')
+        ? `<h4 class="chapter-title">${p.replace(/=+/g, '').trim()}</h4>`
+        : `<p class="story-para" style="font-size:${readerFontSize}px;">${p}</p>`
+    ).join('');
+    document.getElementById('modalSaveBtn').onclick = () => saveItem('مقال وسيرة', art.title, art.extract);
+  } catch (e) {
+    document.getElementById('modalBody').innerHTML = '<div class="loader">⚠️ تعذّر التحميل، تأكد من اتصال الإنترنت.</div>';
   }
 }
 
@@ -763,14 +865,9 @@ async function aiCompareTafsir(surah, num, text) {
           <div class="acc-body" style="line-height:1.95;white-space:pre-line;">${r.text}</div>
         </details>
       `).join('') +
-      `<div class="card-actions" style="margin-top:4px;">
-        <a class="btn btn-sm btn-gold" href="https://tafsir.app/${sNum}/${num}" target="_blank" rel="noopener">🌐 مقارنة 40+ تفسيراً في الباحث القرآني</a>
-      </div></div>`;
+      `</div>`;
   } else {
-    box.innerHTML = `<div class="fed-box" style="margin-top:10px;">
-      <p class="meta" style="margin-bottom:8px;">⚠️ تعذّر جلب التفاسير الإضافية الآن (تأكد من الإنترنت)، يمكنك فتح مقارنة أكثر من 40 تفسيراً مباشرة:</p>
-      <a class="btn btn-sm btn-gold" href="https://tafsir.app/${sNum}/${num}" target="_blank" rel="noopener">🌐 افتح الآية في الباحث القرآني (tafsir.app)</a>
-    </div>`;
+    box.innerHTML = `<div class="loader">⚠️ تعذّر جلب أمهات التفاسير حالياً — تأكد من اتصال الإنترنت وأعد المحاولة.</div>`;
   }
 }
 
@@ -840,41 +937,55 @@ function renderHadithPage() {
 }
 
 async function explainHadithAI(book, num, text) {
-  const shortQuery = text.replace(/[\u064B-\u065F\u0670\u0640]/g, '').split(/\s+/).slice(0, 9).join(' ');
+  const cleanWords = text.replace(/[\u064B-\u065F\u0670\u0640]/g, '').split(/\s+/).filter(Boolean);
+  const shortQuery = cleanWords.slice(0, 10).join(' ');
   const isSahihayn = /البخاري|مسلم/.test(book);
   const gradeBadge = isSahihayn
-    ? '✅ صحيح — أخرجه أحد الصحيحين اللذين تلقتهما الأمة بالقبول'
-    : '📌 من دواوين السنة المعتمدة — تحقق من درجته الدقيقة وشرحه عبر الدرر السنية أو الباحث الحديثي أدناه';
+    ? '✅ حديث صحيح — من أصح دواوين السنة النبوية (الصحيحين)'
+    : '📜 حديث من دواوين السنة المعتمدة (' + book + ')';
 
-  // Find any related offline fatwa or issue
   const tokens = extractSmartTokens(shortQuery);
   const relatedFatwas = ((typeof LOCAL_FATWA_ENC_DB !== 'undefined') ? LOCAL_FATWA_ENC_DB : [])
-    .map(item => ({ item, score: scoreTextMatch(`${item.title} ${item.keywords} ${item.evidence}`, item.title, tokens) }))
-    .filter(x => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, 2);
+    .map((item, idx) => ({ item, idx, score: scoreTextMatch(`${item.title} ${item.keywords} ${item.evidence} ${item.summary}`, item.title, tokens) }))
+    .filter(x => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, 3);
 
-  document.getElementById('modalTitle').textContent = `🔍 تخريج وفحص الحديث (${book} #${num})`;
+  document.getElementById('modalTitle').textContent = `📜 بطاقة وفوائد الحديث (${book} #${num})`;
   document.getElementById('modalToolbar').style.display = 'none';
   document.getElementById('modalBody').innerHTML = `
     <span class="badge" style="margin-bottom:8px;">${gradeBadge}</span>
     <div class="hadith-text" style="background:var(--bg);padding:14px;border-radius:12px;border-right:4px solid var(--gold);">${text}</div>
     <div class="card-actions" style="margin:12px 0;">
-      <a class="btn btn-sm btn-gold" href="https://dorar.net/hadith/search?q=${encodeURIComponent(shortQuery)}" target="_blank" rel="noopener">🔍 تخريج الدرر السنية</a>
-      <a class="btn btn-sm" href="https://sunnah.one/?q=${encodeURIComponent(shortQuery)}" target="_blank" rel="noopener">⚡ الباحث الحديثي</a>
-      <a class="btn btn-sm btn-outline" href="https://www.google.com/search?q=${encodeURIComponent('site:islamweb.net شرح حديث ' + shortQuery)}" target="_blank" rel="noopener">📖 شرح إسلام ويب</a>
-      <a class="btn btn-sm btn-outline" href="https://app.turath.io/?q=${encodeURIComponent(shortQuery)}" target="_blank" rel="noopener">🏛️ شروح تراث</a>
-      <button class="btn btn-sm btn-outline" onclick="closeModal('readerModal');openCardWithText('${escapeJs(text.slice(0, 240))}', '${escapeJs(book + ' — حديث #' + num)}')">🎨 بطاقة للحديث</button>
+      <button class="btn btn-sm btn-gold" onclick="saveItem('حديث شريف', '${escapeJs(book + ' #' + num)}', '${escapeJs(text)}')">🔖 حفظ في المحفوظات</button>
+      <button class="btn btn-sm btn-outline" onclick="copyText('${escapeJs(text + '\\n(' + book + ' — حديث رقم ' + num + ')')}')">📋 نسخ الحديث</button>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('readerModal');openCardWithText('${escapeJs(text.slice(0, 240))}', '${escapeJs(book + ' — حديث #' + num)}')">🎨 تصميم بطاقة للحديث</button>
     </div>
     ${relatedFatwas.length ? `
-      <h4 style="margin:10px 0 6px;color:var(--gold);font-size:0.93rem;">⚖️ مسائل فقهية مرتبطة في القاعدة المدمجة:</h4>
-      ${relatedFatwas.map(({ item }) => `
+      <h4 style="margin:10px 0 6px;color:var(--gold);font-size:0.94rem;">⚖️ مسائل وأحكام فقهية مرتبطة في موسوعة منارة:</h4>
+      ${relatedFatwas.map(({ item, idx }) => `
         <div class="fatwa-hit">
-          <h4 style="font-size:0.94rem;margin-bottom:4px;">${item.title}</h4>
-          <p style="font-size:0.88rem;">${item.summary}</p>
+          <h4 style="font-size:0.95rem;margin-bottom:4px;">${item.title}</h4>
+          <p style="font-size:0.89rem;">${item.summary}</p>
+          <button class="btn btn-sm btn-outline" style="margin-top:6px;" onclick="openFatwaDetailModal(${idx})">📖 اقرأ التفصيل الكامل</button>
         </div>
       `).join('')}
     ` : ''}
+    <div id="hadithRelatedQuran" style="margin-top:10px;"></div>
   `;
   openModal('readerModal');
+
+  // Live related Quranic verses natively inside modal
+  const keyTok = tokens.find(t => t.length >= 4) || tokens[0];
+  if (keyTok && navigator.onLine) {
+    fetch(`https://api.alquran.cloud/v1/search/${encodeURIComponent(keyTok)}/all/ar`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        const box = document.getElementById('hadithRelatedQuran');
+        const m = (data && data.data && data.data.matches) ? data.data.matches.slice(0, 2) : [];
+        if (!box || !m.length) return;
+        box.innerHTML = `<h4 style="margin:8px 0 6px;color:#1E7E4A;font-size:0.93rem;">📖 آيات قرآنية ذات صلة بموضوع الحديث:</h4>` +
+          m.map(a => `<div class="fatwa-hit" style="border-right-color:#1E7E4A;"><span class="badge">${a.surah.name} (${a.numberInSurah})</span><div class="quran-text" style="font-size:1.18rem;margin-top:4px;">﴿${a.text}﴾</div></div>`).join('');
+      }).catch(() => {});
+  }
 }
 
 /* =================== 6. SAHABA & PROPHETS STORIES =================== */
@@ -932,44 +1043,58 @@ async function generateCustomStory() {
   const custom = JSON.parse(localStorage.getItem('manarah_custom_stories') || '[]');
   const all = [...custom, ...baseStories];
 
-  // Check if biography already exists locally
-  const localMatch = all.find(s => normalizeAr(s.title).includes(qNorm) || qNorm.includes(normalizeAr(s.title).split(' ')[0]) && normalizeAr(s.title + ' ' + s.sub).includes(qNorm));
+  // 1. Check local 25+ stories & saved custom stories first
+  const localMatch = all.find(s => normalizeAr(s.title).includes(qNorm) || normalizeAr(s.sub).includes(qNorm));
   if (localMatch) {
     openStoryReader(localMatch.id);
     return;
   }
 
-  // Otherwise show verified scholarly biography references (Tarajm, Dorar History, IslamStory, Siyar A'lam Al-Nubala)
-  const booksMatch = ((typeof BOOKS_CATALOG_DB !== 'undefined') ? BOOKS_CATALOG_DB : [])
-    .filter(b => normalizeAr(b.t + ' ' + b.a + ' ' + b.d).includes(qNorm)).slice(0, 4);
-
-  document.getElementById('modalTitle').textContent = '🛡️ ترجمة وسيرة: ' + name;
-  document.getElementById('modalToolbar').style.display = 'none';
-  document.getElementById('modalBody').innerHTML = `
-    <div class="fed-box">
-      <h3 style="margin-bottom:6px;">📖 المصادر التاريخية الموثّقة لسيرة «${name}»</h3>
-      <p class="meta" style="margin-bottom:12px;">اضغط على أي مرجع معتمد لقراءة الترجمة الكاملة الموثّقة من كتب الطبقات والتراجم:</p>
-      <div class="card-actions">
-        <a class="btn btn-sm btn-gold" href="https://tarajm.com/search?q=${encodeURIComponent(name)}" target="_blank" rel="noopener">🏛️ موسوعة تراجم (Tarajm)</a>
-        <a class="btn btn-sm" href="https://dorar.net/history/search?q=${encodeURIComponent(name)}" target="_blank" rel="noopener">📜 الموسوعة التاريخية (الدرر السنية)</a>
-        <a class="btn btn-sm btn-outline" href="https://www.google.com/search?q=${encodeURIComponent('site:islamstory.com ' + name)}" target="_blank" rel="noopener">🌍 قصة الإسلام</a>
-        <a class="btn btn-sm btn-outline" href="https://shamela.ws/search?q=${encodeURIComponent('سير أعلام النبلاء ' + name)}" target="_blank" rel="noopener">📚 سير أعلام النبلاء (الشاملة)</a>
-      </div>
-    </div>
-    ${booksMatch.length ? `
-      <h4 style="margin:12px 0 6px;color:var(--gold);font-size:0.93rem;">📚 مؤلفات أو كتب مرتبطة بـ «${name}» في مكتبة منارة:</h4>
-      <div class="grid">
-        ${booksMatch.map(b => `
-          <div class="item-card" style="padding:11px;">
-            <h4 style="font-size:0.9rem;">${b.t}</h4>
-            <div class="meta">✍️ ${b.a}</div>
-            <button class="btn btn-sm btn-outline" style="margin-top:6px;" onclick="summarizeBookAI('${escapeJs(b.t)}', '${escapeJs(b.a)}')">📋 عرض الكتاب</button>
-          </div>
-        `).join('')}
-      </div>
-    ` : ''}
-  `;
+  // 2. Fetch full Arabic biography live inside Manarah's reader modal (ZERO leaving the app!)
+  document.getElementById('modalTitle').textContent = '🛡️ سيرة وترجمة: ' + name;
+  document.getElementById('modalToolbar').style.display = 'flex';
+  document.getElementById('modalBody').innerHTML = '<div class="loader">⏳ جاري جلب السيرة الكاملة داخل قارئ «منارة»...</div>';
   openModal('readerModal');
+
+  try {
+    const art = await fetchInAppWikiFullArticle(name);
+    if (!art) {
+      document.getElementById('modalBody').innerHTML = '<div class="loader">⚠️ لم يُعثر على سيرة مطابقة — جرّب كتابة الاسم بشكل أوضح (مثال: خالد بن الوليد، الإمام مالك، غزوة بدر).</div>';
+      return;
+    }
+    const paras = art.extract.split(/\n+/).filter(p => p.trim().length > 2);
+    document.getElementById('modalTitle').textContent = '🛡️ ' + art.title;
+    document.getElementById('modalBody').innerHTML =
+      `<div style="margin-bottom:10px;"><button class="btn btn-sm btn-gold" id="saveFetchedStoryBtn">💾 أضف هذه السيرة لمكتبة السير أوفلاين</button></div>` +
+      paras.map(p =>
+        p.startsWith('==')
+          ? `<h4 class="chapter-title">${p.replace(/=+/g, '').trim()}</h4>`
+          : `<p class="story-para" style="font-size:${readerFontSize}px;">${p}</p>`
+      ).join('');
+
+    const saveBtn = document.getElementById('saveFetchedStoryBtn');
+    if (saveBtn) {
+      saveBtn.onclick = () => {
+        const id = 'custom_' + Date.now();
+        const newStory = {
+          id,
+          cat: 'علماء وقادة',
+          title: art.title,
+          sub: 'سيرة محفوظة للقراءة بدون إنترنت داخل منارة',
+          chapters: [{ h: 'السيرة الكاملة', p: art.extract }]
+        };
+        const saved = JSON.parse(localStorage.getItem('manarah_custom_stories') || '[]');
+        saved.unshift(newStory);
+        localStorage.setItem('manarah_custom_stories', JSON.stringify(saved));
+        renderStories('all');
+        saveBtn.textContent = '✅ تم حفظ السيرة أوفلاين داخل التطبيق';
+        saveBtn.disabled = true;
+      };
+    }
+    document.getElementById('modalSaveBtn').onclick = () => saveItem('سيرة وقصة', art.title, art.extract);
+  } catch (e) {
+    document.getElementById('modalBody').innerHTML = '<div class="loader">⚠️ تعذّر جلب السيرة حالياً — تأكد من اتصال الإنترنت.</div>';
+  }
 }
 
 /* =================== 7. AZKAR & 99 NAMES =================== */
@@ -1548,29 +1673,22 @@ function countZikr(btn) {
     setTimeout(() => scheduleAllBackgroundNotifications(true), 2500);
   }
 
-  // Unified Expandable Issues DB (Seeded with all 68 offline fatwas + direct BinBaz/Islamweb links + user JSON)
+  // Unified Expandable Issues DB (100% Native In-App — Zero External Site Links)
   let DB = (typeof LOCAL_FATWA_ENC_DB !== 'undefined' ? LOCAL_FATWA_ENC_DB : []).map(x => ({
     "باب": x.cat,
     "سؤال": x.title,
-    "جواب": `${x.summary}\n\nالدليل: ${x.evidence}\nالتفصيل: ${x.details} (${x.source})`,
-    "دليل": `https://www.google.com/search?q=${encodeURIComponent('site:islamweb.net OR site:binbaz.org.sa ' + x.title)}`
+    "جواب": `${x.summary}\n\nالدليل: ${x.evidence}\nالتفصيل: ${x.details}\nالمصدر العلمي: ${x.source}`,
+    "دليل": ""
   }));
 
-  DB = DB.concat([
-    {"باب": "الصلاة والطهارة", "سؤال": "من عمله سفر دائم، هل يقصر ويجمع؟ (ابن باز)", "جواب": "يرى الشيخ ابن باز أن له حكم المسافر فيقصر، وله الجمع إذا احتاج.", "دليل": "https://binbaz.org.sa/fatwas/5022/%D8%AD%D9%83%D9%85-%D8%A7%D9%84%D9%82%D8%B5%D8%B1-%D9%84%D9%85%D9%86-%D8%B9%D9%85%D9%84%D9%87-%D9%8A%D8%B3%D8%AA%D9%88%D8%AC%D8%A8-%D8%B3%D9%81%D8%B1%D8%A7-%D8%AF%D8%A7%D9%89%D9%85%D8%A7"},
-    {"باب": "الصلاة والطهارة", "سؤال": "هل الأفضل للمسافر أن يجمع؟ (ابن باز)", "جواب": "النازل المستقر الأفضل له ترك الجمع، ومن كان على ظهر سير فالأفضل له الجمع.", "دليل": "https://binbaz.org.sa/fatwas/20712/%D8%AD%D9%83%D9%85-%D8%A7%D9%84%D8%AC%D9%85%D8%B9-%D8%A8%D9%8A%D9%86-%D8%B5%D9%84%D8%A7%D8%AA%D9%8A%D9%86-%D9%84%D9%84%D9%85%D8%B3%D8%A7%D9%81%D8%B1"},
-    {"باب": "الصلاة والطهارة", "سؤال": "ما مدة القصر لمن نوى الإقامة؟ (ابن باز)", "جواب": "من نوى الإقامة أربعة أيام فأقل يترخص برخص السفر، وفي المسألة خلاف معتبر.", "دليل": "https://binbaz.org.sa/fatwas/5024/%D9%85%D8%AF%D8%A9-%D8%A7%D9%84%D9%82%D8%B5%D8%B1-%D9%81%D9%8A-%D8%A7%D9%84%D8%B3%D9%81%D8%B1"},
-    {"باب": "الزكاة والصيام", "سؤال": "من أكل أو شرب ناسياً في رمضان (فتوى ابن باز)", "جواب": "صومه صحيح ويتمه ولا شيء عليه.", "دليل": "https://binbaz.org.sa/fatwas/6020/%D8%AD%D9%83%D9%85-%D8%B5%D9%88%D9%85-%D9%85%D9%86-%D8%A7%D9%83%D9%84-%D8%A7%D9%88-%D8%B4%D8%B1%D8%A8-%D9%86%D8%A7%D8%B3%D9%8A%D8%A7-%D9%81%D9%8A-%D9%86%D9%87%D8%A7%D8%B1-%D8%B1%D9%85%D8%B6%D8%A7%D9%86"}
-  ]);
-
   try { DB = DB.concat(JSON.parse(localStorage.getItem('manaraDB')) || []); } catch (e) {}
-  $('statFatwas').textContent = DB.length;
+  if ($('statFatwas')) $('statFatwas').textContent = DB.length;
 
   let activeDbCat = '';
   function drawDb() {
     $('dbCountSpan').textContent = DB.length;
     const rawQ = $('dbQ').value.trim();
-    const terms = rawQ ? expandColloquialWords(rawQ) : [];
+    const terms = rawQ ? extractSmartTokens(rawQ) : [];
     const cats = ['', ...new Set(DB.map(r => r['باب']))];
 
     $('dbChips').innerHTML = '';
@@ -1592,10 +1710,10 @@ function countZikr(btn) {
 
     $('dbOut').innerHTML = '';
     if (!matches.length) {
-      $('dbOut').innerHTML = '<div class="loader">لا توجد مسألة مطابقة — جرّب أزرار البحث المباشر في المواقع بالأعلى.</div>';
+      $('dbOut').innerHTML = '<div class="loader">لا توجد مسألة مطابقة — جرّب البحث الشامل في تبويب «🔎 الباحث الشرعي».</div>';
       return;
     }
-    matches.slice(0, 40).forEach(r => {
+    matches.slice(0, 45).forEach(r => {
       const d = document.createElement('details');
       d.className = 'acc-box';
       const s = document.createElement('summary');
@@ -1604,35 +1722,37 @@ function countZikr(btn) {
       body.className = 'acc-body';
       body.style.whiteSpace = 'pre-line';
       body.textContent = r['جواب'];
-      const v = r['دليل'] || '';
-      if (v) {
-        const a = document.createElement('a');
-        a.className = 'acc-link';
-        a.textContent = v.startsWith('http') ? '🔗 اقرأ التفاصيل من المصدر' : '🔗 اقرأ الدليل';
-        a.href = /^https?:/.test(v) ? v : v[0] === 'q' ? 'https://quran.com/' + v.slice(1) : 'https://dorar.net/hadith/search?q=' + encodeURIComponent(v.slice(1));
-        a.target = '_blank'; a.rel = 'noopener';
-        body.appendChild(document.createElement('br'));
-        body.appendChild(a);
-      }
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+      actions.style.marginTop = '8px';
+      const cpBtn = document.createElement('button');
+      cpBtn.type = 'button';
+      cpBtn.className = 'btn btn-sm btn-outline';
+      cpBtn.textContent = '📋 نسخ';
+      cpBtn.onclick = () => copyText(r['سؤال'] + '\n\n' + r['جواب']);
+      const svBtn = document.createElement('button');
+      svBtn.type = 'button';
+      svBtn.className = 'btn btn-sm btn-gold';
+      svBtn.textContent = '🔖 حفظ';
+      svBtn.onclick = () => saveItem('مسألة فقهية', r['سؤال'], r['جواب']);
+      actions.append(cpBtn, svBtn);
+      body.appendChild(actions);
       d.append(s, body);
       $('dbOut').appendChild(d);
     });
   }
 
   $('dbQ').oninput = drawDb;
-  document.querySelectorAll('.ext').forEach(b => {
-    b.onclick = () => window.open('https://www.google.com/search?q=' + encodeURIComponent('site:' + b.dataset.s + ' ' + $('dbQ').value), '_blank', 'noopener');
-  });
   $('dbFile').onchange = async e => {
     try {
-      const n = JSON.parse(await e.target.files[0].text()).filter(r => ['باب', 'سؤال', 'جواب', 'دليل'].every(k => typeof r[k] === 'string'));
+      const n = JSON.parse(await e.target.files[0].text()).filter(r => ['باب', 'سؤال', 'جواب'].every(k => typeof r[k] === 'string'));
       const seen = new Set(DB.map(r => r['سؤال'])), add = n.filter(r => !seen.has(r['سؤال']));
       DB = DB.concat(add);
       let old = [];
       try { old = JSON.parse(localStorage.getItem('manaraDB')) || []; } catch (x) {}
       localStorage.setItem('manaraDB', JSON.stringify(old.concat(add)));
       drawDb();
-      alert(`✅ تمت إضافة ${add.length} مسألة جديدة بنجاح.`);
+      alert(`✅ تمت إضافة ${add.length} مسألة جديدة بنجاح داخل التطبيق.`);
     } catch (x) { alert('⚠️ ملف JSON غير صالح.'); }
   };
   $('dbExp').onclick = () => {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>منارة — الموسوعة الإسلامية الشاملة وداتا بيز المواقع والكتب</title>
+  <title>منارة — التطبيق الإسلامي والموسوعة الشاملة المستقلة</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0E3454" />
   <link rel="icon" type="image/png" href="icon.png" />
@@ -545,7 +545,7 @@
           <div class="brand-icon"><img src="icon.png" alt="منارة" onerror="this.style.display='none';this.parentNode.textContent='🕌';" /></div>
           <div>
             <h1>منارة — الموسوعة الإسلامية الشاملة</h1>
-            <small>+65 موقعاً موثقاً • +218 كتاباً مرجعياً وأرشيف الكتب • قرآن • حديث • سير • أدوات وفقه</small>
+            <small>تطبيق إسلامي متكامل ومستقل • فقه وفتاوى • قرآن وتفسير • +35,000 حديث • +218 كتاباً • سير • أدوات</small>
           </div>
         </div>
         <div class="top-actions">
@@ -554,12 +554,11 @@
         </div>
       </div>
       <div class="stats-bar">
-        <span class="stat-pill">🌐 <span id="statSites">65</span> موقعاً إسلامياً</span>
+        <span class="stat-pill">⚖️ <span id="statFatwas">133</span> مسألة وفتوى أوفلاين</span>
         <span class="stat-pill">📚 <span id="statBooks">218</span> كتاباً مرجعياً + Archive.org</span>
-        <span class="stat-pill">⚖️ <span id="statFatwas">68</span> مسألة أوفلاين</span>
         <span class="stat-pill">📖 114 سورة / 6,236 آية</span>
         <span class="stat-pill">📜 +35,000 حديث نبوي</span>
-        <span class="stat-pill">🛡️ 19 سيرة وقصة كاملة</span>
+        <span class="stat-pill">🛡️ 25 سيرة وقصة كاملة</span>
       </div>
     </div>
   </header>
@@ -567,7 +566,7 @@
   <!-- Desktop Navigation -->
   <nav class="desktop-nav">
     <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">🏠 يومك</button>
-    <button class="nav-btn" data-tab="sites" onclick="switchTab('sites')">🌐 المواقع والبحث</button>
+    <button class="nav-btn" data-tab="sites" onclick="switchTab('sites')">⚖️ الموسوعة الفقهية</button>
     <button class="nav-btn" data-tab="books" onclick="switchTab('books')">📚 مكتبة الكتب (+218)</button>
     <button class="nav-btn" data-tab="ai" onclick="switchTab('ai')">🔎 الباحث الشرعي</button>
     <button class="nav-btn" data-tab="quran" onclick="switchTab('quran')">📖 القرآن الكريم</button>
@@ -675,55 +674,41 @@
     </section>
 
 
-    <!-- 1. ISLAMIC WEBSITES DATABASE & FEDERATED SEARCH -->
+    <!-- 1. COMPLETE IN-APP FIQH & FATWA ENCYCLOPEDIA (ZERO EXTERNAL REDIRECTS) -->
     <section id="tab-sites" class="tab-section">
       <div class="card">
-        <h2 class="section-title">🔎 محرك البحث الموحد في جميع المواقع الإسلامية الموثوقة</h2>
-        <p class="section-sub">اكتب سؤالك بالعامية أو الفصحى؛ سيبحث فوراً في قاعدة المسائل والفتاوى المدمجة (تعمل بدون نت) ويعرض لك نتائج البحث المباشر في إسلام ويب، ابن باز، ابن عثيمين، الإسلام سؤال وجواب، الدرر السنية، الشاملة وتراث.</p>
+        <h2 class="section-title">⚖️ الموسوعة الفقهية والفتاوى (<span id="sitesCountBadge">133</span> مسألة موثّقة داخل التطبيق)</h2>
+        <p class="section-sub">ابحث بالعامية أو الفصحى لتقرأ الإجابة كاملة بأدلتها من القرآن والسنة وأقوال المذاهب الأربعة مباشرة داخل «منارة» بدون تحويل لأي موقع خارجي وبدون نت.</p>
         <div class="search-row">
-          <input id="federatedQueryInput" class="input" type="text" placeholder="ابحث عن أي فتوى، حديث، تفسير، أو مسألة (مثال: ينفع اجمع الصلاة وانا مسافر، فوائد البنك، نصاب الزكاة)..." onkeydown="if(event.key==='Enter') runFederatedSearch()" />
-          <button class="btn btn-gold" onclick="runFederatedSearch()">🔍 ابحث في كل المواقع</button>
+          <input id="federatedQueryInput" class="input" type="text" placeholder="ابحث عن أي مسألة (مثال: جمع الصلاة للمسافر، فوائد البنك، سجود السهو، زكاة الراتب، صحة حديث، وسواس)..." oninput="renderSitesDirectory()" onkeydown="if(event.key==='Enter') runFederatedSearch()" />
+          <button class="btn btn-gold" onclick="runFederatedSearch()">🔍 ابحث الآن</button>
         </div>
         <div class="chips">
           <button class="chip" onclick="quickFedSearch('ينفع اجمع واقصر الصلاة وانا مسافر')">جمع وقصر الصلاة</button>
           <button class="chip" onclick="quickFedSearch('نسيت ركعة سجود السهو')">سجود السهو</button>
           <button class="chip" onclick="quickFedSearch('فوائد البنوك والقروض الربوية')">فوائد البنوك</button>
           <button class="chip" onclick="quickFedSearch('مفسدات الصيام حقنة وقطرة')">مفسدات الصيام</button>
-          <button class="chip" onclick="quickFedSearch('نصاب زكاة المال والذهب')">نصاب زكاة المال</button>
-          <button class="chip" onclick="quickFedSearch('التداول والاسهم والفوركس')">الأسهم والفوركس</button>
-          <button class="chip" onclick="quickFedSearch('شروط الزواج والخطوبة')">الزواج والخطوبة</button>
-          <button class="chip" onclick="quickFedSearch('الرقية الشرعية الحسد')">الرقية الشرعية</button>
-        </div>
-
-        <div id="federatedResultsArea" style="display:none;" class="fed-box">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-            <h3 id="fedSearchHeading" class="section-title" style="margin:0;"></h3>
-            <button class="btn btn-sm btn-gold" onclick="synthesizeQueryWithAI()">🔎 بحث موسوعي شامل (آيات وكتب وفتاوى)</button>
-          </div>
-          <div id="fedLocalMatches"></div>
-          <h4 style="margin:14px 0 8px;font-size:0.96rem;">🌐 نتائج البحث المباشر داخل كبرى المواقع الإسلامية:</h4>
-          <div id="fedSitesLinks" class="grid"></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2 class="section-title">🌐 داتا بيز ودليل المواقع والمنصات الإسلامية الموثوقة (<span id="sitesCountBadge">65</span> موقعاً)</h2>
-        <p class="section-sub">تصفّح حسب التخصص، أو ابحث مباشرة داخل أي موقع من بطاقته بضغطة واحدة.</p>
-        <div class="search-row">
-          <input id="siteFilterInput" class="input" type="text" placeholder="ابحث في دليل المواقع (مثال: إسلام ويب، الدرر، ابن باز، الشاملة، تراث، أزهر، معجم)..." oninput="renderSitesDirectory()" />
+          <button class="chip" onclick="quickFedSearch('نصاب زكاة المال والراتب')">الزكاة والنصاب</button>
+          <button class="chip" onclick="quickFedSearch('التداول والاسهم والكريدت كارد')">المعاملات المعاصرة</button>
+          <button class="chip" onclick="quickFedSearch('شروط الزواج والخطوبة والطلاق')">الزواج والأسرة</button>
+          <button class="chip" onclick="quickFedSearch('الرقية الشرعية والوسواس')">الرقية والوسواس</button>
+          <button class="chip" onclick="quickFedSearch('صحة حديث ضعيف موضوع')">الأحاديث المنتشرة</button>
         </div>
         <div class="chips" id="siteCatChips">
           <button class="chip active" onclick="setSiteCategory('الكل', this)">الكل</button>
-          <button class="chip" onclick="setSiteCategory('الفتاوى والفقه', this)">الفتاوى والفقه</button>
+          <button class="chip" onclick="setSiteCategory('الصلاة والطهارة', this)">الصلاة والطهارة</button>
+          <button class="chip" onclick="setSiteCategory('الزكاة والصيام', this)">الزكاة والصيام</button>
+          <button class="chip" onclick="setSiteCategory('الحج والعمرة', this)">الحج والعمرة</button>
+          <button class="chip" onclick="setSiteCategory('المعاملات المالية', this)">المعاملات المالية</button>
+          <button class="chip" onclick="setSiteCategory('الأسرة والأحوال الشخصية', this)">الأسرة والأحوال الشخصية</button>
+          <button class="chip" onclick="setSiteCategory('المواريث', this)">المواريث</button>
+          <button class="chip" onclick="setSiteCategory('العقيدة والرقائق', this)">العقيدة والرقائق</button>
           <button class="chip" onclick="setSiteCategory('الحديث والتخريج', this)">الحديث والتخريج</button>
           <button class="chip" onclick="setSiteCategory('القرآن والتفسير', this)">القرآن والتفسير</button>
-          <button class="chip" onclick="setSiteCategory('الكتب والمخطوطات', this)">الكتب والمخطوطات</button>
-          <button class="chip" onclick="setSiteCategory('العقيدة والردود', this)">العقيدة والردود</button>
-          <button class="chip" onclick="setSiteCategory('السيرة والتاريخ', this)">السيرة والتاريخ</button>
-          <button class="chip" onclick="setSiteCategory('الدروس والصوتيات', this)">الدروس والصوتيات</button>
-          <button class="chip" onclick="setSiteCategory('اللغة والمعاجم', this)">اللغة والمعاجم</button>
         </div>
+        <div id="fiqhStatusLine" class="meta" style="margin-bottom:10px;"></div>
         <div id="sitesDirectoryGrid" class="grid"></div>
+        <div id="fiqhPager" style="display:flex;justify-content:center;gap:10px;margin-top:14px;"></div>
       </div>
     </section>
 
@@ -755,8 +740,8 @@
     <!-- 3. COMPREHENSIVE ISLAMIC RESEARCHER (ZERO API KEY) -->
     <section id="tab-ai" class="tab-section">
       <div class="card">
-        <h2 class="section-title">🔎 الباحث الشرعي والموسوعي الشامل (بدون مفتاح — فوري وموثّق)</h2>
-        <p class="section-sub">ابحث بالعامية أو الفصحى في كامل قواعد البيانات المدمجة (الفتاوى والمسائل، أمهات الكتب الـ 218، السير والأدلة العملية، الأذكار) + البحث الحي في آيات القرآن الكريم والمصادر الرسمية الموثوقة بدون الحاجة لأي مفتاح.</p>
+        <h2 class="section-title">🔎 الباحث الشامل داخل التطبيق (100% داخل «منارة» — بدون تحويل لأي موقع)</h2>
+        <p class="section-sub">محرك بحث فوري يبحث داخل التطبيق في: الموسوعة الفقهية (133 مسألة)، آيات القرآن الكريم، صحيحي البخاري ومسلم (+14,000 حديث)، أمهات الكتب (218 كتاباً)، السير والتاريخ، والأدلة العملية — وتظهر كل النتائج أمامك هنا مباشرة.</p>
         <div class="chips" id="aiModeChips">
           <button class="chip active" data-mode="شامل" onclick="selectAiMode(this)">شامل</button>
           <button class="chip" data-mode="فقه وفتوى" onclick="selectAiMode(this)">فقه وفتوى</button>
@@ -892,8 +877,8 @@
     <!-- 6. SAHABA & PROPHETS STORIES -->
     <section id="tab-stories" class="tab-section">
       <div class="card">
-        <h2 class="section-title">🛡️ سير الصحابة وقصص الأنبياء (19 قصة كاملة مفصّلة)</h2>
-        <p class="section-sub">اقرأ السير الكاملة بفصول سردية داخل القارئ الكتابي (نهاري / ورقي / ليلي)، أو ابحث عن سيرة أي صحابي أو نبي أو عالم في السير المدمجة وموسوعة تراجم وسير أعلام النبلاء.</p>
+        <h2 class="section-title">🛡️ سير الصحابة والأنبياء والأعلام (25 سيرة كاملة + بحث فوري داخل القارئ)</h2>
+        <p class="section-sub">اقرأ السير الكاملة بفصول سردية داخل القارئ الكتابي (نهاري / ورقي / ليلي)، أو اكتب اسم أي صحابي أو عالم أو معركة لتُعرض سيرته الكاملة مباشرة داخل التطبيق بدون مغادرته.</p>
         <div class="search-row">
           <input id="customStoryInput" class="input" type="text" placeholder="اكتب اسم أي صحابي أو نبي أو عالم (مثال: سعد بن أبي وقاص، صلاح الدين)..." />
           <button class="btn btn-gold" onclick="generateCustomStory()">🔍 ابحث عن سيرته</button>
@@ -902,6 +887,7 @@
           <button class="chip active" onclick="filterStories('all', this)">الكل</button>
           <button class="chip" onclick="filterStories('صحابة', this)">سير الصحابة وأمهات المؤمنين</button>
           <button class="chip" onclick="filterStories('أنبياء', this)">قصص الأنبياء</button>
+          <button class="chip" onclick="filterStories('علماء وقادة', this)">علماء وقادة الإسلام</button>
         </div>
         <div id="storiesGrid" class="grid"></div>
       </div>
@@ -1138,16 +1124,11 @@
             <button type="button" id="dbExp" class="btn btn-gold btn-sm">⬇️ تنزيل القاعدة</button>
           </div>
         </div>
-        <p class="section-sub">تجمع كل المسائل المدمجة بدون نت + ما تقوم باستيراده من ملفات JSON، مع أزرار بحث سريعة في كبار المواقع.</p>
+        <p class="section-sub">تجمع كل المسائل المدمجة بدون نت (133+ مسألة) + أي مسائل تقوم باستيرادها من ملفات JSON وتصديرها، وتعمل بالكامل داخل التطبيق.</p>
         <div class="search-row">
           <input id="dbQ" class="input" placeholder="ابحث في قاعدة المسائل (بالعامية أو الفصحى)..." />
         </div>
-        <div class="card-actions" style="margin-bottom:12px;">
-          <button type="button" class="btn btn-sm btn-outline ext" data-s="binbaz.org.sa">🔍 ابحث في ابن باز</button>
-          <button type="button" class="btn btn-sm btn-outline ext" data-s="islamweb.net">🔍 ابحث في إسلام ويب</button>
-          <button type="button" class="btn btn-sm btn-outline ext" data-s="binothaimin.net">🔍 ابحث في ابن عثيمين</button>
-          <button type="button" class="btn btn-sm btn-outline ext" data-s="islamqa.info">🔍 ابحث في الإسلام سؤال وجواب</button>
-        </div>
+
         <div id="dbChips" class="chips"></div>
         <div id="dbOut" style="display:flex;flex-direction:column;gap:10px;"></div>
         <p class="meta" style="margin-top:10px;">⚠️ هذه الملخصات للتعلم والمراجعة الشرعية، وفي النوازل الخاصة يُرجع لأهل العلم والمفتين.</p>
@@ -1192,7 +1173,7 @@
   <!-- Mobile Bottom Nav -->
   <nav class="mobile-nav">
     <button class="active" data-tab="home" onclick="switchTab('home')"><span class="ico">🏠</span>يومك</button>
-    <button data-tab="sites" onclick="switchTab('sites')"><span class="ico">🌐</span>المواقع</button>
+    <button data-tab="sites" onclick="switchTab('sites')"><span class="ico">⚖️</span>الفقه</button>
     <button data-tab="books" onclick="switchTab('books')"><span class="ico">📚</span>الكتب</button>
     <button data-tab="ai" onclick="switchTab('ai')"><span class="ico">🔎</span>الباحث</button>
     <button data-tab="quran" onclick="switchTab('quran')"><span class="ico">📖</span>القرآن</button>
@@ -1245,10 +1226,10 @@
           <h4 style="font-size:0.95rem;color:var(--gold);">📦 موسوعة منارة تعمل بالكامل بدون أي مفاتيح API</h4>
           <p class="meta">جميع أدوات البحث والفتاوى الأوفلاين والكتب والتفاسير المقارنة والأحاديث والسير والأذان في الخلفية تعمل مجاناً وبشكل مباشر وموثّق من أمهات الكتب والمصادر الرسمية دون الحاجة لأي مفتاح أو اشتراك.</p>
           <div class="stats-bar" style="margin-top:4px;">
-            <span class="badge">🌐 65 موقعاً موثقاً</span>
-            <span class="badge">📚 218 كتاباً مرجعياً</span>
-            <span class="badge">⚖️ 72 مسألة أوفلاين</span>
-            <span class="badge">🛡️ 19 سيرة كاملة</span>
+            <span class="badge">⚖️ 133 مسألة فقهية أوفلاين</span>
+            <span class="badge">📚 218 كتاباً + قارئ مدمج</span>
+            <span class="badge">📜 +35,000 حديث نبوي</span>
+            <span class="badge">🛡️ 25 سيرة + باحث أعلام</span>
             <span class="badge">📻 12 إذاعة مباشرة</span>
             <span class="badge">🧠 30 سؤالاً</span>
           </div>
