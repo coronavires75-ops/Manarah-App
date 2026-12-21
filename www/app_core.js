@@ -308,7 +308,7 @@ function renderBooksCatalog() {
   ` : '';
 }
 
-/* =================== PDF-FIRST BOOK ENGINE + OFFLINE PDF CACHE (IndexedDB) =================== */
+/* =================== PDF-FIRST EXACT-MATCH BOOK ENGINE + HD COVERS + OFFLINE CACHE =================== */
 const PDF_IDB_NAME = 'manarah_pdf_books_db';
 const PDF_IDB_STORE = 'pdfs';
 
@@ -354,14 +354,30 @@ async function fetchArchivePdfList(identifier) {
   if (!r.ok) return [];
   const meta = await r.json();
   const files = (meta && Array.isArray(meta.files)) ? meta.files : [];
-  return files
-    .filter(f => f && f.name && /\.pdf$/i.test(f.name) && !/_text\.pdf$/i.test(f.name))
-    .sort((a, b) => (Number(a.size || 0) - Number(b.size || 0)))
-    .map(f => ({
-      name: f.name,
-      sizeMB: f.size ? (Number(f.size) / 1048576).toFixed(1) : '',
-      url: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(f.name).replace(/%2F/g, '/')}`
-    }));
+  let pdfs = files.filter(f => f && f.name && /\.pdf$/i.test(f.name) && !/_text\.pdf$/i.test(f.name));
+  const realPdfs = pdfs.filter(f => Number(f.size || 0) >= 120000);
+  if (realPdfs.length) pdfs = realPdfs;
+  const hasVolNums = pdfs.length > 1 && pdfs.every(f => /\d+/.test(f.name));
+  if (hasVolNums) {
+    pdfs.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  } else {
+    pdfs.sort((a, b) => Number(b.size || 0) - Number(a.size || 0));
+  }
+  return pdfs.map(f => ({
+    name: f.name,
+    sizeMB: f.size ? (Number(f.size) / 1048576).toFixed(1) : '',
+    url: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(f.name).replace(/%2F/g, '/')}`
+  }));
+}
+
+function titleMatchRatio(candidateTitle, targetTitle) {
+  const stop = new Set(['كتاب','شرح','مختصر','في','من','على','عن','الى','ال','و']);
+  const tWords = normalizeAr(targetTitle).split(/\s+/).filter(w => w.length >= 2 && !stop.has(w));
+  const cNorm = normalizeAr(candidateTitle);
+  if (!tWords.length) return 0;
+  if (cNorm.includes(normalizeAr(targetTitle))) return 1.0;
+  const hits = tWords.filter(w => cNorm.includes(w) || cNorm.includes(w.replace(/^ال/, ''))).length;
+  return hits / tWords.length;
 }
 
 async function openBookDirectPdf(title, author) {
@@ -371,7 +387,7 @@ async function openBookDirectPdf(title, author) {
   document.getElementById('modalTitle').textContent = '📄 ' + cleanTitle;
   document.getElementById('modalToolbar').style.display = 'none';
   const body = document.getElementById('modalBody');
-  body.innerHTML = '<div class="loader">⏳ جاري تجهيز نسخة الـ PDF الكاملة للكتاب...</div>';
+  body.innerHTML = '<div class="loader">⏳ جاري البحث عن النسخة المطابقة تماماً للكتاب...</div>';
   openModal('readerModal');
 
   const cached = await getCachedPdf(cacheKey);
@@ -380,43 +396,70 @@ async function openBookDirectPdf(title, author) {
   }
 
   if (!navigator.onLine) {
-    body.innerHTML = '<div class="loader">⚠️ أنت غير متصل بالإنترنت — اتصل بالنت مرة واحدة واحفظ الكتاب PDF ليفتح معك أوفلاين دائماً.</div>';
+    body.innerHTML = '<div class="loader">⚠️ أنت غير متصل بالإنترنت — اتصل بالنت مرة واحدة واحفظ الكتاب PDF ليفتح أوفلاين دائماً.</div>';
     return;
   }
 
   try {
     const E = encodeURIComponent;
-    const authorWord = author ? String(author).replace(/الإمام|الحافظ|الشيخ|د\.|ابن /g, '').trim().split(/\s+/)[0] : '';
+    const one = v => (Array.isArray(v) ? v[0] : v) || '';
+    const esc = x => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const freePdf = ' AND mediatype:texts AND format:("Text PDF" OR "Additional Text PDF" OR "Image Container PDF") AND NOT access-restricted-item:true';
+
     const queries = [
-      `(${smartQuery(cleanTitle)}) AND mediatype:texts AND format:("Text PDF" OR "Additional Text PDF" OR "Image Container PDF") AND NOT access-restricted-item:true`,
-      `(${smartQuery(cleanTitle + (authorWord ? ' ' + authorWord : ''))}) AND mediatype:texts AND NOT access-restricted-item:true`
+      `title:("${cleanTitle}")${freePdf}`,
+      `title:(${smartQuery(cleanTitle)})${freePdf}`
     ];
 
-    let docs = [];
+    let candidates = [];
     for (const qStr of queries) {
-      const res = await fetch(`https://archive.org/advancedsearch.php?q=${E(qStr)}&fl[]=identifier,title,creator&sort[]=downloads+desc&rows=8&output=json`);
+      const res = await fetch(`https://archive.org/advancedsearch.php?q=${E(qStr)}&fl[]=identifier,title,creator&rows=12&output=json`);
       if (!res.ok) continue;
       const d = await res.json();
-      docs = (d && d.response && d.response.docs) ? d.response.docs : [];
-      if (docs.length) break;
+      const docs = (d && d.response && d.response.docs) ? d.response.docs : [];
+      for (const doc of docs) {
+        const dt = one(doc.title);
+        const ratio = titleMatchRatio(dt, cleanTitle);
+        if (ratio >= 0.6) {
+          candidates.push({ id: doc.identifier, title: dt, by: one(doc.creator), ratio });
+        }
+      }
+      if (candidates.length) break;
     }
 
-    if (!docs.length) {
+    const seen = new Set();
+    candidates = candidates.filter(c => !seen.has(c.id) && seen.add(c.id))
+      .sort((a, b) => b.ratio - a.ratio);
+
+    if (!candidates.length) {
       body.innerHTML = `<div class="fed-box" style="text-align:center;">
-        <p class="meta" style="margin-bottom:10px;">⚠️ لم يُعثر على نسخة PDF تلقائية بهذا الاسم الدقيق — جرّب البحث باسم مختصر:</p>
-        <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');quickSearchBook('${escapeJs(cleanTitle.split(/\s+/).slice(0, 3).join(' '))}')">🔍 ابحث عن نسخ أخرى للكتاب</button>
+        <p class="meta" style="margin-bottom:10px;">لم تُعثر على نسخة PDF مطابقة تماماً لعنوان «${esc(cleanTitle)}» — يمكنك اختيار أقرب نسخة من البحث:</p>
+        <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');quickSearchBook('${escapeJs(cleanTitle)}')">🔍 عرض جميع النسخ المتاحة</button>
       </div>`;
       return;
     }
 
-    for (const doc of docs.slice(0, 4)) {
-      const pdfs = await fetchArchivePdfList(doc.identifier);
+    if (candidates[0].ratio >= 0.85) {
+      const pdfs = await fetchArchivePdfList(candidates[0].id);
       if (pdfs.length) {
-        return openPdfReader(pdfs[0].url, cleanTitle, null, cacheKey, pdfs, doc.identifier);
+        return openPdfReader(pdfs[0].url, candidates[0].title || cleanTitle, null, cacheKey, pdfs, candidates[0].id);
       }
     }
 
-    openArchiveReader(docs[0].identifier, cleanTitle);
+    body.innerHTML = `
+      <div class="fed-box" style="margin-bottom:10px;"><strong style="color:var(--gold);">📚 اختر الطبعة التي تريد قراءتها من «${esc(cleanTitle)}»:</strong></div>
+      <div class="lib-cards-grid">
+        ${candidates.slice(0, 8).map(c => `
+          <div class="lib-card-rich" onclick="openArchiveReader('${escapeJs(c.id)}', '${escapeJs(c.title)}')">
+            <img class="lib-cover" src="https://archive.org/services/img/${encodeURIComponent(c.id)}" loading="lazy" alt="" onerror="this.outerHTML='<div class=lib-cover-fallback>📖</div>'" />
+            <div class="lib-card-info">
+              <div class="lib-card-title">${esc(c.title)}</div>
+              ${c.by ? `<div class="lib-card-sub">✍️ ${esc(c.by)}</div>` : ''}
+              <span class="badge" style="align-self:flex-start;margin-top:4px;">📄 افتح PDF</span>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
   } catch (e) {
     body.innerHTML = '<div class="loader">⚠️ تعذّر الاتصال بأرشيف الكتب الآن — تأكد من الإنترنت وأعد المحاولة.</div>';
   }
@@ -447,21 +490,20 @@ async function searchArchiveBooks() {
   const E = encodeURIComponent;
 
   const pdfFilter = ' AND mediatype:texts AND format:("Text PDF" OR "Additional Text PDF" OR "Image Container PDF") AND NOT access-restricted-item:true';
-  const anyFreeFilter = ' AND mediatype:texts AND NOT access-restricted-item:true';
 
-  const arch = (filterStr, lang) => get(`https://archive.org/advancedsearch.php?q=${E('(' + smartQuery(q) + ')' + filterStr)}${lang ? E(' AND language:(ara OR Arabic)') : ''}&fl[]=identifier,title,creator,language&sort[]=downloads+desc&rows=25&page=${pg}&output=json`)
+  const arch = (qExpr, lang) => get(`https://archive.org/advancedsearch.php?q=${E(qExpr + pdfFilter)}${lang ? E(' AND language:(ara OR Arabic)') : ''}&fl[]=identifier,title,creator,language&rows=20&page=${pg}&output=json`)
     .then(d => (d.response && d.response.docs ? d.response.docs : []).map(x => ({
-      src: '📄 كتاب كامل PDF',
       id: x.identifier,
       title: one(x.title),
       by: one(x.creator),
-      lang: [].concat(x.language || []).join(' ')
+      lang: [].concat(x.language || []).join(' '),
+      rel: titleMatchRatio(one(x.title), q)
     })));
 
   const res = await Promise.allSettled([
-    arch(pdfFilter, true),
-    arch(pdfFilter, false),
-    arch(anyFreeFilter, true)
+    arch(`title:(${smartQuery(q)})`, true),
+    arch(`(${smartQuery(q)})`, true),
+    arch(`title:(${smartQuery(q)})`, false)
   ]);
 
   const seen = new Set();
@@ -471,7 +513,7 @@ async function searchArchiveBooks() {
     if (seen.has(x.id)) return false;
     seen.add(x.id);
     return true;
-  }).slice(0, 32);
+  }).sort((a, b) => b.rel - a.rel).slice(0, 30);
 
   if (!items.length) {
     box.innerHTML = res.every(r => r.status === 'rejected')
@@ -481,15 +523,16 @@ async function searchArchiveBooks() {
   }
 
   box.innerHTML = items.map(x => `
-    <div class="item-card">
-      <div>
-        <span class="badge">${x.src}</span>
-        <h3 style="margin-top:6px;">${esc(x.title)}</h3>
-        ${x.by ? `<div class="meta">✍️ ${esc(x.by)}</div>` : ''}
-      </div>
-      <div class="card-actions">
-        <button class="btn btn-sm btn-gold" onclick="openArchiveReader('${escapeJs(x.id)}', '${escapeJs(x.title)}')">📄 افتح واقرأ PDF</button>
-        <button class="btn btn-sm btn-outline" onclick="saveItem('كتاب PDF', '${escapeJs(x.title)}', '${escapeJs('معرّف الكتاب: ' + x.id + (x.by ? ' — المؤلف: ' + x.by : ''))}')">🔖 حفظ</button>
+    <div class="lib-card-rich" onclick="openArchiveReader('${escapeJs(x.id)}', '${escapeJs(x.title)}')">
+      <img class="lib-cover" src="https://archive.org/services/img/${encodeURIComponent(x.id)}" loading="lazy" alt="" onerror="this.outerHTML='<div class=lib-cover-fallback>📖</div>'" />
+      <div class="lib-card-info">
+        <span class="badge" style="align-self:flex-start;">📄 كتاب PDF</span>
+        <div class="lib-card-title">${esc(x.title)}</div>
+        ${x.by ? `<div class="lib-card-sub">✍️ ${esc(x.by)}</div>` : ''}
+        <div style="display:flex;gap:6px;margin-top:4px;">
+          <button type="button" class="btn btn-sm btn-gold" onclick="event.stopPropagation();openArchiveReader('${escapeJs(x.id)}', '${escapeJs(x.title)}')">📄 اقرأ الآن</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="event.stopPropagation();saveItem('كتاب PDF', '${escapeJs(x.title)}', '${escapeJs('معرّف الكتاب: ' + x.id + (x.by ? ' — ' + x.by : ''))}')">🔖</button>
+        </div>
       </div>
     </div>`).join('') +
     `<div style="grid-column:1/-1;display:flex;gap:8px;justify-content:center;margin:10px 0">${pg > 1 ? '<button class="btn btn-sm btn-outline" onclick="bookPage(-1)">السابق</button>' : ''}<button class="btn btn-sm btn-gold" onclick="bookPage(1)">المزيد من الكتب ⬅️</button></div>`;
@@ -3633,9 +3676,9 @@ switchAzkarSub('sabah');
 /* Footer developer channel & username preserved */
 
 
-/* ===== مكتبات الكتب المدمجة داخل منارة v9.0.7 (عرض بطاقات منظّم + قارئ نصوص وPDF فوري) ===== */
+/* ===== مكتبات الكتب المدمجة داخل منارة (عرض بطاقات احترافي مع أغلفة + قارئ PDF عالي الدقة) ===== */
 window.EMBED_SITES = [
-  { name: 'مكتبة التراث الشاملة', ico: '🏛️', url: 'https://shamela.ws/', search: 'https://shamela.ws/search?q={q}', host: 'shamela.ws' },
+  { name: 'مكتبة التراث الشاملة', ico: '🏛️', url: 'https://shamela.ws/categories', search: 'https://shamela.ws/search?q={q}', host: 'shamela.ws' },
   { name: 'خزانة الكتب المصوّرة', ico: '📄', url: 'https://waqfeya.net/', search: 'https://waqfeya.net/search.php?q={q}', host: 'waqfeya.net' },
   { name: 'مكتبة هنداوي النصية', ico: '📖', url: 'https://www.hindawi.org/books/', search: 'https://www.hindawi.org/search/keyword/{q}/', host: 'hindawi.org' },
   { name: 'دار الإسلام للكتب', ico: '🕌', url: 'https://islamhouse.com/ar/books/', search: 'https://islamhouse.com/ar/search?q={q}', host: 'islamhouse.com' },
@@ -3647,6 +3690,7 @@ window.EMBED_SITES = [
 
 const siteHist = [];
 let activeEmbedCfg = null;
+let pdfZoomMultiplier = 1.0;
 
 function isAllowedLibraryHost(hostname) {
   const h = String(hostname || '').toLowerCase().replace(/^www\./, '');
@@ -3658,9 +3702,19 @@ async function siteFetch(url) {
   return await manarahLiveFetchText(url, 13000);
 }
 
+function resolveImgUrl(imgEl, baseUrl) {
+  if (!imgEl) return '';
+  const raw = imgEl.getAttribute('data-src') || imgEl.getAttribute('data-lazy-src') || imgEl.getAttribute('src') || '';
+  if (!raw || raw.startsWith('data:') || /logo|icon|avatar|spinner|placeholder/i.test(raw)) return '';
+  try {
+    const u = new URL(raw, baseUrl);
+    return /^https?:$/.test(u.protocol) ? u.href : '';
+  } catch (e) { return ''; }
+}
+
 function parseEmbeddedLibraryPage(html, baseUrl) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script,style,nav,header,footer,aside,form,iframe,noscript,svg,select,input,video,audio,.navbar,.footer,.header,.hero-banner,.stats,.counter,.ads,.ad,.social,.share,.comments,.breadcrumb').forEach(e => e.remove());
+  doc.querySelectorAll('script,style,nav,header,footer,aside,form,iframe,noscript,svg,select,input,video,audio,.navbar,.footer,.header,.hero-banner,.stats,.counter,.ads,.ad,.social,.share,.comments,.breadcrumb,.related,.sidebar').forEach(e => e.remove());
 
   const pageTitle = manarahSanitizeBrand((doc.querySelector('h1') && doc.querySelector('h1').textContent) || doc.title || '');
   const root = doc.querySelector('main,article,#content,.content,#main,.books-list,.book-content,.nass') || doc.body;
@@ -3671,7 +3725,6 @@ function parseEmbeddedLibraryPage(html, baseUrl) {
   const navLinks = { next: '', prev: '' };
   const seenUrls = new Set();
 
-  // 1. Extract all actionable links (PDFs, Books, Categories, Next/Prev pages)
   const anchors = root.querySelectorAll('a[href]');
   for (const a of anchors) {
     const rawHref = (a.getAttribute('href') || '').trim();
@@ -3691,7 +3744,6 @@ function parseEmbeddedLibraryPage(html, baseUrl) {
       }
       continue;
     }
-
     if (isArchiveItem) {
       const archId = isArchiveItem[2];
       if (!seenUrls.has('arch:' + archId)) {
@@ -3704,7 +3756,6 @@ function parseEmbeddedLibraryPage(html, baseUrl) {
     if (!isAllowedLibraryHost(u.hostname)) continue;
     if (!text || text.length < 2) continue;
 
-    // Detect Next / Previous chapter or page links
     if (/^(التالي|الصفحة التالية|الفصل التالي|الجزء التالي|»|›|next)$/i.test(text) || /next/i.test(a.getAttribute('rel') || '')) {
       if (!navLinks.next) navLinks.next = href;
       continue;
@@ -3714,44 +3765,40 @@ function parseEmbeddedLibraryPage(html, baseUrl) {
       continue;
     }
 
-    if (/^(الرئيسية|اتصل بنا|عن الموقع|تسجيل|دخول|حساب|الشروط|الخصوصية|المزيد|تطبيق|تويتر|فيسبوك|تيليجرام|يوتيوب|الموقع الرسمي|اسأل الشاملة)/.test(text)) continue;
+    if (/^(الرئيسية|اتصل بنا|عن الموقع|تسجيل|دخول|حساب|الشروط|الخصوصية|المزيد|تطبيق|تويتر|فيسبوك|تيليجرام|يوتيوب|الموقع الرسمي|اسأل الشاملة|تصفح|بحث)/.test(text)) continue;
     if (seenUrls.has(href)) continue;
     seenUrls.add(href);
 
-    // Classify as Book/Article vs Category
     const isBookUrl = /\/(book|books|fatwa|article|feqhia|library|read|download|item|page)\b/i.test(u.pathname) || /\/\d+\/?$/.test(u.pathname);
-    const isCatUrl = /\/(category|categories|section|sections|cat|tag|author|authors)\b/i.test(u.pathname) || text.length <= 26;
+    const isCatUrl = /\/(category|categories|section|sections|cat|tag)\b/i.test(u.pathname);
 
-    // Look for short description/author near the link
-    let sub = '';
+    let sub = '', img = '';
     const cardWrap = a.closest('article, .book, .card, .item, .book_item, .media, li, tr');
     if (cardWrap) {
+      img = resolveImgUrl(cardWrap.querySelector('img'), baseUrl);
       const pEl = cardWrap.querySelector('p, .author, .desc, .summary, small, .meta');
       if (pEl && pEl !== a) {
         const st = manarahSanitizeBrand(pEl.textContent || '');
-        if (st && st !== text && st.length > 4) sub = st.slice(0, 140);
+        if (st && st !== text && st.length > 4) sub = st.slice(0, 120);
       }
     }
 
-    if (isBookUrl && text.length >= 6) {
-      bookCards.push({ title: text.slice(0, 160), sub, url: href });
-    } else if (isCatUrl && text.length >= 3 && text.length <= 48) {
+    if (isCatUrl && text.length >= 3 && text.length <= 50) {
       catLinks.push({ title: text, url: href });
-    } else if (text.length >= 10) {
-      bookCards.push({ title: text.slice(0, 160), sub, url: href });
+    } else if ((isBookUrl && text.length >= 5) || text.length >= 10) {
+      bookCards.push({ title: text.slice(0, 150), sub, img, url: href });
+    } else if (text.length >= 3 && text.length <= 36) {
+      catLinks.push({ title: text, url: href });
     }
   }
 
-  // 2. Extract clean reading paragraphs (for actual book/chapter reading pages)
   const paragraphs = [];
   const seenP = new Set();
-  // Prefer dedicated book text containers (e.g., Shamela .nass, Hindawi .chapter-content, Dorar .dorar_content)
   const textRoot = root.querySelector('.nass, .book-text, .chapter-content, .article-body, .entry-content, .book_content, article') || root;
   textRoot.querySelectorAll('h1,h2,h3,h4,p,blockquote').forEach(el => {
     const t = manarahSanitizeBrand(el.textContent || '');
     if (t.length < 22 || seenP.has(t)) return;
     if (/^(الموقع الرسمي|اسأل الشاملة|جميع الحقوق|تسجيل الدخول|أقسام المكتبة|شارك|طباعة)/.test(t)) return;
-    // Skip elements that are mostly just a link list
     const linkChars = Array.from(el.querySelectorAll('a')).reduce((s, x) => s + (x.textContent || '').length, 0);
     if (linkChars > t.length * 0.72) return;
     seenP.add(t);
@@ -3765,7 +3812,7 @@ function parseEmbeddedLibraryPage(html, baseUrl) {
     pageTitle,
     isReadingPage,
     pdfLinks: pdfLinks.slice(0, 8),
-    bookCards: bookCards.slice(0, 60),
+    bookCards: bookCards.slice(0, 50),
     catLinks: catLinks.slice(0, 36),
     paragraphs: paragraphs.slice(0, 220),
     navLinks
@@ -3791,7 +3838,7 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
   document.getElementById('modalTitle').textContent = '📄 ' + (title || 'قارئ PDF — منارة');
   document.getElementById('modalToolbar').style.display = 'none';
   const body = document.getElementById('modalBody');
-  body.innerHTML = '<div class="loader">⏳ جاري تحميل صفحات الـ PDF داخل قارئ «منارة»...</div>';
+  body.innerHTML = '<div class="loader">⏳ جاري تحميل صفحات الـ PDF بدقة عالية داخل «منارة»...</div>';
   openModal('readerModal');
 
   try {
@@ -3844,14 +3891,16 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
     body.innerHTML = `
       <div class="lib-nav-bar" style="position:sticky;top:0;z-index:5;margin-top:0;">
         <span class="badge">📖 ${pdf.numPages} صفحة${preloadedBytes ? ' • أوفلاين ✅' : ''}</span>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <input id="pdfJumpInp" type="number" min="1" max="${pdf.numPages}" placeholder="صفحة..." style="width:74px;padding:5px 8px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:0.82rem;" onkeydown="if(event.key==='Enter') jumpToPdfPage()" />
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="setPdfZoom(0.2)">🔍+</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="setPdfZoom(-0.2)">🔍-</button>
+          <input id="pdfJumpInp" type="number" min="1" max="${pdf.numPages}" placeholder="صفحة" style="width:66px;padding:5px 6px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:0.82rem;" onkeydown="if(event.key==='Enter') jumpToPdfPage()" />
           <button type="button" class="btn btn-sm btn-outline" onclick="jumpToPdfPage()">انتقال</button>
-          ${!preloadedBytes && url ? `<button type="button" class="btn btn-sm btn-gold" id="savePdfOfflineBtn">💾 حفظ أوفلاين</button>` : ''}
+          ${!preloadedBytes && url ? `<button type="button" class="btn btn-sm btn-gold" id="savePdfOfflineBtn">💾 أوفلاين</button>` : ''}
         </div>
       </div>
       ${volHtml}
-      <div id="pdfPagesWrap"></div>
+      <div id="pdfPagesWrap" style="overflow-x:auto;"></div>
     `;
 
     const saveBtn = document.getElementById('savePdfOfflineBtn');
@@ -3865,7 +3914,7 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
           const bytes = new Uint8Array(await r.arrayBuffer());
           const ok = await saveCachedPdf(cacheKey || ('pdf_' + normalizeAr(title).slice(0, 60)), { title, url, bytes, savedAt: Date.now() });
           if (!ok) throw 0;
-          saveBtn.textContent = '✅ محفوظ أوفلاين';
+          saveBtn.textContent = '✅ محفوظ';
         } catch (e) {
           saveBtn.disabled = false;
           saveBtn.textContent = '⚠️ حاول مجدداً';
@@ -3881,22 +3930,32 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
       }
     };
 
+    window.setPdfZoom = function(delta) {
+      pdfZoomMultiplier = Math.max(0.8, Math.min(2.2, pdfZoomMultiplier + delta));
+      document.querySelectorAll('#pdfPagesWrap canvas').forEach(cv => {
+        cv.style.width = Math.round(100 * pdfZoomMultiplier) + '%';
+      });
+    };
+
     const wrap = document.getElementById('pdfPagesWrap');
-    const width = Math.min(body.clientWidth || 340, 880) - 8;
+    const baseWidth = Math.min(body.clientWidth || 350, 900) - 8;
+    const hdPixelRatio = Math.min(Math.max(window.devicePixelRatio || 2.2, 2.4), 3);
+
     const obs = new IntersectionObserver(es => es.forEach(async en => {
       if (!en.isIntersecting) return;
       const box = en.target; obs.unobserve(box);
       try {
         const page = await pdf.getPage(+box.dataset.n);
         const vp0 = page.getViewport({ scale: 1 });
-        const vp = page.getViewport({ scale: (width / vp0.width) * Math.min(window.devicePixelRatio || 1.5, 2) });
+        const vp = page.getViewport({ scale: (baseWidth / vp0.width) * hdPixelRatio });
         const cv = document.createElement('canvas');
-        cv.width = vp.width; cv.height = vp.height;
-        cv.style.cssText = 'width:100%;display:block;border-radius:6px;';
+        cv.width = Math.floor(vp.width);
+        cv.height = Math.floor(vp.height);
+        cv.style.cssText = `width:${Math.round(100 * pdfZoomMultiplier)}%;display:block;border-radius:6px;background:#fff;`;
         box.replaceChildren(cv);
         await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
       } catch (e) {}
-    }), { root: null, rootMargin: '600px' });
+    }), { root: null, rootMargin: '650px' });
 
     for (let n = 1; n <= pdf.numPages; n++) {
       const box = document.createElement('div');
@@ -3940,7 +3999,7 @@ async function openEmbeddedSite(url, name, cfgObj) {
        </div>`
     : '';
 
-  body.innerHTML = searchBarHtml + '<div class="loader">⏳ جاري تجهيز الكتب والفصول داخل «منارة»...</div>';
+  body.innerHTML = searchBarHtml + '<div class="loader">⏳ جاري تجهيز الكتب والأغلفة داخل «منارة»...</div>';
   openModal('readerModal');
 
   try {
@@ -3950,7 +4009,6 @@ async function openEmbeddedSite(url, name, cfgObj) {
 
     let out = searchBarHtml;
 
-    // Back + Prev/Next Bar
     if (siteHist.length > 1 || parsed.navLinks.prev || parsed.navLinks.next) {
       out += `<div class="lib-nav-bar">
         <div>${siteHist.length > 1 ? '<button type="button" class="btn btn-sm btn-outline" id="siteBack">↩ رجوع</button>' : ''}</div>
@@ -3961,10 +4019,9 @@ async function openEmbeddedSite(url, name, cfgObj) {
       </div>`;
     }
 
-    // Direct PDF / Archive Reader Buttons (Highlighted at TOP!)
     if (parsed.pdfLinks.length) {
       out += `<div class="fed-box" style="margin-bottom:12px;">
-        <strong style="color:var(--gold);display:block;margin-bottom:8px;">📄 نسخ جاهزة للقراءة الفورية داخل «منارة»:</strong>
+        <strong style="color:var(--gold);display:block;margin-bottom:8px;">📄 نسخ PDF جاهزة للقراءة الفورية داخل «منارة»:</strong>
         <div class="card-actions">
           ${parsed.pdfLinks.map(p => p.archiveId
             ? `<button type="button" class="btn btn-sm btn-gold" onclick="openArchiveReader('${escapeJs(p.archiveId)}', '${escapeJs(parsed.pageTitle || headerTitle)}')">📖 ${esc(p.label)}</button>`
@@ -3974,7 +4031,6 @@ async function openEmbeddedSite(url, name, cfgObj) {
       </div>`;
     }
 
-    // If Reading Page: Show clean book text FIRST!
     if (parsed.isReadingPage && parsed.paragraphs.length) {
       out += `<div style="margin-bottom:14px;">` +
         parsed.paragraphs.map(p => p.isHeading
@@ -3985,7 +4041,6 @@ async function openEmbeddedSite(url, name, cfgObj) {
       document.getElementById('modalSaveBtn').onclick = () => saveItem('كتاب', parsed.pageTitle || headerTitle, plain.slice(0, 15000));
     }
 
-    // Categories Chips
     if (parsed.catLinks.length) {
       out += `<h4 class="book-clean-h">🗂️ الأقسام والتصنيفات (${parsed.catLinks.length}):</h4>
         <div class="lib-chips-wrap">
@@ -3993,40 +4048,34 @@ async function openEmbeddedSite(url, name, cfgObj) {
         </div>`;
     }
 
-    // Structured Book Cards Grid
     if (parsed.bookCards.length) {
-      out += `<h4 class="book-clean-h">📚 الكتب والفصول المتاحة للقراءة (${parsed.bookCards.length}):</h4>
+      out += `<h4 class="book-clean-h">📚 الكتب المتاحة (${parsed.bookCards.length}):</h4>
         <div class="lib-cards-grid">
           ${parsed.bookCards.map(b => `
-            <div class="lib-card" onclick="openEmbeddedSite('${escapeJs(b.url)}', '${escapeJs(b.title)}')">
-              <div>
-                <div class="lib-card-title">📖 ${esc(b.title)}</div>
-                ${b.sub ? `<div class="lib-card-sub" style="margin-top:4px;">${esc(b.sub)}</div>` : ''}
-              </div>
-              <div style="display:flex;justify-content:flex-end;">
-                <span class="btn btn-sm btn-gold" style="padding:4px 10px;font-size:0.78rem;">افتح للقراءة ⬅️</span>
+            <div class="lib-card-rich" onclick="openEmbeddedSite('${escapeJs(b.url)}', '${escapeJs(b.title)}')">
+              ${b.img ? `<img class="lib-cover" src="${esc(b.img)}" loading="lazy" alt="" onerror="this.outerHTML='<div class=lib-cover-fallback>📖</div>'" />` : `<div class="lib-cover-fallback">📖</div>`}
+              <div class="lib-card-info">
+                <div class="lib-card-title">${esc(b.title)}</div>
+                ${b.sub ? `<div class="lib-card-sub">${esc(b.sub)}</div>` : ''}
+                <span class="badge" style="align-self:flex-start;margin-top:4px;">افتح للقراءة ⬅️</span>
               </div>
             </div>
           `).join('')}
         </div>`;
     }
 
-    // If neither text nor books nor PDFs found, offer instant fallback search in Archive/Wikisource!
     if (!parsed.isReadingPage && !parsed.bookCards.length && !parsed.catLinks.length && !parsed.pdfLinks.length) {
       const qFallback = (parsed.pageTitle || headerTitle).replace(/مكتبة|منارة/g, '').trim();
       out += `<div class="fed-box" style="text-align:center;">
-        <p class="meta" style="margin-bottom:10px;">⚠️ هذه الصفحة تعتمد على تحميل خارجي — يمكنك البحث عن الكتاب وقراءته مباشرة من قارئ منارة:</p>
-        <div class="card-actions" style="justify-content:center;">
-          <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');searchBookFromCatalog('${escapeJs(qFallback || 'التفسير')}')">🔎 ابحث عن الكتاب للقراءة المباشرة</button>
-        </div>
+        <p class="meta" style="margin-bottom:10px;">⚠️ لم تُستخرج كتب مباشرة من هذه الصفحة — افتح نسخة PDF للكتاب فوراً:</p>
+        <button type="button" class="btn btn-sm btn-gold" onclick="openBookDirectPdf('${escapeJs(qFallback || 'التفسير')}', '')">📄 ابحث وافتح PDF</button>
       </div>`;
     }
 
-    // Bottom Next/Prev navigation for long reading chapters
     if (parsed.navLinks.prev || parsed.navLinks.next) {
       out += `<div class="lib-nav-bar" style="margin-top:16px;">
-        ${parsed.navLinks.prev ? `<button type="button" class="btn btn-sm btn-outline" onclick="openEmbeddedSite('${escapeJs(parsed.navLinks.prev)}')">➡️ الصفحة السابقة</button>` : '<span></span>'}
-        ${parsed.navLinks.next ? `<button type="button" class="btn btn-sm btn-gold" onclick="openEmbeddedSite('${escapeJs(parsed.navLinks.next)}')">الصفحة التالية ⬅️</button>` : '<span></span>'}
+        ${parsed.navLinks.prev ? `<button type="button" class="btn btn-sm btn-outline" onclick="openEmbeddedSite('${escapeJs(parsed.navLinks.prev)}')">➡️ السابق</button>` : '<span></span>'}
+        ${parsed.navLinks.next ? `<button type="button" class="btn btn-sm btn-gold" onclick="openEmbeddedSite('${escapeJs(parsed.navLinks.next)}')">التالي ⬅️</button>` : '<span></span>'}
       </div>`;
     }
 
@@ -4038,8 +4087,8 @@ async function openEmbeddedSite(url, name, cfgObj) {
     siteHist.pop();
     body.innerHTML = searchBarHtml + `
       <div class="fed-box" style="text-align:center;">
-        <p class="meta" style="margin-bottom:10px;">⚠️ لم يستجب الخادم لهذه الصفحة الآن — جرّب البحث باسم الكتاب في خانة البحث بالأعلى أو من القارئ المباشر.</p>
-        <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');document.getElementById('bookSearchInput').focus();">🔎 البحث في القارئ المباشر</button>
+        <p class="meta" style="margin-bottom:10px;">⚠️ لم يستجب الخادم لهذه الصفحة الآن — جرّب البحث باسم الكتاب في قارئ PDF المباشر.</p>
+        <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('readerModal');switchTab('books');document.getElementById('bookSearchInput').focus();">🔎 البحث في قارئ PDF</button>
       </div>`;
   }
 }
@@ -4057,8 +4106,8 @@ window.runEmbedSiteSearch = function() {
   const box = document.createElement('div');
   box.id = 'embedShelf';
   box.className = 'card';
-  box.innerHTML = `<h2 class="section-title" style="margin-bottom:6px;">🏛️ خزائن ومكتبات الكتب المباشرة</h2>
-    <p class="section-sub">تصفّح الأقسام والكتب كبطاقات منظّمة واقرأ الفصول وملفات PDF مباشرة داخل «منارة».</p>
+  box.innerHTML = `<h2 class="section-title" style="margin-bottom:6px;">🏛️ خزائن ومكتبات الكتب المدمجة</h2>
+    <p class="section-sub">تصفّح الكتب بأغلفتها واقرأ الفصول وملفات PDF بدقة عالية مباشرة داخل «منارة».</p>
     <div class="book-sections-grid" style="margin:6px 0 0;"></div>`;
   const grid = box.querySelector('.book-sections-grid');
   window.EMBED_SITES.forEach(cfg => {
