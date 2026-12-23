@@ -1426,6 +1426,19 @@ window.toggleQuranMushafView = function() {
   renderCurrentSurahAyahs();
 };
 
+let quranTestHideMode = false;
+let activeHifzHighlightRange = null; // { surahNum, from, to }
+
+window.toggleQuranTestMode = function() {
+  quranTestHideMode = !quranTestHideMode;
+  const btn = document.getElementById('quranTestHideBtn');
+  if (btn) {
+    btn.className = quranTestHideMode ? 'btn btn-sm btn-gold' : 'btn btn-sm btn-outline';
+    btn.textContent = quranTestHideMode ? '👁️ إظهار الآيات' : '🙈 وضع التسميع';
+  }
+  renderCurrentSurahAyahs();
+};
+
 function renderCurrentSurahAyahs() {
   const box = document.getElementById('surahAyahs');
   if (!box || !currentSurahAyahs || !currentSurahAyahs.length) return;
@@ -1439,6 +1452,12 @@ function renderCurrentSurahAyahs() {
          <span class="tj-dot"><i style="background:#94A3B8"></i>لا يُنطق</span>
        </div>`
     : '';
+  const testBanner = quranTestHideMode
+    ? `<div class="fed-box" style="margin-bottom:10px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+         <span style="font-size:0.84rem;font-weight:700;color:var(--gold);">🙈 وضع التسميع والاختبار مفعّل — اقرأ من حفظك ثم اضغط على أي آية لكشفها والتأكد منها.</span>
+         <button type="button" class="btn btn-sm btn-outline" onclick="document.querySelectorAll('.hifz-hidden-ayah').forEach(e=>e.classList.toggle('revealed'))">👁️ كشف / إخفاء الكل</button>
+       </div>`
+    : '';
   const showBismillah = currentSurahNum !== 1 && currentSurahNum !== 9;
   const bismillahHtml = showBismillah ? `<div class="mushaf-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>` : '';
 
@@ -1450,18 +1469,30 @@ function renderCurrentSurahAyahs() {
     return quranTajweedOn ? parseTajweedToHtml(raw) : raw;
   };
 
-  if (quranMushafMode) {
-    box.innerHTML = `${legendHtml}<div class="mushaf-frame">${bismillahHtml}<div class="mushaf-continuous quran-text" style="font-size:${savedQFont}px;">` +
+  const isInHifzRange = (num) => activeHifzHighlightRange && activeHifzHighlightRange.surahNum === currentSurahNum && num >= activeHifzHighlightRange.from && num <= activeHifzHighlightRange.to;
+
+  if (quranMushafMode && !quranTestHideMode) {
+    box.innerHTML = `${legendHtml}${testBanner}<div class="mushaf-frame">${bismillahHtml}<div class="mushaf-continuous quran-text" style="font-size:${savedQFont}px;">` +
       currentSurahAyahs.map((a, idx) =>
-        `<span class="mushaf-ayah-span" onclick="showAyahTafsir(${idx})">${formatAyah(a, idx)} <span class="ayah-num">${a.numberInSurah}</span> </span>`
+        `<span class="mushaf-ayah-span ${isInHifzRange(a.numberInSurah) ? 'hifz-range-highlight' : ''}" id="qAyah_${a.numberInSurah}" onclick="showAyahTafsir(${idx})">${formatAyah(a, idx)} <span class="ayah-num">${a.numberInSurah}</span> </span>`
       ).join('') + `</div></div>`;
   } else {
-    box.innerHTML = `${legendHtml}<div class="mushaf-frame">${bismillahHtml}` +
-      currentSurahAyahs.map((a, idx) => `
-        <div class="ayah-box" onclick="showAyahTafsir(${idx})">
+    box.innerHTML = `${legendHtml}${testBanner}<div class="mushaf-frame">${bismillahHtml}` +
+      currentSurahAyahs.map((a, idx) => {
+        const hl = isInHifzRange(a.numberInSurah) ? 'hifz-range-highlight' : '';
+        if (quranTestHideMode) {
+          return `<div class="ayah-box ${hl}" id="qAyah_${a.numberInSurah}" onclick="this.querySelector('.hifz-hidden-ayah').classList.toggle('revealed')">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <span class="badge">آية ${a.numberInSurah} — اضغط للكشف</span>
+              <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.74rem;" onclick="event.stopPropagation();playSingleAyahAudio(${a.number})">🔊 سماع</button>
+            </div>
+            <div class="quran-text hifz-hidden-ayah" style="font-size:${savedQFont}px;">${formatAyah(a, idx)} <span class="ayah-num">${a.numberInSurah}</span></div>
+          </div>`;
+        }
+        return `<div class="ayah-box ${hl}" id="qAyah_${a.numberInSurah}" onclick="showAyahTafsir(${idx})">
           <div class="quran-text" style="font-size:${savedQFont}px;">${formatAyah(a, idx)} <span class="ayah-num">${a.numberInSurah}</span></div>
-        </div>
-      `).join('') + `</div>`;
+        </div>`;
+      }).join('') + `</div>`;
   }
 }
 
@@ -2289,11 +2320,18 @@ async function generateCustomStory() {
 }
 
 /* =================== 7. AZKAR & 99 NAMES =================== */
+let activeAzkarSubCat = 'sabah';
+let azkarAudioSeqRunning = false;
+
 function switchAzkarSub(sub, btn) {
+  activeAzkarSubCat = sub;
+  if (typeof window.stopAzkarAudio === 'function') window.stopAzkarAudio();
   document.querySelectorAll('#azkarCatChips .chip').forEach(c => c.classList.remove('active'));
   if (btn) btn.classList.add('active');
   const box = document.getElementById('azkarContainer');
+  const audioBar = document.getElementById('azkarAudioBar');
   if (sub === 'names') {
+    if (audioBar) audioBar.style.display = 'none';
     const names = (typeof NAMES_99_DB !== 'undefined') ? NAMES_99_DB : [];
     box.innerHTML = `<div class="names-grid">` +
       names.map(([n, m], i) => `
@@ -2301,15 +2339,24 @@ function switchAzkarSub(sub, btn) {
           <span class="badge" style="margin:0 auto;">${i + 1}</span>
           <h3 style="font-family:'Amiri',serif;font-size:1.38rem;margin:4px 0;">${n}</h3>
           <p class="meta" style="font-size:0.78rem;">${m}</p>
+          <button type="button" class="btn btn-sm btn-outline" style="margin-top:6px;" onclick="speakArabicPhrase('${escapeJs(n + '، ' + m)}')">🔊 استماع</button>
         </div>
       `).join('') + `</div>`;
     return;
   }
+  if (audioBar) audioBar.style.display = 'block';
+  const mp3Btn = document.getElementById('azkarMp3Btn');
+  if (mp3Btn) mp3Btn.style.display = (sub === 'sabah' || sub === 'masaa' || sub === 'sleep') ? 'inline-flex' : 'none';
+
   const items = (typeof AZKAR_DB !== 'undefined' && AZKAR_DB[sub]) ? AZKAR_DB[sub] : [];
-  box.innerHTML = items.map(z => `
-    <div class="zikr-card">
+  box.innerHTML = items.map((z, idx) => `
+    <div class="zikr-card" id="zikrCard_${idx}">
       <div class="hadith-text" style="margin:0;">${z.t}</div>
-      <button class="zikr-btn" data-left="${z.n}" onclick="countZikr(this)">المتبقي: ${z.n}</button>
+      <div style="display:flex;gap:6px;margin-top:10px;align-items:center;">
+        <button class="zikr-btn" style="margin-top:0;flex:1;" data-left="${z.n}" onclick="countZikr(this)">المتبقي: ${z.n}</button>
+        <button type="button" class="btn btn-outline btn-sm" style="padding:10px 12px;" onclick="speakSingleZikr(${idx})">🔊 استمع</button>
+        <button type="button" class="btn btn-outline btn-sm" style="padding:10px 10px;" onclick="copyText('${escapeJs(z.t)}')">📋</button>
+      </div>
     </div>
   `).join('');
 }
@@ -2322,8 +2369,10 @@ function countZikr(btn) {
   if (left === 0) {
     btn.textContent = '✅ تم بحمد الله';
     btn.classList.add('done');
+    if (navigator.vibrate) navigator.vibrate([35, 30, 50]);
   } else {
     btn.textContent = 'المتبقي: ' + left;
+    if (navigator.vibrate) navigator.vibrate(15);
   }
 }
 
@@ -2598,7 +2647,7 @@ function countZikr(btn) {
     }
   };
 
-  // =================== ULTRA-PRECISION 3-LAYER QIBLA ENGINE (WGS-84 VINCENTY + 3D TILT MATRIX + SATELLITE MAP + SUN) ===================
+  // =================== MAXIMUM-PRECISION QIBLA ENGINE v9.1.5 (9-DOF FUSION + MEDIAN-5 + GPS WATCH + GLOBAL WMM + DRAGGABLE SATELLITE PIN) ===================
   const KAABA_LAT = 21.422487;
   const KAABA_LON = 39.826206;
 
@@ -2609,37 +2658,72 @@ function countZikr(btn) {
   let qiblaDeclination = parseFloat(localStorage.getItem('manarah_qibla_decl') || '0') || 0;
   let compassListening = false;
   let gotAbsoluteSensor = false;
-  let gotAnyOrientation = false;
+  let gotFusionSensor = false;
   let smoothHeading = null;
   let cumulativeDialAngle = 0;
   let wasAlignedLock = false;
+  let medianBuffer = [];
   let recentHeadings = [];
   let activeQiblaMode = 'compass';
   let qiblaLeafletMap = null;
   let qiblaMapSatMode = true;
   let qiblaTileLayer = null;
   let qiblaMapGroup = null;
+  let gpsWatchId = null;
+  let bestGpsAccuracy = 99999;
 
-  // Draw crisp 360° degree ticks on SVG compass bezel
   (function initQiblaDialTicks() {
     const g = $('qiblaTicksGroup');
     if (!g) return;
     let html = '';
-    for (let deg = 0; deg < 360; deg += 10) {
+    for (let deg = 0; deg < 360; deg += 5) {
       const major = deg % 30 === 0;
-      const r1 = major ? 85 : 89;
+      const med = deg % 15 === 0;
+      const r1 = major ? 84 : (med ? 88 : 92);
       const r2 = 97;
       const rad = (deg - 90) * Math.PI / 180;
       const x1 = (110 + r1 * Math.cos(rad)).toFixed(1);
       const y1 = (110 + r1 * Math.sin(rad)).toFixed(1);
       const x2 = (110 + r2 * Math.cos(rad)).toFixed(1);
       const y2 = (110 + r2 * Math.sin(rad)).toFixed(1);
-      html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${deg === 0 ? '#DC2626' : (major ? 'var(--gold)' : 'var(--border)')}" stroke-width="${major ? 2.2 : 1.1}"/>`;
+      html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${deg === 0 ? '#DC2626' : (major ? 'var(--gold)' : 'var(--border)')}" stroke-width="${major ? 2.3 : (med ? 1.4 : 0.8)}"/>`;
     }
     g.innerHTML = html;
   })();
 
-  // WGS-84 Ellipsoidal Geodesic (Vincenty Inverse) — 0.001° precision anywhere on Earth!
+  function playQiblaLockChime() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1318.5, ctx.currentTime + 0.14);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.26);
+    } catch (e) {}
+  }
+
+  // Regional WMM-2025 Magnetic Declination Lookup (degrees East positive, West negative)
+  function estimateRegionalDeclination(lat, lon) {
+    if (lat >= 21 && lat <= 33 && lon >= 24 && lon <= 37) return 4.8;   // Egypt & Sudan North
+    if (lat >= 15 && lat <= 34 && lon > 37 && lon <= 56) return 3.6;    // Saudi Arabia, Gulf, Levant, Yemen
+    if (lat >= 34 && lat <= 43 && lon >= 25 && lon <= 45) return 6.0;   // Turkey & Caucasus
+    if (lat >= 20 && lat <= 37 && lon >= -17 && lon < 12) return -0.8;  // Morocco, Algeria, Tunisia
+    if (lat >= 20 && lat <= 35 && lon >= 12 && lon < 24) return 3.2;    // Libya
+    if (lat >= 35 && lat <= 60 && lon >= -10 && lon <= 25) return 2.2;  // Western & Central Europe
+    if (lat >= 24 && lat <= 50 && lon >= -85 && lon <= -65) return -12.5; // US/Canada East
+    if (lat >= 24 && lat <= 50 && lon >= -125 && lon < -100) return 11.5; // US/Canada West
+    if (lat >= 5 && lat <= 36 && lon >= 60 && lon <= 95) return 1.2;    // Pakistan & India
+    if (lat >= -12 && lat <= 10 && lon >= 95 && lon <= 125) return 0.8; // Indonesia & Malaysia
+    if (lat >= 30 && lat <= 46 && lon >= 125 && lon <= 146) return -7.8;// Japan & Korea
+    return 0;
+  }
+
   function computeVincentyQibla(lat1, lon1) {
     const a = 6378137.0, f = 1 / 298.257223563, b = (1 - f) * a;
     const toRad = d => d * Math.PI / 180;
@@ -2672,7 +2756,6 @@ function countZikr(btn) {
     return { bearing: (az + 360) % 360, distKm };
   }
 
-  // NOAA Exact Solar Position Algorithm (Azimuth & Altitude in degrees, 100% offline!)
   function computeSolarPosition(latDeg, lonDeg, dateObj) {
     const dt = dateObj || new Date();
     let y = dt.getUTCFullYear(), m = dt.getUTCMonth() + 1;
@@ -2682,23 +2765,19 @@ function countZikr(btn) {
     const jd = Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5;
     const T = (jd - 2451545.0) / 36525.0;
     const rad = x => x * Math.PI / 180, deg = x => x * 180 / Math.PI;
-
     const L0 = ((280.46646 + T * (36000.76983 + 0.0003032 * T)) % 360 + 360) % 360;
     const M = 357.52911 + T * (35999.05029 - 0.0001537 * T);
     const Mr = rad(M);
-    const C = (1.914602 - T * (0.004817 + 0.000014 * T)) * Math.sin(Mr)
-      + (0.019993 - 0.000101 * T) * Math.sin(2 * Mr) + 0.000289 * Math.sin(3 * Mr);
+    const C = (1.914602 - T * (0.004817 + 0.000014 * T)) * Math.sin(Mr) + (0.019993 - 0.000101 * T) * Math.sin(2 * Mr) + 0.000289 * Math.sin(3 * Mr);
     const omega = 125.04 - 1934.136 * T;
     const appLong = (L0 + C) - 0.00569 - 0.00478 * Math.sin(rad(omega));
     const eps0 = 23 + (26 + ((21.448 - T * (46.815 + T * (0.00059 - T * 0.001813))) / 60)) / 60;
     const eps = eps0 + 0.00256 * Math.cos(rad(omega));
     const dec = Math.asin(Math.sin(rad(eps)) * Math.sin(rad(appLong)));
-
     const yEq = Math.pow(Math.tan(rad(eps / 2)), 2);
     const eOrb = 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
     const L0r = rad(L0);
     const eot = 4 * deg(yEq * Math.sin(2 * L0r) - 2 * eOrb * Math.sin(Mr) + 4 * eOrb * yEq * Math.sin(Mr) * Math.cos(2 * L0r) - 0.5 * yEq * yEq * Math.sin(4 * L0r) - 1.25 * eOrb * eOrb * Math.sin(2 * Mr));
-
     const utcMin = dt.getUTCHours() * 60 + dt.getUTCMinutes() + dt.getUTCSeconds() / 60;
     const tst = ((utcMin + eot + 4 * lonDeg) % 1440 + 1440) % 1440;
     const haDeg = tst / 4 - 180;
@@ -2711,22 +2790,43 @@ function countZikr(btn) {
     return { azimuth: az, altitude: deg(alt) };
   }
 
-  // W3C Full 3D Tilt-Compensated Heading (Rz(alpha) * Rx(beta) * Ry(gamma) + screen orientation)
+  // Quaternion [qx, qy, qz, qw] -> Tilt-Compensated Heading + Pitch/Roll for 9-DOF AbsoluteOrientationSensor!
+  function computeQuaternionHeading(q) {
+    const [x, y, z, w] = q;
+    const r00 = 1 - 2 * (y * y + z * z);
+    const r01 = 2 * (x * y - z * w);
+    const r02 = 2 * (x * z + y * w);
+    const r10 = 2 * (x * y + z * w);
+    const r11 = 1 - 2 * (x * x + z * z);
+    const r12 = 2 * (y * z - x * w);
+    const r20 = 2 * (x * z - y * w);
+    const r21 = 2 * (y * z + x * w);
+    const r22 = 1 - 2 * (x * x + y * y);
+
+    let E, N;
+    if (r22 > 0.45) {
+      const scrAngle = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
+        ? window.screen.orientation.angle : (typeof window.orientation === 'number' ? window.orientation : 0);
+      const sr = scrAngle * Math.PI / 180;
+      const vx = -Math.sin(sr), vy = Math.cos(sr);
+      E = r00 * vx + r01 * vy;
+      N = r10 * vx + r11 * vy;
+    } else {
+      E = -r02;
+      N = -r12;
+    }
+    const beta = Math.asin(Math.max(-1, Math.min(1, r21))) * 180 / Math.PI;
+    const gamma = Math.atan2(-r20, r22) * 180 / Math.PI;
+    return { heading: (Math.atan2(E, N) * 180 / Math.PI + 360) % 360, beta, gamma };
+  }
+
   function computeTiltCompensatedHeading(alpha, beta, gamma) {
     const toRad = d => d * Math.PI / 180;
     const a = toRad(alpha || 0), b = toRad(beta || 0), g = toRad(gamma || 0);
-    const ca = Math.cos(a), sa = Math.sin(a);
-    const cb = Math.cos(b), sb = Math.sin(b);
-    const cg = Math.cos(g), sg = Math.sin(g);
-
-    const r00 = ca * cg - sa * sb * sg;
-    const r10 = sa * cg + ca * sb * sg;
-    const r01 = -sa * cb;
-    const r11 = ca * cb;
-    const r02 = ca * sg + sa * sb * cg;
-    const r12 = sa * sg - ca * sb * cg;
-    const r22 = cb * cg;
-
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+    const r00 = ca * cg - sa * sb * sg, r10 = sa * cg + ca * sb * sg;
+    const r01 = -sa * cb, r11 = ca * cb;
+    const r02 = ca * sg + sa * sb * cg, r12 = sa * sg - ca * sb * cg, r22 = cb * cg;
     let E, N;
     if (r22 > 0.45) {
       const scrAngle = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
@@ -2736,10 +2836,20 @@ function countZikr(btn) {
       E = r00 * vx + r01 * vy;
       N = r10 * vx + r11 * vy;
     } else {
-      E = -r02;
-      N = -r12;
+      E = -r02; N = -r12;
     }
     return (Math.atan2(E, N) * 180 / Math.PI + 360) % 360;
+  }
+
+  // Circular Median-of-5 filter to reject metallic/electronic spikes instantly
+  function medianCircularFilter(angleDeg) {
+    medianBuffer.push(angleDeg);
+    if (medianBuffer.length > 5) medianBuffer.shift();
+    if (medianBuffer.length < 3) return angleDeg;
+    const ref = medianBuffer[medianBuffer.length - 1];
+    const diffs = medianBuffer.map(v => ((v - ref + 540) % 360) - 180).sort((a, b) => a - b);
+    const medDiff = diffs[Math.floor(diffs.length / 2)];
+    return (ref + medDiff + 360) % 360;
   }
 
   function updateSunQiblaUI() {
@@ -2768,11 +2878,11 @@ function countZikr(btn) {
         `<div>🕋 زاوية القبلة الحقيقية: <strong>${qiblaBearing.toFixed(2)}°</strong> (من الشمال الجغرافي)</div>` +
         `<div>☀️ زاوية الشمس الآن: <strong>${sun.azimuth.toFixed(1)}°</strong> (ارتفاعها ${sun.altitude.toFixed(1)}° فوق الأفق)</div>` +
         `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card);border:1.5px solid var(--gold);">${sideText}</div>` +
-        `<div class="meta" style="font-size:0.75rem;margin-top:6px;">💡 في وضع البوصلة أيضاً، أدر الهاتف حتى تطابق علامة ☀️ على القرص مع موقع الشمس في السماء، وسيشير سهم الكعبة للقبلة الحقيقية 100% دون أي تأثر بالمغناطيس!</div>`;
+        `<div class="meta" style="font-size:0.75rem;margin-top:6px;">💡 في وضع البوصلة أيضاً، طابق علامة ☀️ على القرص مع الشمس الحقيقية في السماء ليتجه سهم الكعبة للقبلة بدقة فلكية 100%.</div>`;
     } else {
       box.innerHTML =
-        `<div>🌙 الشمس حالياً تحت الأفق (ارتفاع ${sun.altitude.toFixed(1)}°) — دليل الشمس يعمل نهاراً بين الشروق والغروب.</div>` +
-        `<div style="margin-top:6px;">🕋 زاوية القبلة من موقعك: <strong>${qiblaBearing.toFixed(2)}°</strong> — يمكنك استخدام تبويب <strong>🛰️ خريطة بيتك</strong> الآن للرؤية المباشرة ليلاً ونهاراً بدقة 100%.</div>`;
+        `<div>🌙 الشمس حالياً تحت الأفق — دليل الشمس يعمل نهاراً بين الشروق والغروب.</div>` +
+        `<div style="margin-top:6px;">🕋 زاوية القبلة من موقعك: <strong>${qiblaBearing.toFixed(2)}°</strong> — استخدم تبويب <strong>🛰️ خريطة بيتك</strong> للتحقق بدقة 100% ليلاً ونهاراً.</div>`;
     }
   }
 
@@ -2783,9 +2893,8 @@ function countZikr(btn) {
     qiblaBearing = res.bearing;
     qiblaDistKm = res.distKm;
 
-    // Auto-estimate default Egypt/Levant declination (+5°) only if user hasn't customized it
-    if (localStorage.getItem('manarah_qibla_decl') === null && qiblaLat >= 20 && qiblaLat <= 34 && qiblaLon >= 25 && qiblaLon <= 42) {
-      qiblaDeclination = 4.8;
+    if (localStorage.getItem('manarah_qibla_decl') === null) {
+      qiblaDeclination = estimateRegionalDeclination(qiblaLat, qiblaLon);
     }
     if ($('qDeclSlider')) $('qDeclSlider').value = String(qiblaDeclination);
     if ($('qDeclVal')) $('qDeclVal').textContent = (qiblaDeclination >= 0 ? '+' : '') + qiblaDeclination + '°';
@@ -2794,25 +2903,20 @@ function countZikr(btn) {
 
     const arrow = $('qiblaArrowGroup');
     if (arrow) arrow.setAttribute('transform', `rotate(${qiblaBearing.toFixed(2)} 110 110)`);
-    if ($('qBearingBadge')) $('qBearingBadge').textContent = `🕋 القبلة: ${qiblaBearing.toFixed(1)}°`;
+    if ($('qBearingBadge')) $('qBearingBadge').textContent = `🕋 القبلة: ${qiblaBearing.toFixed(2)}°`;
     if ($('qDistBadge')) $('qDistBadge').textContent = `📏 المسافة: ${Math.round(qiblaDistKm).toLocaleString('ar-EG')} كم`;
-    if ($('qOut')) $('qOut').textContent = `📍 ${label || (qiblaLat.toFixed(4) + ', ' + qiblaLon.toFixed(4))} • حساب WGS-84 الجيوديسي الدقيق`;
+    if ($('qOut')) $('qOut').textContent = `📍 ${label || (qiblaLat.toFixed(5) + ', ' + qiblaLon.toFixed(5))} • WGS-84 الجيوديسي`;
     updateSunQiblaUI();
 
-    // Cross-verify silently with official AlAdhan Qibla API if online
     if (navigator.onLine) {
       fetch(`https://api.aladhan.com/v1/qibla/${qiblaLat}/${qiblaLon}`)
         .then(r => r.ok ? r.json() : null)
         .then(d => {
-          if (d && d.data && typeof d.data.direction === 'number') {
-            const diff = Math.abs(d.data.direction - qiblaBearing);
-            if (diff < 1 && $('qBearingBadge')) {
-              $('qBearingBadge').textContent = `🕋 القبلة: ${qiblaBearing.toFixed(1)}° ✓ موثّق`;
-            }
+          if (d && d.data && typeof d.data.direction === 'number' && Math.abs(d.data.direction - qiblaBearing) < 1 && $('qBearingBadge')) {
+            $('qBearingBadge').textContent = `🕋 القبلة: ${qiblaBearing.toFixed(2)}° ✓ موثّق`;
           }
         }).catch(() => {});
     }
-
     if (activeQiblaMode === 'map') renderQiblaSatelliteMap();
   }
 
@@ -2824,66 +2928,75 @@ function countZikr(btn) {
     const arrow = $('qiblaArrowGroup');
     if (arrow) arrow.setAttribute('transform', `rotate(${qiblaBearing.toFixed(2)} 110 110)`);
 
-    // Update live spirit-level bubble
     if (levelDot && typeof beta === 'number' && typeof gamma === 'number') {
       const clampedX = Math.max(-22, Math.min(22, gamma * 0.6));
       const clampedY = Math.max(-22, Math.min(22, beta * 0.6));
       levelDot.style.transform = `translate(calc(-50% + ${clampedX.toFixed(1)}px), calc(-50% + ${clampedY.toFixed(1)}px))`;
-      const isFlat = Math.abs(beta) <= 22 && Math.abs(gamma) <= 22;
-      levelDot.classList.toggle('tilted', !isFlat);
+      levelDot.classList.toggle('tilted', !(Math.abs(beta) <= 20 && Math.abs(gamma) <= 20));
     }
 
-    const corrHeading = isTrueNorthAlready
+    const corrRaw = isTrueNorthAlready
       ? ((rawHeading % 360) + 360) % 360
       : ((rawHeading + qiblaDeclination) % 360 + 360) % 360;
+    const filtered = medianCircularFilter(corrRaw);
 
-    // Circular Exponential Smoothing (eliminates 0°/360° jump AND sensor micro-jitter)
     if (smoothHeading === null) {
-      smoothHeading = corrHeading;
-      cumulativeDialAngle = -corrHeading;
+      smoothHeading = filtered;
+      cumulativeDialAngle = -filtered;
     } else {
-      const delta = ((corrHeading - smoothHeading + 540) % 360) - 180;
-      const alphaSmooth = Math.abs(delta) > 25 ? 0.42 : 0.18;
+      const delta = ((filtered - smoothHeading + 540) % 360) - 180;
+      const alphaSmooth = Math.abs(delta) > 25 ? 0.40 : (Math.abs(delta) < 1.5 ? 0.10 : 0.18);
       smoothHeading = (smoothHeading + delta * alphaSmooth + 360) % 360;
       const dialDelta = ((-smoothHeading - cumulativeDialAngle + 540) % 360) - 180;
       cumulativeDialAngle += dialDelta;
     }
 
-    // Track recent variance for magnetic interference warning
-    recentHeadings.push(corrHeading);
+    // Live Signal Stability Calculation
+    recentHeadings.push(corrRaw);
     if (recentHeadings.length > 20) recentHeadings.shift();
-    if (recentHeadings.length === 20) {
-      let jumps = 0;
+    if (recentHeadings.length >= 10) {
+      let sumStep = 0;
       for (let i = 1; i < recentHeadings.length; i++) {
-        const step = Math.abs(((recentHeadings[i] - recentHeadings[i - 1] + 540) % 360) - 180);
-        if (step > 18) jumps++;
+        sumStep += Math.abs(((recentHeadings[i] - recentHeadings[i - 1] + 540) % 360) - 180);
       }
-      if (jumps >= 5 && $('qCalibBox')) $('qCalibBox').style.display = 'block';
+      const avgJitter = sumStep / (recentHeadings.length - 1);
+      const stabEl = $('qStabilityBadge');
+      if (stabEl) {
+        if (avgJitter < 3.5) stabEl.textContent = '📶 الإشارة: ممتازة ✅';
+        else if (avgJitter < 9) stabEl.textContent = '📶 الإشارة: جيدة';
+        else {
+          stabEl.textContent = '📶 تشويش مغناطيسي ⚠️';
+          if ($('qCalibBox')) $('qCalibBox').style.display = 'block';
+        }
+      }
     }
 
     if (svg) svg.style.transform = `rotate(${cumulativeDialAngle.toFixed(2)}deg)`;
 
     const signedDiff = ((qiblaBearing - smoothHeading + 540) % 360) - 180;
     const absDiff = Math.abs(signedDiff);
-    const aligned = absDiff <= 2.5;
+    const aligned = absDiff <= 1.8;
 
     if (wrap) wrap.classList.toggle('aligned', aligned);
     if (banner) {
       banner.classList.toggle('aligned', aligned);
       if (aligned) {
-        banner.textContent = `✅ أنت متجه نحو الكعبة المشرفة بدقة تامة! (${qiblaBearing.toFixed(1)}°)`;
-        if (!wasAlignedLock && navigator.vibrate) navigator.vibrate([45, 35, 65]);
+        banner.textContent = `✅ تطابق تام مع الكعبة المشرفة! (${qiblaBearing.toFixed(1)}°)`;
+        if (!wasAlignedLock) {
+          if (navigator.vibrate) navigator.vibrate([45, 35, 70]);
+          playQiblaLockChime();
+        }
       } else if (signedDiff > 0) {
-        banner.textContent = `↪️ أدر الهاتف لليمين ${Math.round(absDiff)}°`;
+        banner.textContent = `↪️ أدر الهاتف لليمين ${absDiff < 5 ? absDiff.toFixed(1) : Math.round(absDiff)}°`;
       } else {
-        banner.textContent = `↩️ أدر الهاتف لليسار ${Math.round(absDiff)}°`;
+        banner.textContent = `↩️ أدر الهاتف لليسار ${absDiff < 5 ? absDiff.toFixed(1) : Math.round(absDiff)}°`;
       }
     }
     wasAlignedLock = aligned;
 
     if ($('qOut')) {
-      const tiltWarn = (typeof beta === 'number' && Math.abs(beta) > 45) ? ' • ⚠️ أمِل الهاتف قليلاً للوضع الأفقي' : '';
-      $('qOut').textContent = `🧭 اتجاه هاتفك: ${Math.round(smoothHeading)}° • القبلة: ${qiblaBearing.toFixed(1)}°${tiltWarn}`;
+      const tiltWarn = (typeof beta === 'number' && Math.abs(beta) > 45) ? ' • ⚠️ ضع الهاتف أفقياً لدقة أكبر' : '';
+      $('qOut').textContent = `🧭 اتجاه هاتفك: ${smoothHeading.toFixed(1)}° • القبلة: ${qiblaBearing.toFixed(1)}°${tiltWarn}`;
     }
   }
 
@@ -2891,38 +3004,49 @@ function countZikr(btn) {
     if (compassListening) return;
     let sensorCheckTimer = null;
 
+    // 1) Highest-Precision Hardware 9-DOF Sensor Fusion (AbsoluteOrientationSensor on Android Chrome/WebView)
+    if (typeof window.AbsoluteOrientationSensor === 'function') {
+      try {
+        const sensor = new window.AbsoluteOrientationSensor({ frequency: 30, referenceFrame: 'device' });
+        sensor.addEventListener('reading', () => {
+          if (!sensor.quaternion || sensor.quaternion.length < 4) return;
+          gotFusionSensor = true;
+          gotAbsoluteSensor = true;
+          if ($('qSensorBadge')) $('qSensorBadge').textContent = '🛰️ دمج 9-DOF عالي الدقة ✓';
+          const qRes = computeQuaternionHeading(sensor.quaternion);
+          applyCompassRotation(qRes.heading, false, qRes.beta, qRes.gamma);
+        });
+        sensor.addEventListener('error', () => { gotFusionSensor = false; });
+        sensor.start();
+      } catch (e) {}
+    }
+
+    // 2) Standard Absolute Orientation Fallback
     const handleAbsolute = e => {
+      if (gotFusionSensor) return;
       if (typeof e.alpha !== 'number' && typeof e.webkitCompassHeading !== 'number') return;
-      gotAnyOrientation = true;
       gotAbsoluteSensor = true;
       if ($('qSensorBadge')) $('qSensorBadge').textContent = '🧲 حساس مغناطيسي حقيقي ✓';
       if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) {
         applyCompassRotation(e.webkitCompassHeading, true, e.beta, e.gamma);
       } else {
-        const hdg = computeTiltCompensatedHeading(e.alpha, e.beta, e.gamma);
-        applyCompassRotation(hdg, false, e.beta, e.gamma);
+        applyCompassRotation(computeTiltCompensatedHeading(e.alpha, e.beta, e.gamma), false, e.beta, e.gamma);
       }
     };
 
     const handleStandard = e => {
-      // NEVER let relative (non-absolute) Android events corrupt the true compass!
-      if (gotAbsoluteSensor) return;
+      if (gotFusionSensor || gotAbsoluteSensor) return;
       if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) {
-        gotAnyOrientation = true;
         gotAbsoluteSensor = true;
         if ($('qSensorBadge')) $('qSensorBadge').textContent = '🧭 بوصلة iOS حقيقية ✓';
         applyCompassRotation(e.webkitCompassHeading, true, e.beta, e.gamma);
         return;
       }
       if (e.absolute === true && typeof e.alpha === 'number') {
-        gotAnyOrientation = true;
         gotAbsoluteSensor = true;
         if ($('qSensorBadge')) $('qSensorBadge').textContent = '🧲 حساس مغناطيسي حقيقي ✓';
-        const hdg = computeTiltCompensatedHeading(e.alpha, e.beta, e.gamma);
-        applyCompassRotation(hdg, false, e.beta, e.gamma);
-        return;
+        applyCompassRotation(computeTiltCompensatedHeading(e.alpha, e.beta, e.gamma), false, e.beta, e.gamma);
       }
-      if (typeof e.alpha === 'number') gotAnyOrientation = true;
     };
 
     const attach = () => {
@@ -2931,11 +3055,11 @@ function countZikr(btn) {
       compassListening = true;
       clearTimeout(sensorCheckTimer);
       sensorCheckTimer = setTimeout(() => {
-        if (!gotAbsoluteSensor) {
+        if (!gotAbsoluteSensor && !gotFusionSensor) {
           if ($('qSensorBadge')) $('qSensorBadge').textContent = '⚠️ لا يوجد حساس بوصلة مغناطيسي';
-          if ($('qTurnHint')) $('qTurnHint').textContent = '⚠️ هاتفك لا يدعم بوصلة مغناطيسية — افتح «🛰️ خريطة بيتك» أو «☀️ دليل الشمس» لدقة 100%';
+          if ($('qTurnHint')) $('qTurnHint').textContent = '⚠️ هاتفك بلا حساس مغناطيسي — افتح «🛰️ خريطة بيتك» أو «☀️ دليل الشمس» لدقة 100%';
         }
-      }, 2600);
+      }, 2800);
     };
 
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -2948,14 +3072,12 @@ function countZikr(btn) {
     }
   }
 
-  // ---- Satellite Geodesic Qibla Map (Leaflet + Esri Satellite / OSM) ----
   function loadLeafletLib() {
     if (window.L) return Promise.resolve();
     return new Promise((resolve, reject) => {
       if (!document.getElementById('manarahLeafletCss')) {
         const lnk = document.createElement('link');
-        lnk.id = 'manarahLeafletCss';
-        lnk.rel = 'stylesheet';
+        lnk.id = 'manarahLeafletCss'; lnk.rel = 'stylesheet';
         lnk.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
         document.head.appendChild(lnk);
       }
@@ -2965,15 +3087,14 @@ function countZikr(btn) {
       sc.onerror = () => {
         const sc2 = document.createElement('script');
         sc2.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
-        sc2.onload = () => resolve();
-        sc2.onerror = reject;
+        sc2.onload = () => resolve(); sc2.onerror = reject;
         document.head.appendChild(sc2);
       };
       document.head.appendChild(sc);
     });
   }
 
-  function buildGeodesicPoints(lat1, lon1, lat2, lon2, steps = 48) {
+  function buildGeodesicPoints(lat1, lon1, lat2, lon2, steps = 64) {
     const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
     const p1 = rad(lat1), l1 = rad(lon1), p2 = rad(lat2), l2 = rad(lon2);
     const d = 2 * Math.asin(Math.sqrt(Math.pow(Math.sin((p1 - p2) / 2), 2) + Math.cos(p1) * Math.cos(p2) * Math.pow(Math.sin((l1 - l2) / 2), 2)));
@@ -2981,8 +3102,7 @@ function countZikr(btn) {
     const pts = [];
     for (let i = 0; i <= steps; i++) {
       const f = i / steps;
-      const A = Math.sin((1 - f) * d) / Math.sin(d);
-      const B = Math.sin(f * d) / Math.sin(d);
+      const A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d);
       const x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2);
       const y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2);
       const z = A * Math.sin(p1) + B * Math.sin(p2);
@@ -2996,12 +3116,16 @@ function countZikr(btn) {
     if (!container) return;
     const lat = qiblaLat !== null ? qiblaLat : 30.0444;
     const lon = qiblaLon !== null ? qiblaLon : 31.2357;
-    if ($('qMapStatus')) $('qMapStatus').textContent = '⏳ جاري تحميل خريطة القمر الصناعي ورسم خط القبلة الجيوديسي...';
+    if ($('qMapStatus')) $('qMapStatus').textContent = '⏳ جاري تحميل خريطة القمر الصناعي ورسم خط القبلة...';
     try {
       await loadLeafletLib();
       if (!qiblaLeafletMap) {
         qiblaLeafletMap = window.L.map(container, { zoomControl: true, attributionControl: false });
         qiblaMapGroup = window.L.layerGroup().addTo(qiblaLeafletMap);
+        // Allow user to tap ANY exact room/rooftop on the satellite map to recalculate Qibla from that spot!
+        qiblaLeafletMap.on('click', ev => {
+          if (ev && ev.latlng) updateQiblaLocation(ev.latlng.lat, ev.latlng.lng, 'نقطة محددة على الخريطة');
+        });
       }
       if (qiblaTileLayer) qiblaLeafletMap.removeLayer(qiblaTileLayer);
       const tileUrl = qiblaMapSatMode
@@ -3011,21 +3135,23 @@ function countZikr(btn) {
 
       qiblaMapGroup.clearLayers();
       const geoPts = buildGeodesicPoints(lat, lon, KAABA_LAT, KAABA_LON, 64);
-      // Bold glowing outer halo + sharp gold geodesic line straight to the Kaaba
-      window.L.polyline(geoPts, { color: '#DC2626', weight: 6, opacity: 0.75 }).addTo(qiblaMapGroup);
+      window.L.polyline(geoPts, { color: '#DC2626', weight: 6, opacity: 0.78 }).addTo(qiblaMapGroup);
       window.L.polyline(geoPts, { color: '#FDE047', weight: 2.8, opacity: 1 }).addTo(qiblaMapGroup);
 
-      // User exact location pin + Kaaba pin
-      window.L.circleMarker([lat, lon], { radius: 8, color: '#fff', weight: 2.5, fillColor: '#10B981', fillOpacity: 1 })
-        .bindPopup('📍 موقعك الحالي').addTo(qiblaMapGroup);
+      const userMarker = window.L.marker([lat, lon], { draggable: true }).addTo(qiblaMapGroup);
+      userMarker.bindPopup('📍 موقعك — اسحب الدبوس أو اضغط على سطح منزلك لتحديد دقيق 100%');
+      userMarker.on('dragend', () => {
+        const pos = userMarker.getLatLng();
+        updateQiblaLocation(pos.lat, pos.lng, 'موقع محدد على الخريطة');
+      });
       window.L.circleMarker([KAABA_LAT, KAABA_LON], { radius: 9, color: '#FDE047', weight: 2.5, fillColor: '#111', fillOpacity: 1 })
         .bindPopup('🕋 الكعبة المشرفة').addTo(qiblaMapGroup);
 
       qiblaLeafletMap.setView([lat, lon], 18);
       setTimeout(() => { if (qiblaLeafletMap) qiblaLeafletMap.invalidateSize(); }, 220);
-      if ($('qMapStatus')) $('qMapStatus').textContent = `✅ الخط الأحمر/الذهبي يخرج من موقعك (${lat.toFixed(5)}, ${lon.toFixed(5)}) مباشرة للكعبة بزاوية ${qiblaBearing.toFixed(2)}° — كبّر الخريطة لترى اتجاه جدران بيتك تماماً.`;
+      if ($('qMapStatus')) $('qMapStatus').textContent = `✅ زاوية ${qiblaBearing.toFixed(2)}° — اضغط على سطح منزلك في الخريطة أو اسحب الدبوس لرؤية خط القبلة من غرفتك بدقة 100%.`;
     } catch (e) {
-      if ($('qMapStatus')) $('qMapStatus').textContent = '⚠️ يتطلب عرض الخريطة اتصالاً بالإنترنت — يمكنك استخدام البوصلة أو دليل الشمس أوفلاين.';
+      if ($('qMapStatus')) $('qMapStatus').textContent = '⚠️ الخريطة تحتاج إنترنت — استخدم البوصلة أو دليل الشمس أوفلاين.';
     }
   }
 
@@ -3039,23 +3165,13 @@ function countZikr(btn) {
     if (mode === 'map') renderQiblaSatelliteMap();
     if (mode === 'sun') updateSunQiblaUI();
   };
-
-  window.toggleQiblaMapLayer = function() {
-    qiblaMapSatMode = !qiblaMapSatMode;
-    renderQiblaSatelliteMap();
-  };
-
-  window.toggleQiblaCalibTip = function() {
-    const el = $('qCalibBox');
-    if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
-  };
-
+  window.toggleQiblaMapLayer = function() { qiblaMapSatMode = !qiblaMapSatMode; renderQiblaSatelliteMap(); };
+  window.toggleQiblaCalibTip = function() { const el = $('qCalibBox'); if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none'; };
   window.setQiblaDeclination = function(val) {
     qiblaDeclination = Number(val) || 0;
     localStorage.setItem('manarah_qibla_decl', String(qiblaDeclination));
     if ($('qDeclVal')) $('qDeclVal').textContent = (qiblaDeclination >= 0 ? '+' : '') + qiblaDeclination + '°';
   };
-
   window.setQiblaFromCityName = async function() {
     const inp = $('qManualCityInp');
     const q = (inp && inp.value || '').trim();
@@ -3073,7 +3189,6 @@ function countZikr(btn) {
     }
   };
 
-  // Restore last saved GPS coordinates immediately on boot
   try {
     const savedQ = JSON.parse(localStorage.getItem('manarah_qibla_coords') || 'null');
     if (savedQ && typeof savedQ.lat === 'number' && typeof savedQ.lon === 'number') {
@@ -3092,19 +3207,35 @@ function countZikr(btn) {
       if ($('qTurnHint')) $('qTurnHint').textContent = '⚠️ الموقع (GPS) غير مدعوم — اكتب مدينتك في «ضبط متقدم».';
       return;
     }
-    if ($('qTurnHint')) $('qTurnHint').textContent = '⏳ جارٍ التقاط إشارة GPS عالية الدقة...';
-    navigator.geolocation.getCurrentPosition(
+    if (gpsWatchId !== null) { try { navigator.geolocation.clearWatch(gpsWatchId); } catch (e) {} gpsWatchId = null; }
+    bestGpsAccuracy = 99999;
+    if ($('qTurnHint')) $('qTurnHint').textContent = '⏳ جارٍ التقاط أدق إشارة GPS من الأقمار الصناعية...';
+
+    // Multi-sample watchPosition locks onto the sharpest GPS fix (±5m–15m) automatically!
+    const stopTimer = setTimeout(() => {
+      if (gpsWatchId !== null) { try { navigator.geolocation.clearWatch(gpsWatchId); } catch (e) {} gpsWatchId = null; }
+    }, 10000);
+
+    gpsWatchId = navigator.geolocation.watchPosition(
       ({ coords: p }) => {
-        const acc = p.accuracy ? ` (دقة GPS ±${Math.round(p.accuracy)}م)` : '';
-        updateQiblaLocation(p.latitude, p.longitude, `موقعك الحالي${acc}`);
-        if (!gotAbsoluteSensor && $('qTurnHint')) {
-          $('qTurnHint').textContent = `🕋 زاوية القبلة من موقعك: ${qiblaBearing.toFixed(1)}° — حرّك الهاتف أفقياً أو افتح «🛰️ خريطة بيتك»`;
+        const acc = p.accuracy || 50;
+        if (acc <= bestGpsAccuracy) {
+          bestGpsAccuracy = acc;
+          updateQiblaLocation(p.latitude, p.longitude, `موقعك الدقيق (±${Math.round(acc)}م)`);
+          if (!gotAbsoluteSensor && $('qTurnHint')) {
+            $('qTurnHint').textContent = `🕋 زاوية القبلة: ${qiblaBearing.toFixed(2)}° — حرّك الهاتف أو افتح «🛰️ خريطة بيتك»`;
+          }
+          if (acc <= 15) {
+            clearTimeout(stopTimer);
+            if (gpsWatchId !== null) { navigator.geolocation.clearWatch(gpsWatchId); gpsWatchId = null; }
+          }
         }
       },
       () => {
-        if ($('qTurnHint')) $('qTurnHint').textContent = '⚠️ اسمح بصلاحية الموقع (GPS) من إعدادات الهاتف أو اكتب اسم مدينتك بالأسفل.';
+        clearTimeout(stopTimer);
+        if ($('qTurnHint')) $('qTurnHint').textContent = '⚠️ اسمح بصلاحية الموقع (GPS) من إعدادات الهاتف أو اكتب مدينتك بالأسفل.';
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 14000, maximumAge: 0 }
     );
   };
 
@@ -5515,6 +5646,8 @@ loadUserWallpaperIdb().then(dataUrl => {
 /* =================== V9.1.3 MENU & LIST LAYOUT DISPLAY SYSTEM + QURAN HUB + DRAWER =================== */
 const MANARAH_MAIN_MENU_ITEMS = [
   { id: 'quran', ico: '📖', title: 'القرآن الكريم', sub: 'المصحف المجوّد والختمة والقراء', badge: 'مُحدّث', action: () => switchTab('quran') },
+  { id: 'hifz', ico: '🧠', title: 'متابع الحفظ المرن', sub: 'جدول حفظ ومراجعة متباعدة وتسميع', badge: 'جديد', action: () => jumpToHifzTracker() },
+  { id: 'voice_rem', ico: '🗣️', title: 'الناطق والتذكير الصوتي', sub: 'صلِّ على محمد وأذكار ناطقة باختيارك', badge: 'جديد', action: () => jumpToTool('voiceReminderToolCard') },
   { id: 'books', ico: '📚', title: 'مكتبة الكتب PDF', sub: '266 كتاباً + 8 مكتبات بدقة 4K', badge: '4K', action: () => switchTab('books') },
   { id: 'ai', ico: '🔎', title: 'الباحث الشرعي', sub: 'بحث شامل في الفتاوى والآيات والكتب', badge: '', action: () => switchTab('ai') },
   { id: 'azkar', ico: '📿', title: 'الأذكار وحصن المسلم', sub: 'أذكار الصباح والمساء والأسماء الحسنى', badge: '', action: () => switchTab('azkar') },
@@ -5722,6 +5855,11 @@ window.quranHubAction = function(act) {
     }, 350);
     return;
   }
+  if (act === 'hifz') {
+    const hc = document.getElementById('quranHifzCard');
+    if (hc) hc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
   if (act === 'khatmah') {
     const det = document.querySelector('#tab-quran details.acc-box');
     if (det) { det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -5760,3 +5898,883 @@ window.openKhatmQuranDua = function() {
 };
 
 applyManarahLayoutPrefs();
+
+/* =================== V9.1.5 FLEXIBLE QURAN HIFZ TRACKER + AYAH AUDIO REPEATER + AUDIO AZKAR + SMART VOICE REMINDER =================== */
+const SURAH_AYAH_COUNTS = [
+  7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,
+  112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,
+  54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,
+  14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,
+  29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,
+  11,8,3,9,5,4,7,3,6,3,5,4,5,6
+];
+const WEEKDAYS_AR = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const HIFZ_REV_INTERVALS = [1, 3, 7, 14, 30];
+
+function getTodayDateKeyStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function addDaysToKey(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+window.jumpToHifzTracker = function() {
+  switchTab('quran');
+  setTimeout(() => {
+    const el = document.getElementById('quranHifzCard');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 150);
+};
+
+// ---------------- 1. FLEXIBLE QURAN MEMORIZATION & REVISION TRACKER ----------------
+function getHifzState() {
+  const def = {
+    dir: 'nas_to_fatiha',
+    customSurah: 78,
+    dailyAyahs: 5,
+    weekdays: [0, 1, 2, 3, 4, 6], // Sun..Thu + Sat (Friday flexible rest/revision)
+    remindTime: '06:30',
+    memorized: {}, // { surahNum: countOfMemorizedAyahs }
+    revisions: [], // { id, surahNum, from, to, stage, dueDate }
+    logs: [],      // ['YYYY-MM-DD', ...]
+    todayAdjustedTarget: null,
+    todayPostponed: ''
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem('manarah_hifz_state_v1') || 'null');
+    return saved ? { ...def, ...saved } : def;
+  } catch (e) { return def; }
+}
+function saveHifzState(st) {
+  try { localStorage.setItem('manarah_hifz_state_v1', JSON.stringify(st)); } catch (e) {}
+}
+
+function getHifzOrderList(st) {
+  if (st.dir === 'custom_surah') {
+    const start = Math.max(1, Math.min(114, Number(st.customSurah) || 78));
+    const arr = [start];
+    for (let i = start + 1; i <= 114; i++) arr.push(i);
+    for (let i = start - 1; i >= 1; i--) arr.push(i);
+    return arr;
+  }
+  if (st.dir === 'fatiha_to_nas') return Array.from({ length: 114 }, (_, i) => i + 1);
+  return Array.from({ length: 114 }, (_, i) => 114 - i); // nas_to_fatiha (Juz Amma first)
+}
+
+function computeNextHifzChunk(st) {
+  const order = getHifzOrderList(st);
+  const todayKey = getTodayDateKeyStr();
+  const baseAmt = (st.todayAdjustedTarget && st.todayAdjustedTarget.date === todayKey)
+    ? st.todayAdjustedTarget.amount
+    : (Number(st.dailyAyahs) || 5);
+  for (const sNum of order) {
+    const total = SURAH_AYAH_COUNTS[sNum - 1] || 7;
+    const done = Number(st.memorized[sNum] || 0);
+    if (done < total) {
+      const from = done + 1;
+      const to = Math.min(total, done + baseAmt);
+      return { surahNum: sNum, surahName: SURAHS[sNum - 1], from, to, total, count: to - from + 1 };
+    }
+  }
+  return null; // Full Quran memorized!
+}
+
+function computeHifzStreak(logs) {
+  const set = new Set(logs || []);
+  let streak = 0;
+  const d = new Date();
+  for (let i = 0; i < 365; i++) {
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (set.has(k)) streak++;
+    else if (i > 0) break;
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
+window.onHifzDirChange = function() {
+  const sel = document.getElementById('hifzDirSel');
+  const wrap = document.getElementById('hifzCustomSurahWrap');
+  if (wrap && sel) wrap.style.display = sel.value === 'custom_surah' ? 'block' : 'none';
+};
+
+window.toggleHifzWeekday = function(dayIdx) {
+  const st = getHifzState();
+  const set = new Set(st.weekdays || [0,1,2,3,4,6]);
+  if (set.has(dayIdx)) { if (set.size > 1) set.delete(dayIdx); }
+  else set.add(dayIdx);
+  st.weekdays = Array.from(set).sort();
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.saveHifzPlanFromUI = function() {
+  const st = getHifzState();
+  const dirSel = document.getElementById('hifzDirSel');
+  const csSel = document.getElementById('hifzCustomSurahSel');
+  const daSel = document.getElementById('hifzDailyAyahsSel');
+  const rtInp = document.getElementById('hifzRemindTimeInp');
+  if (dirSel) st.dir = dirSel.value;
+  if (csSel) st.customSurah = Number(csSel.value) || 78;
+  if (daSel) st.dailyAyahs = Number(daSel.value) || 5;
+  if (rtInp) st.remindTime = rtInp.value || '06:30';
+  st.todayAdjustedTarget = null;
+  st.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+  scheduleHifzDailyNotification(true);
+  const det = document.getElementById('hifzPlanDetails');
+  if (det) det.open = false;
+  alert('✅ تم حفظ خطة الحفظ المرنة بنجاح!');
+};
+
+window.openHifzChunkInReader = async function(surahNum, fromAyah, toAyah) {
+  activeHifzHighlightRange = { surahNum, from: fromAyah, to: toAyah };
+  await openSurah(surahNum, SURAHS[surahNum - 1] || '');
+  const fInp = document.getElementById('qLoopFrom');
+  const tInp = document.getElementById('qLoopTo');
+  if (fInp) fInp.value = String(fromAyah);
+  if (tInp) tInp.value = String(toAyah);
+  setTimeout(() => {
+    const targetEl = document.getElementById('qAyah_' + fromAyah);
+    if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 450);
+};
+
+window.completeTodayHifzChunk = function() {
+  const st = getHifzState();
+  const chunk = computeNextHifzChunk(st);
+  if (!chunk) return;
+  const todayKey = getTodayDateKeyStr();
+  st.memorized[chunk.surahNum] = Math.max(Number(st.memorized[chunk.surahNum] || 0), chunk.to);
+  if (!st.logs.includes(todayKey)) st.logs.push(todayKey);
+  // Schedule Spaced-Repetition review starting tomorrow!
+  st.revisions.unshift({
+    id: Date.now(),
+    surahNum: chunk.surahNum,
+    surahName: chunk.surahName,
+    from: chunk.from,
+    to: chunk.to,
+    stage: 0,
+    dueDate: addDaysToKey(HIFZ_REV_INTERVALS[0])
+  });
+  st.revisions = st.revisions.slice(0, 60);
+  st.todayAdjustedTarget = null;
+  st.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+  if (navigator.vibrate) navigator.vibrate([50, 40, 80]);
+  speakArabicPhrase(`بارك الله فيك، تم تسجيل حفظ ${chunk.count} آيات من سورة ${chunk.surahName} بنجاح`);
+};
+
+window.lightenTodayHifz = function() {
+  const st = getHifzState();
+  const todayKey = getTodayDateKeyStr();
+  const cur = (st.todayAdjustedTarget && st.todayAdjustedTarget.date === todayKey) ? st.todayAdjustedTarget.amount : (Number(st.dailyAyahs) || 5);
+  const lighter = Math.max(2, Math.ceil(cur / 2));
+  st.todayAdjustedTarget = { date: todayKey, amount: lighter };
+  st.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.postponeTodayHifz = function() {
+  const st = getHifzState();
+  st.todayPostponed = getTodayDateKeyStr();
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.resumeTodayHifz = function() {
+  const st = getHifzState();
+  st.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.markHifzRevision = function(revId, passed) {
+  const st = getHifzState();
+  const r = st.revisions.find(x => x.id === revId);
+  if (!r) return;
+  if (passed) {
+    r.stage = (r.stage || 0) + 1;
+    if (r.stage >= HIFZ_REV_INTERVALS.length) {
+      st.revisions = st.revisions.filter(x => x.id !== revId);
+    } else {
+      r.dueDate = addDaysToKey(HIFZ_REV_INTERVALS[r.stage]);
+    }
+  } else {
+    r.stage = 0;
+    r.dueDate = addDaysToKey(1);
+  }
+  const todayKey = getTodayDateKeyStr();
+  if (!st.logs.includes(todayKey)) st.logs.push(todayKey);
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.toggleFullSurahMemorized = function(sNum) {
+  const st = getHifzState();
+  const total = SURAH_AYAH_COUNTS[sNum - 1] || 7;
+  const cur = Number(st.memorized[sNum] || 0);
+  if (cur >= total) delete st.memorized[sNum];
+  else st.memorized[sNum] = total;
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.renderHifzSurahMap = function() {
+  const grid = document.getElementById('hifzSurahMapGrid');
+  if (!grid) return;
+  const st = getHifzState();
+  const q = normalizeAr((document.getElementById('hifzSurahFilterInp') && document.getElementById('hifzSurahFilterInp').value) || '');
+  grid.innerHTML = SURAHS.map((name, i) => {
+    const num = i + 1;
+    if (q && !normalizeAr(name).includes(q) && String(num) !== q) return '';
+    const total = SURAH_AYAH_COUNTS[i];
+    const done = Number(st.memorized[num] || 0);
+    const cls = done >= total ? 'done' : (done > 0 ? 'partial' : '');
+    const icon = done >= total ? '✅' : (done > 0 ? `${done}/${total}` : '');
+    return `<button type="button" class="hifz-surah-pill ${cls}" onclick="toggleFullSurahMemorized(${num})">${num}. ${name} ${icon}</button>`;
+  }).join('');
+};
+
+window.scheduleHifzDailyNotification = async function(silent) {
+  const st = getHifzState();
+  const [hh, mm] = String(st.remindTime || '06:30').split(':').map(Number);
+  const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+  if (!LN) {
+    if (!silent) alert(`✅ تم ضبط موعد تذكير الحفظ اليومي على الساعة ${st.remindTime} (يعمل في الخلفية على تطبيق أندرويد APK).`);
+    return;
+  }
+  try {
+    await LN.requestPermissions();
+    await LN.cancel({ notifications: [{ id: 9201 }] }).catch(() => {});
+    const chunk = computeNextHifzChunk(st);
+    const bodyTxt = chunk ? `ورد حفظك اليوم: سورة ${chunk.surahName} (${chunk.from}–${chunk.to}) — افتح منارة وابدأ الآن!` : 'حان موعد مراجعة حفظ القرآن الكريم!';
+    await LN.schedule({
+      notifications: [{
+        id: 9201,
+        title: '🧠 تذكير متابع حفظ القرآن — منارة',
+        body: bodyTxt,
+        channelId: 'manarah_alerts_v1',
+        schedule: { on: { hour: isNaN(hh) ? 6 : hh, minute: isNaN(mm) ? 30 : mm }, repeats: true, allowWhileIdle: true }
+      }]
+    });
+    if (!silent) alert(`✅ تم تفعيل تذكير الحفظ اليومي الساعة ${st.remindTime} في خلفية النظام!`);
+  } catch (e) {}
+};
+
+window.renderHifzTrackerUI = function() {
+  const st = getHifzState();
+  const todayKey = getTodayDateKeyStr();
+  const todayDow = new Date().getDay();
+
+  // Populate custom surah dropdown once
+  const csSel = document.getElementById('hifzCustomSurahSel');
+  if (csSel && !csSel.options.length) {
+    csSel.innerHTML = SURAHS.map((n, i) => `<option value="${i + 1}">${i + 1}. سورة ${n} (${SURAH_AYAH_COUNTS[i]} آية)</option>`).join('');
+  }
+  if (document.getElementById('hifzDirSel')) document.getElementById('hifzDirSel').value = st.dir;
+  if (csSel) csSel.value = String(st.customSurah || 78);
+  onHifzDirChange();
+  if (document.getElementById('hifzDailyAyahsSel')) document.getElementById('hifzDailyAyahsSel').value = String(st.dailyAyahs || 5);
+  if (document.getElementById('hifzRemindTimeInp')) document.getElementById('hifzRemindTimeInp').value = st.remindTime || '06:30';
+
+  const wdBox = document.getElementById('hifzWeekdaysChips');
+  if (wdBox) {
+    const activeSet = new Set(st.weekdays || [0,1,2,3,4,6]);
+    wdBox.innerHTML = WEEKDAYS_AR.map((lbl, idx) =>
+      `<button type="button" class="chip ${activeSet.has(idx) ? 'active' : ''}" onclick="toggleHifzWeekday(${idx})">${lbl}</button>`
+    ).join('');
+  }
+
+  let totalMem = 0, fullSurahs = 0;
+  for (let i = 1; i <= 114; i++) {
+    const c = Math.min(SURAH_AYAH_COUNTS[i - 1], Number(st.memorized[i] || 0));
+    totalMem += c;
+    if (c >= SURAH_AYAH_COUNTS[i - 1]) fullSurahs++;
+  }
+  const pct = Math.min(100, (totalMem / 6236) * 100);
+  const streak = computeHifzStreak(st.logs);
+  if (document.getElementById('hifzStreakBadge')) document.getElementById('hifzStreakBadge').textContent = `🔥 مواظبة: ${streak} يوم`;
+  if (document.getElementById('hifzPctBadge')) document.getElementById('hifzPctBadge').textContent = `${pct.toFixed(1)}% (${totalMem.toLocaleString('ar-EG')} آية)`;
+  if (document.getElementById('hifzProgressFill')) document.getElementById('hifzProgressFill').style.width = pct.toFixed(1) + '%';
+  if (document.getElementById('hifzSummaryLine')) {
+    const remAyahs = 6236 - totalMem;
+    const estDays = Math.ceil(remAyahs / Math.max(1, Number(st.dailyAyahs) || 5));
+    document.getElementById('hifzSummaryLine').textContent = `حفظت ${fullSurahs} سورة كاملة (${totalMem.toLocaleString('ar-EG')} من 6,236 آية) • المتبقي حسب خطتك: ~${estDays.toLocaleString('ar-EG')} يوم حفظ`;
+  }
+
+  const todayBox = document.getElementById('hifzTodayBox');
+  if (todayBox) {
+    const chunk = computeNextHifzChunk(st);
+    const isRestDay = !(st.weekdays || []).includes(todayDow);
+    if (!chunk) {
+      todayBox.innerHTML = `<div style="text-align:center;font-weight:800;color:var(--gold);">🏆 ما شاء الله! أتممت حفظ القرآن الكريم كاملاً — حافظ على المراجعة اليومية!</div>`;
+    } else if (st.todayPostponed === todayKey) {
+      todayBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <span class="meta" style="font-weight:700;">⏸️ تم ترحيل ورد الحفظ الجديد لغد بمرونة (يمكنك مراجعة القديم أو العودة للورد في أي وقت).</span>
+        <button type="button" class="btn btn-sm btn-gold" onclick="resumeTodayHifz()">▶️ استئناف ورد اليوم</button>
+      </div>`;
+    } else {
+      todayBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <strong style="color:var(--gold);font-size:0.96rem;">📌 ورد الحفظ الجديد اليوم${isRestDay ? ' (يوم راحة/مراجعة — اختياري)' : ''}:</strong>
+          <span class="badge">سورة ${chunk.surahName} • آية ${chunk.from} ← ${chunk.to} (${chunk.count} آيات)</span>
+        </div>
+        <div class="card-actions" style="gap:6px;">
+          <button type="button" class="btn btn-gold btn-sm" onclick="openHifzChunkInReader(${chunk.surahNum}, ${chunk.from}, ${chunk.to})">📖 افتح في المصحف + تكرار</button>
+          <button type="button" class="btn btn-sm" onclick="completeTodayHifzChunk()">✅ أتممت الحفظ</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="lightenTodayHifz()">🪶 تخفيف النصف</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="postponeTodayHifz()">⏸️ ترحيل لغد</button>
+        </div>`;
+    }
+  }
+
+  // Due Spaced-Repetition Revisions
+  const revBox = document.getElementById('hifzRevDueBox');
+  if (revBox) {
+    const due = (st.revisions || []).filter(r => r.dueDate <= todayKey);
+    if (!due.length) {
+      revBox.innerHTML = '';
+    } else {
+      revBox.innerHTML = `<div class="tool-box" style="box-shadow:none;padding:10px 12px;border-color:#10B981;">
+        <strong style="color:#059669;font-size:0.88rem;display:block;margin-bottom:6px;">🔁 مراجعات متباعدة مستحقة اليوم لتثبيت الحفظ (${due.length}):</strong>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          ${due.slice(0, 5).map(r => `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;background:var(--bg);padding:7px 10px;border-radius:10px;border:1px solid var(--border);">
+              <span style="font-size:0.84rem;font-weight:700;">📖 سورة ${r.surahName} (آية ${r.from}–${r.to})</span>
+              <div style="display:flex;gap:5px;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="openHifzChunkInReader(${r.surahNum}, ${r.from}, ${r.to})">تسميع</button>
+                <button type="button" class="btn btn-sm btn-gold" onclick="markHifzRevision(${r.id}, true)">✅ ثابت</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="markHifzRevision(${r.id}, false)">🔁 أعد غداً</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+    }
+  }
+
+  renderHifzSurahMap();
+};
+
+// ---------------- 2. IN-READER AYAH AUDIO REPEATER FOR MEMORIZATION ----------------
+let ayahLoopAudio = null;
+let ayahLoopActive = false;
+
+window.toggleQuranAyahLoopPanel = function() {
+  const el = document.getElementById('quranLoopPanel');
+  if (!el) return;
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+};
+
+window.playSingleAyahAudio = function(globalAyahNum) {
+  if (!globalAyahNum) return;
+  const reciter = (document.getElementById('reciterSelect') && document.getElementById('reciterSelect').value) || 'ar.alafasy';
+  if (!ayahLoopAudio) ayahLoopAudio = new Audio();
+  ayahLoopAudio.pause();
+  ayahLoopAudio.src = `https://cdn.islamic.network/quran/audio/128/${reciter}/${globalAyahNum}.mp3`;
+  ayahLoopAudio.play().catch(() => {});
+};
+
+window.stopQuranAyahLoop = function() {
+  ayahLoopActive = false;
+  if (ayahLoopAudio) { ayahLoopAudio.pause(); ayahLoopAudio.onended = null; }
+  const st = document.getElementById('qLoopStatus');
+  if (st) st.textContent = '⏹️ تم إيقاف التكرار.';
+};
+
+window.startQuranAyahLoop = function() {
+  if (!currentSurahAyahs || !currentSurahAyahs.length) return;
+  const from = Math.max(1, Number((document.getElementById('qLoopFrom') && document.getElementById('qLoopFrom').value) || 1));
+  const to = Math.min(currentSurahAyahs.length, Math.max(from, Number((document.getElementById('qLoopTo') && document.getElementById('qLoopTo').value) || from)));
+  const repeats = Math.max(1, Number((document.getElementById('qLoopCount') && document.getElementById('qLoopCount').value) || 3));
+  const reciter = (document.getElementById('reciterSelect') && document.getElementById('reciterSelect').value) || 'ar.alafasy';
+  const list = currentSurahAyahs.filter(a => a.numberInSurah >= from && a.numberInSurah <= to);
+  if (!list.length) return;
+
+  if (!ayahLoopAudio) ayahLoopAudio = new Audio();
+  ayahLoopActive = true;
+  let idx = 0, rep = 1;
+
+  const playStep = () => {
+    if (!ayahLoopActive) return;
+    const ay = list[idx];
+    const st = document.getElementById('qLoopStatus');
+    if (st) st.textContent = `🔊 يتلو الآن: آية ${ay.numberInSurah} — التكرار ${rep} من ${repeats}`;
+    const el = document.getElementById('qAyah_' + ay.numberInSurah);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    ayahLoopAudio.src = `https://cdn.islamic.network/quran/audio/128/${reciter}/${ay.number}.mp3`;
+    ayahLoopAudio.onended = () => {
+      if (!ayahLoopActive) return;
+      if (rep < repeats) { rep++; }
+      else { rep = 1; idx = (idx + 1) % list.length; }
+      playStep();
+    };
+    ayahLoopAudio.onerror = () => {
+      if (st) st.textContent = '⚠️ تعذر تشغيل الصوت — جرّب قارئاً آخر مثل العفاسي أو الحصري.';
+      ayahLoopActive = false;
+    };
+    ayahLoopAudio.play().catch(() => {});
+  };
+  playStep();
+};
+
+// ---------------- 3. ARABIC SPEECH SYNTHESIS + AUDIO AZKAR PLAYER ----------------
+function pickArabicVoice(prefMode, specificVoiceURI) {
+  if (!('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  if (specificVoiceURI) {
+    const exact = voices.find(v => v.voiceURI === specificVoiceURI || v.name === specificVoiceURI);
+    if (exact) return exact;
+  }
+  const arVoices = voices.filter(v => /^ar/i.test(v.lang || ''));
+  if (!arVoices.length) return null;
+  if (prefMode === 'tts_deep') return arVoices.find(v => /male|maged|tarik|naayf|hamed|shakir/i.test(v.name)) || arVoices[0];
+  if (prefMode === 'tts_soft') return arVoices.find(v => /female|laila|salma|zariyah|mariam|hoda/i.test(v.name)) || arVoices[arVoices.length - 1];
+  return arVoices[0];
+}
+
+window.speakArabicPhrase = function(text, opts = {}) {
+  return new Promise(resolve => {
+    if (!('speechSynthesis' in window) || !text) return resolve(false);
+    try {
+      window.speechSynthesis.cancel();
+      const utt = new SpeechSynthesisUtterance(String(text));
+      utt.lang = 'ar-SA';
+      utt.rate = Number(opts.rate || 0.94);
+      utt.pitch = opts.mode === 'tts_deep' ? 0.85 : (opts.mode === 'tts_soft' ? 1.1 : 1.0);
+      const v = pickArabicVoice(opts.mode, opts.voiceURI);
+      if (v) utt.voice = v;
+      utt.onend = () => resolve(true);
+      utt.onerror = () => resolve(false);
+      window.speechSynthesis.speak(utt);
+    } catch (e) { resolve(false); }
+  });
+};
+
+window.stopAzkarAudio = function() {
+  azkarAudioSeqRunning = false;
+  if ('speechSynthesis' in window) try { window.speechSynthesis.cancel(); } catch (e) {}
+  const mp3 = document.getElementById('azkarMp3Player');
+  if (mp3) { mp3.pause(); mp3.style.display = 'none'; }
+  document.querySelectorAll('.zikr-card.speaking-now').forEach(c => c.classList.remove('speaking-now'));
+  const st = document.getElementById('azkarAudioStatus');
+  if (st) st.textContent = 'متوقف';
+};
+
+window.speakSingleZikr = async function(idx) {
+  const items = (typeof AZKAR_DB !== 'undefined' && AZKAR_DB[activeAzkarSubCat]) ? AZKAR_DB[activeAzkarSubCat] : [];
+  const z = items[idx];
+  if (!z) return;
+  stopAzkarAudio();
+  const card = document.getElementById('zikrCard_' + idx);
+  if (card) card.classList.add('speaking-now');
+  const st = document.getElementById('azkarAudioStatus');
+  if (st) st.textContent = `🔊 جاري قراءة الذكر #${idx + 1}...`;
+  const rate = Number((document.getElementById('azkarSpeedSel') && document.getElementById('azkarSpeedSel').value) || 0.95);
+  await speakArabicPhrase(z.t, { rate });
+  if (card) card.classList.remove('speaking-now');
+  if (st) st.textContent = 'جاهز للاستماع';
+};
+
+window.startAzkarAudioSequence = async function() {
+  const items = (typeof AZKAR_DB !== 'undefined' && AZKAR_DB[activeAzkarSubCat]) ? AZKAR_DB[activeAzkarSubCat] : [];
+  if (!items.length) return;
+  stopAzkarAudio();
+  azkarAudioSeqRunning = true;
+  const st = document.getElementById('azkarAudioStatus');
+  const rate = Number((document.getElementById('azkarSpeedSel') && document.getElementById('azkarSpeedSel').value) || 0.95);
+  const doRepeat = document.getElementById('azkarRepeatCountChk') ? document.getElementById('azkarRepeatCountChk').checked : true;
+
+  for (let i = 0; i < items.length && azkarAudioSeqRunning; i++) {
+    const z = items[i];
+    const card = document.getElementById('zikrCard_' + i);
+    document.querySelectorAll('.zikr-card.speaking-now').forEach(c => c.classList.remove('speaking-now'));
+    if (card) { card.classList.add('speaking-now'); card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    const reps = doRepeat ? Math.min(Number(z.n) || 1, 7) : 1; // cap audio loop at 7x for 100x tasbihs
+    for (let r = 1; r <= reps && azkarAudioSeqRunning; r++) {
+      if (st) st.textContent = `🔊 ذكر ${i + 1}/${items.length}${reps > 1 ? ` (${r}/${reps})` : ''}`;
+      await speakArabicPhrase(z.t, { rate });
+    }
+  }
+  if (azkarAudioSeqRunning) {
+    azkarAudioSeqRunning = false;
+    document.querySelectorAll('.zikr-card.speaking-now').forEach(c => c.classList.remove('speaking-now'));
+    if (st) st.textContent = '✅ اكتمل الاستماع للأذكار';
+  }
+};
+
+window.playRecordedAzkarMp3 = function() {
+  stopAzkarAudio();
+  const urls = {
+    sabah: 'https://archive.org/download/AzkarAlSabahWalMasaaMisharyAlAfasy/AzkarAlSabah.mp3',
+    masaa: 'https://archive.org/download/AzkarAlSabahWalMasaaMisharyAlAfasy/AzkarAlMasaa.mp3',
+    sleep: 'https://archive.org/download/AzkarAlSabahWalMasaaMisharyAlAfasy/AzkarAlNawm.mp3'
+  };
+  const mp3 = document.getElementById('azkarMp3Player');
+  const st = document.getElementById('azkarAudioStatus');
+  if (!mp3 || !urls[activeAzkarSubCat]) return startAzkarAudioSequence();
+  mp3.style.display = 'block';
+  mp3.src = urls[activeAzkarSubCat];
+  mp3.onerror = () => {
+    mp3.style.display = 'none';
+    if (st) st.textContent = 'تحويل تلقائي للناطق العربي الأوفلاين...';
+    startAzkarAudioSequence();
+  };
+  if (st) st.textContent = '🎧 جاري تشغيل صوت الشيخ مشاري العفاسي...';
+  mp3.play().catch(() => { if (st) st.textContent = 'اضغط ▶️ في المشغّل أعلاه للاستماع'; });
+};
+
+// ---------------- 4. SMART CUSTOMIZABLE VOICE & DHIKR REMINDER ("صلِّ على محمد" + Custom Audio/Mic + Background Notifications) ----------------
+const RANDOM_DHIKR_POOL = [
+  'صلِّ على محمد، اللهم صلِّ وسلم وبارك على نبينا محمد',
+  'سبحان الله وبحمده، سبحان الله العظيم',
+  'أستغفر الله العظيم وأتوب إليه',
+  'لا حول ولا قوة إلا بالله العلي العظيم',
+  'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير',
+  'الحمد لله رب العالمين',
+  'يا حي يا قيوم برحمتك أستغيث'
+];
+let vrForegroundTimer = null;
+let vrCachedAudioUrl = '';
+let vrMediaRecorder = null;
+let vrRecordedChunks = [];
+
+function openVrAudioDb() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no_idb'));
+    const req = indexedDB.open('manarah_vr_audio_db', 1);
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('aud')) req.result.createObjectStore('aud'); };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+async function saveVrCustomAudio(dataUrl) {
+  vrCachedAudioUrl = dataUrl || '';
+  try {
+    const db = await openVrAudioDb();
+    await new Promise(res => {
+      const tx = db.transaction('aud', 'readwrite');
+      if (dataUrl) tx.objectStore('aud').put(dataUrl, 'custom_vr_audio');
+      else tx.objectStore('aud').delete('custom_vr_audio');
+      tx.oncomplete = () => res(); tx.onerror = () => res();
+    });
+  } catch (e) {}
+}
+async function loadVrCustomAudio() {
+  try {
+    const db = await openVrAudioDb();
+    return await new Promise(res => {
+      const r = db.transaction('aud', 'readonly').objectStore('aud').get('custom_vr_audio');
+      r.onsuccess = () => res(r.result || ''); r.onerror = () => res('');
+    });
+  } catch (e) { return ''; }
+}
+
+function getVrConfig() {
+  const def = {
+    enabled: false,
+    phrase: 'صلِّ على محمد',
+    customText: '',
+    voiceSource: 'tts_deep',
+    deviceVoiceURI: '',
+    intervalMin: 15,
+    startHour: 8,
+    endHour: 22,
+    rate: 0.95,
+    fridayBoost: true,
+    kahf: true,
+    mulk: true
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem('manarah_vr_cfg_v1') || 'null');
+    return saved ? { ...def, ...saved } : def;
+  } catch (e) { return def; }
+}
+function saveVrConfig(c) { try { localStorage.setItem('manarah_vr_cfg_v1', JSON.stringify(c)); } catch (e) {} }
+
+function getActiveVrPhraseText(cfg) {
+  if (cfg.phrase === '__CUSTOM__' && cfg.customText && cfg.customText.trim()) return cfg.customText.trim();
+  if (cfg.phrase === '__RANDOM__') return RANDOM_DHIKR_POOL[Math.floor(Math.random() * RANDOM_DHIKR_POOL.length)];
+  return cfg.phrase || 'صلِّ على محمد';
+}
+
+function populateDeviceVoicesDropdown() {
+  const sel = document.getElementById('vrDeviceVoiceSel');
+  if (!sel || !('speechSynthesis' in window)) return;
+  const voices = window.speechSynthesis.getVoices() || [];
+  const ar = voices.filter(v => /^ar/i.test(v.lang || ''));
+  const list = ar.length ? ar : voices.slice(0, 12);
+  if (!list.length) {
+    sel.innerHTML = '<option value="">الصوت العربي الافتراضي للنظام</option>';
+    return;
+  }
+  const cfg = getVrConfig();
+  sel.innerHTML = list.map(v => `<option value="${v.voiceURI.replace(/"/g, '&quot;')}">${v.name} (${v.lang})</option>`).join('');
+  if (cfg.deviceVoiceURI) sel.value = cfg.deviceVoiceURI;
+}
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = populateDeviceVoicesDropdown;
+  setTimeout(populateDeviceVoicesDropdown, 600);
+}
+
+window.onVrPhraseChange = function() {
+  const sel = document.getElementById('vrPhraseSel');
+  const wrap = document.getElementById('vrCustomTextWrap');
+  if (wrap && sel) wrap.style.display = sel.value === '__CUSTOM__' ? 'block' : 'none';
+};
+
+window.onVrVoiceSourceChange = function() {
+  const src = (document.getElementById('vrVoiceSourceSel') && document.getElementById('vrVoiceSourceSel').value) || 'tts_deep';
+  const dvWrap = document.getElementById('vrDeviceVoiceWrap');
+  const caWrap = document.getElementById('vrCustomAudioWrap');
+  const fRow = document.getElementById('vrFilePickRow');
+  const mRow = document.getElementById('vrMicRow');
+  if (dvWrap) dvWrap.style.display = src === 'device_voice' ? 'block' : 'none';
+  if (caWrap) caWrap.style.display = (src === 'custom_file' || src === 'mic_record') ? 'block' : 'none';
+  if (fRow) fRow.style.display = src === 'custom_file' ? 'flex' : 'none';
+  if (mRow) mRow.style.display = src === 'mic_record' ? 'flex' : 'none';
+  if (src === 'device_voice') populateDeviceVoicesDropdown();
+};
+
+window.handleVrAudioFileUpload = function(inputEl) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async ev => {
+    await saveVrCustomAudio(ev.target.result);
+    if (document.getElementById('vrFileStatus')) document.getElementById('vrFileStatus').textContent = `✅ تم حفظ: ${file.name}`;
+  };
+  reader.readAsDataURL(file);
+};
+
+window.toggleVrMicRecord = async function() {
+  const btn = document.getElementById('vrRecStartBtn');
+  const st = document.getElementById('vrMicStatus');
+  if (vrMediaRecorder && vrMediaRecorder.state === 'recording') {
+    vrMediaRecorder.stop();
+    if (btn) btn.textContent = '🎤 ابدأ تسجيل صوتك';
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (st) st.textContent = '⚠️ التسجيل بالمايك غير مدعوم — يمكنك اختيار ملف صوتي أو الناطق العربي.';
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    vrRecordedChunks = [];
+    vrMediaRecorder = new MediaRecorder(stream);
+    vrMediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) vrRecordedChunks.push(e.data); };
+    vrMediaRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(vrRecordedChunks, { type: 'audio/webm' });
+      const reader = new FileReader();
+      reader.onload = async ev => {
+        await saveVrCustomAudio(ev.target.result);
+        if (st) st.textContent = '✅ تم حفظ تسجيل صوتك الشخصي بنجاح! اضغط «تجربة النطق الآن» لسماعه.';
+      };
+      reader.readAsDataURL(blob);
+    };
+    vrMediaRecorder.start();
+    if (btn) btn.textContent = '⏹️ إيقاف وحفظ التسجيل';
+    if (st) st.textContent = '🔴 جاري التسجيل... انطق الذكر الآن ثم اضغط إيقاف.';
+  } catch (e) {
+    if (st) st.textContent = '⚠️ اسمح بصلاحية الميكروفون أو اختر صوتاً من الناطق العربي.';
+  }
+};
+
+function readVrConfigFromUI() {
+  const cfg = getVrConfig();
+  const g = id => document.getElementById(id);
+  if (g('vrPhraseSel')) cfg.phrase = g('vrPhraseSel').value;
+  if (g('vrCustomTextInp')) cfg.customText = g('vrCustomTextInp').value.trim();
+  if (g('vrVoiceSourceSel')) cfg.voiceSource = g('vrVoiceSourceSel').value;
+  if (g('vrDeviceVoiceSel')) cfg.deviceVoiceURI = g('vrDeviceVoiceSel').value;
+  if (g('vrIntervalSel')) cfg.intervalMin = Number(g('vrIntervalSel').value) || 15;
+  if (g('vrStartHourInp')) cfg.startHour = Math.max(0, Math.min(23, Number(g('vrStartHourInp').value) || 8));
+  if (g('vrEndHourInp')) cfg.endHour = Math.max(0, Math.min(23, Number(g('vrEndHourInp').value) || 22));
+  if (g('vrRateSel')) cfg.rate = Number(g('vrRateSel').value) || 0.95;
+  if (g('vrFridayBoostChk')) cfg.fridayBoost = g('vrFridayBoostChk').checked;
+  if (g('vrKahfChk')) cfg.kahf = g('vrKahfChk').checked;
+  if (g('vrMulkChk')) cfg.mulk = g('vrMulkChk').checked;
+  return cfg;
+}
+
+window.playVoiceReminderNow = async function(cfgObj) {
+  const cfg = cfgObj || getVrConfig();
+  if ((cfg.voiceSource === 'custom_file' || cfg.voiceSource === 'mic_record') && vrCachedAudioUrl) {
+    try {
+      const au = new Audio(vrCachedAudioUrl);
+      await au.play();
+      return;
+    } catch (e) {}
+  }
+  const text = getActiveVrPhraseText(cfg);
+  await speakArabicPhrase(text, {
+    mode: cfg.voiceSource,
+    voiceURI: cfg.voiceSource === 'device_voice' ? cfg.deviceVoiceURI : '',
+    rate: cfg.rate || 0.95
+  });
+};
+
+window.testSpeakVoiceReminder = function() {
+  const cfg = readVrConfigFromUI();
+  playVoiceReminderNow(cfg);
+};
+
+function startVrForegroundLoop(cfg) {
+  if (vrForegroundTimer) { clearInterval(vrForegroundTimer); vrForegroundTimer = null; }
+  if (!cfg || !cfg.enabled) return;
+  const isFri = new Date().getDay() === 5;
+  const mins = (isFri && cfg.fridayBoost) ? Math.max(5, Math.round((cfg.intervalMin || 15) / 2)) : (cfg.intervalMin || 15);
+  vrForegroundTimer = setInterval(() => {
+    const hr = new Date().getHours();
+    if (hr >= cfg.startHour && hr <= cfg.endHour) {
+      playVoiceReminderNow(cfg);
+    }
+  }, mins * 60000);
+}
+
+async function scheduleVrBackgroundNotifications(cfg) {
+  const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+  if (!LN) return 0;
+  try {
+    await LN.requestPermissions();
+    // Cancel old voice-reminder IDs (7000..7099)
+    const oldIds = [];
+    for (let id = 7000; id <= 7060; id++) oldIds.push({ id });
+    await LN.cancel({ notifications: oldIds }).catch(() => {});
+    if (!cfg.enabled) return 0;
+
+    const notifs = [];
+    const now = new Date();
+    const stepMs = Math.max(5, cfg.intervalMin || 15) * 60000;
+    let t = now.getTime() + stepMs;
+    let nid = 7001;
+    // Schedule up to 48 upcoming reminders inside active hours
+    for (let guard = 0; guard < 180 && notifs.length < 48; guard++) {
+      const dt = new Date(t);
+      const hr = dt.getHours();
+      if (hr >= cfg.startHour && hr <= cfg.endHour) {
+        const phrase = getActiveVrPhraseText(cfg);
+        notifs.push({
+          id: nid++,
+          title: '🕌 تذكير منارة — اذكر الله',
+          body: phrase,
+          channelId: 'manarah_alerts_v1',
+          schedule: { at: dt, allowWhileIdle: true }
+        });
+      }
+      t += stepMs;
+    }
+    if (cfg.kahf) {
+      notifs.push({
+        id: 7055,
+        title: '📖 سورة الكهف — نور ما بين الجمعتين',
+        body: 'اليوم الجمعة: لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ.',
+        channelId: 'manarah_alerts_v1',
+        schedule: { on: { weekday: 6, hour: 10, minute: 0 }, repeats: true, allowWhileIdle: true }
+      });
+    }
+    if (cfg.mulk) {
+      notifs.push({
+        id: 7056,
+        title: '🌟 سورة الملك — المنجية قبل النوم',
+        body: 'اقرأ سورة الملك قبل النوم لتشفع لك بإذن الله.',
+        channelId: 'manarah_alerts_v1',
+        schedule: { on: { hour: 22, minute: 0 }, repeats: true, allowWhileIdle: true }
+      });
+    }
+    if (notifs.length) await LN.schedule({ notifications: notifs });
+    return notifs.length;
+  } catch (e) { return 0; }
+}
+
+window.saveAndStartVoiceReminder = async function() {
+  const cfg = readVrConfigFromUI();
+  cfg.enabled = true;
+  saveVrConfig(cfg);
+  startVrForegroundLoop(cfg);
+  const bgCount = await scheduleVrBackgroundNotifications(cfg);
+  const st = document.getElementById('vrStatusText');
+  if (st) {
+    st.textContent = `✅ التذكير الصوتي مفعّل كل ${cfg.intervalMin} دقيقة (من ${cfg.startHour}:00 إلى ${cfg.endHour}:00)${bgCount ? ` • تم جدولة ${bgCount} إشعار بالخلفية` : ''}`;
+  }
+  updateHomeSalawatUI();
+  playVoiceReminderNow(cfg);
+};
+
+window.stopVoiceReminder = async function() {
+  const cfg = getVrConfig();
+  cfg.enabled = false;
+  saveVrConfig(cfg);
+  if (vrForegroundTimer) { clearInterval(vrForegroundTimer); vrForegroundTimer = null; }
+  await scheduleVrBackgroundNotifications(cfg);
+  const st = document.getElementById('vrStatusText');
+  if (st) st.textContent = '⏹️ تم إيقاف التذكير الصوتي.';
+  updateHomeSalawatUI();
+};
+
+function initVoiceReminderUI() {
+  const cfg = getVrConfig();
+  const g = id => document.getElementById(id);
+  if (g('vrPhraseSel')) g('vrPhraseSel').value = cfg.phrase || 'صلِّ على محمد';
+  if (g('vrCustomTextInp')) g('vrCustomTextInp').value = cfg.customText || '';
+  if (g('vrVoiceSourceSel')) g('vrVoiceSourceSel').value = cfg.voiceSource || 'tts_deep';
+  if (g('vrIntervalSel')) g('vrIntervalSel').value = String(cfg.intervalMin || 15);
+  if (g('vrStartHourInp')) g('vrStartHourInp').value = String(cfg.startHour !== undefined ? cfg.startHour : 8);
+  if (g('vrEndHourInp')) g('vrEndHourInp').value = String(cfg.endHour !== undefined ? cfg.endHour : 22);
+  if (g('vrRateSel')) g('vrRateSel').value = String(cfg.rate || 0.95);
+  if (g('vrFridayBoostChk')) g('vrFridayBoostChk').checked = cfg.fridayBoost !== false;
+  if (g('vrKahfChk')) g('vrKahfChk').checked = cfg.kahf !== false;
+  if (g('vrMulkChk')) g('vrMulkChk').checked = cfg.mulk !== false;
+  onVrPhraseChange();
+  onVrVoiceSourceChange();
+  if (cfg.enabled) {
+    startVrForegroundLoop(cfg);
+    if (g('vrStatusText')) g('vrStatusText').textContent = `✅ مفعّل كل ${cfg.intervalMin} دقيقة (من ${cfg.startHour}:00 إلى ${cfg.endHour}:00)`;
+  }
+  loadVrCustomAudio().then(url => {
+    if (url) {
+      vrCachedAudioUrl = url;
+      if (g('vrFileStatus')) g('vrFileStatus').textContent = '✅ يوجد صوت مخصص محفوظ مسبقاً';
+    }
+  });
+}
+
+// ---------------- 5. HOME QUICK SALAWAT COUNTER ----------------
+function getHomeSalawatState() {
+  const today = getTodayDateKeyStr();
+  try {
+    const s = JSON.parse(localStorage.getItem('manarah_home_salawat') || 'null');
+    if (s && s.date === today) return s;
+  } catch (e) {}
+  return { date: today, count: 0 };
+}
+function updateHomeSalawatUI() {
+  const st = getHomeSalawatState();
+  const vr = getVrConfig();
+  const el = document.getElementById('homeSalawatCountLine');
+  if (el) {
+    el.textContent = `صلواتك اليوم: ${st.count.toLocaleString('ar-EG')} • التذكير الصوتي: ${vr.enabled ? `مفعّل (كل ${vr.intervalMin} د)` : 'غير مفعّل'}`;
+  }
+}
+window.incrementHomeSalawat = function() {
+  const st = getHomeSalawatState();
+  st.count++;
+  localStorage.setItem('manarah_home_salawat', JSON.stringify(st));
+  if (navigator.vibrate) navigator.vibrate(20);
+  if (st.count % 10 === 0) speakArabicPhrase('اللهم صلِّ وسلم على نبينا محمد');
+  updateHomeSalawatUI();
+};
+
+// Boot all v9.1.5 modules cleanly
+renderHifzTrackerUI();
+initVoiceReminderUI();
+updateHomeSalawatUI();

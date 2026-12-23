@@ -1241,6 +1241,51 @@
       gap: 8px;
     }
 
+  
+    /* === V9.1.5 HIFZ TRACKER, RECITATION TEST MODE & AUDIO AZKAR === */
+    .hifz-hidden-ayah {
+      filter: blur(7px);
+      user-select: none;
+      transition: filter 0.25s ease;
+      background: var(--gold-soft);
+      border-radius: 8px;
+      padding: 2px 6px;
+    }
+    .hifz-hidden-ayah.revealed {
+      filter: none;
+      background: rgba(16, 185, 129, 0.12);
+    }
+    .hifz-range-highlight {
+      border-right: 4px solid var(--gold) !important;
+      background: var(--gold-soft) !important;
+    }
+    .zikr-card.speaking-now {
+      border: 2px solid var(--gold) !important;
+      box-shadow: 0 0 18px var(--gold-soft) !important;
+    }
+    .hifz-surah-pill {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 5px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      color: var(--text);
+      transition: 0.15s;
+    }
+    .hifz-surah-pill.done {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: #10B981;
+      color: #059669;
+    }
+    body.dark .hifz-surah-pill.done { color: #34D399; }
+    .hifz-surah-pill.partial {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+    }
+
   </style>
 </head>
 <body>
@@ -1351,6 +1396,23 @@
         <button class="shortcut-tile" onclick="jumpToTool('cardGenToolCard')"><span class="s-ico">🎨</span>بطاقة مشاركة</button>
         <button class="shortcut-tile" onclick="jumpToTool('quizToolCard')"><span class="s-ico">🧠</span>اختبر معلوماتك</button>
         <button class="shortcut-tile" onclick="switchTab('ai')"><span class="s-ico">🔎</span>الباحث الشرعي</button>
+        <button class="shortcut-tile" onclick="jumpToHifzTracker()"><span class="s-ico">🧠</span>متابع الحفظ</button>
+        <button class="shortcut-tile" onclick="jumpToTool('voiceReminderToolCard')"><span class="s-ico">🗣️</span>الناطق الصوتي</button>
+        <button class="shortcut-tile" onclick="switchTab('azkar')"><span class="s-ico">🔊</span>أذكار مسموعة</button>
+        <button class="shortcut-tile" onclick="openLayoutStudio()"><span class="s-ico">⊞</span>طرق العرض</button>
+      </div>
+
+      <!-- Quick Salawat & Voice Reminder Mini Card on Home -->
+      <div class="card" id="homeSalawatQuickCard" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-right:4px solid var(--gold);">
+        <div>
+          <span class="badge">✨ صلِّ على محمد ﷺ • تذكير يومي</span>
+          <div style="font-weight:800;font-size:0.98rem;margin-top:4px;">اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ</div>
+          <div class="meta" id="homeSalawatCountLine" style="font-size:0.8rem;">صلواتك اليوم: 0 • التذكير الصوتي: غير مفعّل</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-gold btn-sm" onclick="incrementHomeSalawat()">🕌 صلِّ عليه (+1)</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="jumpToTool('voiceReminderToolCard')">🗣️ ضبط الناطق</button>
+        </div>
       </div>
 
       <!-- Last Read + Khatmah Quick Card -->
@@ -1563,9 +1625,14 @@
             <span class="hub-ico">📘</span>
             <div class="hub-text"><span class="hub-title">تفسير القرآن</span><span class="hub-sub">الميسر وابن كثير والسعدي</span></div>
           </button>
+          <button type="button" class="hub-tile" onclick="quranHubAction('hifz')">
+            <span class="hub-badge">جديد</span>
+            <span class="hub-ico">🧠</span>
+            <div class="hub-text"><span class="hub-title">متابع الحفظ المرن</span><span class="hub-sub">جدول حفظ ومراجعة ذكي</span></div>
+          </button>
           <button type="button" class="hub-tile" onclick="quranHubAction('khatmah')">
             <span class="hub-ico">📅</span>
-            <div class="hub-text"><span class="hub-title">الورد اليومي والختمة</span><span class="hub-sub">جدول الـ 30 جزءاً</span></div>
+            <div class="hub-text"><span class="hub-title">ورد القراءة والختمة</span><span class="hub-sub">جدول الـ 30 جزءاً</span></div>
           </button>
           <button type="button" class="hub-tile" onclick="openSurah(18, 'الكهف')">
             <span class="hub-ico">🕌</span>
@@ -1585,6 +1652,83 @@
             <div class="hub-text"><span class="hub-title">دعاء ختم القرآن</span><span class="hub-sub">الدعاء الكامل المأثور</span></div>
           </button>
         </div>
+      </div>
+
+      <!-- Flexible Quran Memorization & Spaced Repetition Tracker (Separate from Reading Khatmah) -->
+      <div class="card" id="quranHifzCard" style="border-right:4px solid var(--gold);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div>
+            <h2 class="section-title" style="margin:0;">🧠 متابع حفظ القرآن المرن (غير ورد القراءة)</h2>
+            <p class="meta" id="hifzSummaryLine" style="margin-top:2px;">ابدأ خطة حفظ مرنة بورد آيات يومي ومراجعة متباعدة تلقائية.</p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="badge" id="hifzStreakBadge">🔥 مواظبة: 0 يوم</span>
+            <span class="badge" id="hifzPctBadge" style="background:rgba(16,185,129,0.16);color:#059669;">0% محفوظ</span>
+          </div>
+        </div>
+        <div class="progress-track"><div id="hifzProgressFill" class="progress-fill" style="width:0%;"></div></div>
+
+        <!-- Today's Flexible Hifz Assignment Box -->
+        <div id="hifzTodayBox" class="fed-box" style="margin:10px 0;"></div>
+
+        <!-- Smart Spaced Repetition Revisions Due Today -->
+        <div id="hifzRevDueBox" style="margin-bottom:10px;"></div>
+
+        <!-- Flexible Plan Configurator -->
+        <details class="acc-box" id="hifzPlanDetails" style="margin-bottom:8px;">
+          <summary>⚙️ إعداد خطة الحفظ المرنة (الاتجاه، عدد الآيات، أيام الأسبوع، التذكير)</summary>
+          <div class="acc-body">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-bottom:10px;">
+              <div>
+                <label class="meta" style="font-size:0.78rem;font-weight:700;">🧭 مسار الحفظ:</label>
+                <select id="hifzDirSel" class="tool-input" onchange="onHifzDirChange()">
+                  <option value="nas_to_fatiha">من الناس للفاتحة (جزء عمّ أولاً)</option>
+                  <option value="fatiha_to_nas">من الفاتحة للناس (البقرة أولاً)</option>
+                  <option value="custom_surah">سورة محددة أختارها بنفسي</option>
+                </select>
+              </div>
+              <div id="hifzCustomSurahWrap" style="display:none;">
+                <label class="meta" style="font-size:0.78rem;font-weight:700;">📖 السورة المستهدفة:</label>
+                <select id="hifzCustomSurahSel" class="tool-input"></select>
+              </div>
+              <div>
+                <label class="meta" style="font-size:0.78rem;font-weight:700;">📌 مقدار الورد اليومي (آيات):</label>
+                <select id="hifzDailyAyahsSel" class="tool-input">
+                  <option value="3">3 آيات (خفيف جداً)</option>
+                  <option value="5" selected>5 آيات (مرن ومتوازن)</option>
+                  <option value="7">7 آيات (متوسط)</option>
+                  <option value="10">10 آيات (نصف وجه تقريباً)</option>
+                  <option value="15">15 آية (وجه يومياً تقريباً)</option>
+                  <option value="20">20 آية (همّة عالية)</option>
+                  <option value="30">30 آية (مكثّف)</option>
+                </select>
+              </div>
+              <div>
+                <label class="meta" style="font-size:0.78rem;font-weight:700;">⏰ ساعة تذكير الحفظ اليومي:</label>
+                <input type="time" id="hifzRemindTimeInp" class="tool-input" value="06:30" />
+              </div>
+            </div>
+            <div style="margin-bottom:10px;">
+              <div class="meta" style="font-size:0.78rem;font-weight:700;margin-bottom:5px;">📅 أيام الحفظ النشطة في الأسبوع (الأيام غير المحددة للراحة أو المراجعة):</div>
+              <div id="hifzWeekdaysChips" class="chips"></div>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="btn btn-gold btn-sm" onclick="saveHifzPlanFromUI()">💾 حفظ وتحديث خطة الحفظ</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="scheduleHifzDailyNotification(false)">🔔 تفعيل تذكير الحفظ</button>
+            </div>
+          </div>
+        </details>
+
+        <!-- 114-Surah Memorization Map -->
+        <details class="acc-box">
+          <summary>🗺️ خريطة حفظ السور الـ 114 (حدّد ما حفظته سابقاً بضغطة واحدة)</summary>
+          <div class="acc-body">
+            <div class="search-row" style="margin-bottom:8px;">
+              <input id="hifzSurahFilterInp" class="tool-input" placeholder="ابحث باسم سورة لتحديد حالة حفظها..." oninput="renderHifzSurahMap()" />
+            </div>
+            <div id="hifzSurahMapGrid" class="juz-grid" style="grid-template-columns:repeat(auto-fill,minmax(108px,1fr));max-height:240px;overflow-y:auto;"></div>
+          </div>
+        </details>
       </div>
 
       <!-- Khatmah Planner & Last Read Card -->
@@ -1641,6 +1785,8 @@
               <button class="btn btn-sm btn-outline" onclick="changeQuranFont(-2)">أ-</button>
               <button class="btn btn-sm btn-gold" id="quranTajweedBtn" onclick="toggleQuranTajweed()">🎨 تجويد ملوّن</button>
               <button class="btn btn-sm btn-outline" id="quranMushafModeBtn" onclick="toggleQuranMushafView()">📖 وضع المصحف</button>
+              <button class="btn btn-sm btn-outline" id="quranTestHideBtn" onclick="toggleQuranTestMode()">🙈 وضع التسميع</button>
+              <button class="btn btn-sm btn-outline" id="quranLoopBtn" onclick="toggleQuranAyahLoopPanel()">🔁 تكرار للحفظ</button>
               <button class="btn btn-sm btn-outline" onclick="toggleQuranSepia()">📜 ورقي</button>
               <select id="audioSpeedSelect" class="input" style="padding:6px 8px;min-width:85px;" onchange="document.getElementById('quranAudio').playbackRate=Number(this.value)">
                 <option value="0.75">0.75x</option>
@@ -1655,7 +1801,28 @@
               <button class="btn btn-sm btn-outline" onclick="closeSurahReader()">↩️ فهرس السور</button>
             </div>
           </div>
-          <audio id="quranAudio" controls style="width:100%;margin-bottom:12px;"></audio>
+          <audio id="quranAudio" controls style="width:100%;margin-bottom:8px;"></audio>
+          <!-- Ayah Range Audio Repeater for Memorization -->
+          <div id="quranLoopPanel" class="fed-box" style="display:none;margin-bottom:10px;padding:10px 12px;">
+            <strong style="color:var(--gold);font-size:0.86rem;display:block;margin-bottom:6px;">🔁 المحفّظ الصوتي (تكرار آيات محددة تلقائياً للحفظ):</strong>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <label class="meta" style="font-size:0.78rem;">من آية:</label>
+              <input type="number" id="qLoopFrom" min="1" value="1" style="width:62px;padding:5px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);" />
+              <label class="meta" style="font-size:0.78rem;">إلى آية:</label>
+              <input type="number" id="qLoopTo" min="1" value="5" style="width:62px;padding:5px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);" />
+              <label class="meta" style="font-size:0.78rem;">تكرار كل آية:</label>
+              <select id="qLoopCount" style="padding:5px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);">
+                <option value="2">2×</option>
+                <option value="3" selected>3×</option>
+                <option value="5">5×</option>
+                <option value="7">7×</option>
+                <option value="10">10×</option>
+              </select>
+              <button type="button" class="btn btn-gold btn-sm" id="qLoopStartBtn" onclick="startQuranAyahLoop()">▶️ ابدأ التكرار</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="stopQuranAyahLoop()">⏹️ إيقاف</button>
+            </div>
+            <div id="qLoopStatus" class="meta" style="font-size:0.78rem;margin-top:5px;"></div>
+          </div>
           <p class="meta" style="margin-bottom:8px;">💡 اضغط على أي آية لحفظ موضع قراءتك وعرض تفسيرها وتصميم بطاقة مشاركة لها.</p>
           <div id="surahAyahs"></div>
         </div>
@@ -1734,6 +1901,27 @@
           <button class="chip" onclick="switchAzkarSub('duas', this)">أدعية قرآنية ونبوية</button>
           <button class="chip" onclick="switchAzkarSub('names', this)">أسماء الله الحسنى (99)</button>
         </div>
+        <!-- Audio Azkar Player Bar (MP3 Recorded + Sequential Offline Arabic TTS) -->
+        <div id="azkarAudioBar" class="fed-box" style="margin:10px 0 12px;padding:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <strong style="color:var(--gold);font-size:0.92rem;">🔊 الأذكار المسموعة (استماع متواصل لكل أذكار القسم)</strong>
+            <span class="badge" id="azkarAudioStatus">جاهز للاستماع</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;">
+            <button type="button" class="btn btn-gold btn-sm" id="azkarPlayAllBtn" onclick="startAzkarAudioSequence()">▶️ استماع لكل الأذكار</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="stopAzkarAudio()">⏹️ إيقاف</button>
+            <button type="button" class="btn btn-outline btn-sm" id="azkarMp3Btn" onclick="playRecordedAzkarMp3()">🎧 صوت الشيخ العفاسي (MP3)</button>
+            <select id="azkarSpeedSel" class="tool-input" style="width:auto;padding:5px 8px;font-size:0.8rem;" onchange="localStorage.setItem('manarah_azkar_rate', this.value)">
+              <option value="0.82">بطيء هادئ</option>
+              <option value="0.95" selected>سرعة طبيعية</option>
+              <option value="1.12">سريع قليلاً</option>
+            </select>
+            <label style="font-size:0.78rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="azkarRepeatCountChk" checked /> تكرار حسب العدد
+            </label>
+          </div>
+          <audio id="azkarMp3Player" controls style="width:100%;display:none;margin-top:4px;"></audio>
+        </div>
         <div id="azkarContainer"></div>
       </div>
     </section>
@@ -1783,6 +1971,117 @@
             <button type="button" class="btn btn-outline btn-sm" id="ptGpsBtn">📍 من موقعي GPS</button>
           </div>
           <div id="ptOut" class="meta"></div>
+        </div>
+
+        <!-- Smart Customizable Voice & Dhikr Reminder ("صلِّ على محمد" + Voice Picker + Custom Audio/Mic + Quiet Hours) -->
+        <div class="tool-box" id="voiceReminderToolCard" style="border:1.5px solid var(--gold);">
+          <h3>🗣️ الناطق والتذكير الصوتي الذكي (صلِّ على محمد وغيرها)</h3>
+          <p class="meta" style="font-size:0.82rem;margin-bottom:10px;">اختر الذكر اللي يتنطق، ومين اللي يقوله (صوت قارئ أو صوتك الشخصي أو ملف صوتي)، ومواعيد النطق والتكرار مع وضع عدم الإزعاج ليلاً.</p>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:8px;">
+            <div>
+              <label class="meta" style="font-size:0.78rem;font-weight:700;">📿 الذكر المطلوب نطقه:</label>
+              <select id="vrPhraseSel" class="tool-input" onchange="onVrPhraseChange()">
+                <option value="صلِّ على محمد">🕌 صلِّ على محمد ﷺ</option>
+                <option value="اللهم صلِّ وسلم وبارك على نبينا محمد">✨ اللهم صلِّ وسلم وبارك على نبينا محمد</option>
+                <option value="سبحان الله وبحمده، سبحان الله العظيم">🌿 سبحان الله وبحمده، سبحان الله العظيم</option>
+                <option value="أستغفر الله العظيم وأتوب إليه">💧 أستغفر الله العظيم وأتوب إليه</option>
+                <option value="لا حول ولا قوة إلا بالله العلي العظيم">🛡️ لا حول ولا قوة إلا بالله</option>
+                <option value="لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير">🌟 لا إله إلا الله وحده لا شريك له</option>
+                <option value="الحمد لله رب العالمين">🤲 الحمد لله رب العالمين</option>
+                <option value="يا حي يا قيوم برحمتك أستغيث">💫 يا حي يا قيوم برحمتك أستغيث</option>
+                <option value="حان الآن موعد ورد حفظ القرآن ومراجعته">🧠 تذكير ورد حفظ القرآن</option>
+                <option value="__RANDOM__">🎲 ذكر متنوع تلقائياً كل مرة</option>
+                <option value="__CUSTOM__">✍️ أكتب ذكراً مخصصاً بنفسي...</option>
+              </select>
+            </div>
+            <div id="vrCustomTextWrap" style="display:none;">
+              <label class="meta" style="font-size:0.78rem;font-weight:700;">✍️ اكتب الجملة التي تريد سماعها:</label>
+              <input id="vrCustomTextInp" class="tool-input" placeholder="مثال: صلِّ على الحبيب قلبك يطيب..." />
+            </div>
+            <div>
+              <label class="meta" style="font-size:0.78rem;font-weight:700;">🎙️ من ينطق التذكير (الصوت):</label>
+              <select id="vrVoiceSourceSel" class="tool-input" onchange="onVrVoiceSourceChange()">
+                <option value="tts_deep">🗣️ صوت رجالي رصين (ناطق عربي)</option>
+                <option value="tts_warm">🎙️ صوت هادئ دافئ (ناطق عربي)</option>
+                <option value="tts_soft">🔊 صوت ناعم واضح (ناطق عربي)</option>
+                <option value="device_voice">📱 اختيار من أصوات جهازي العربية</option>
+                <option value="custom_file">🎵 ملف صوتي من جهازي (MP3/M4A)</option>
+                <option value="mic_record">🎤 تسجيل بصوتي الشخصي (المايك)</option>
+              </select>
+            </div>
+            <div id="vrDeviceVoiceWrap" style="display:none;">
+              <label class="meta" style="font-size:0.78rem;font-weight:700;">📱 أصوات الجهاز المتاحة:</label>
+              <select id="vrDeviceVoiceSel" class="tool-input"></select>
+            </div>
+          </div>
+
+          <!-- Custom Audio File Upload or Mic Recorder -->
+          <div id="vrCustomAudioWrap" class="fed-box" style="display:none;margin-bottom:8px;padding:10px;">
+            <div id="vrFilePickRow" style="display:none;gap:6px;flex-wrap:wrap;align-items:center;">
+              <label class="btn btn-gold btn-sm" style="cursor:pointer;">
+                📂 اختر ملف صوتي (MP3 / WAV / M4A)
+                <input type="file" id="vrAudioFileInp" accept="audio/*" style="display:none;" onchange="handleVrAudioFileUpload(this)" />
+              </label>
+              <span id="vrFileStatus" class="meta" style="font-size:0.78rem;">لم يتم اختيار ملف بعد</span>
+            </div>
+            <div id="vrMicRow" style="display:none;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-gold btn-sm" id="vrRecStartBtn" onclick="toggleVrMicRecord()">🎤 ابدأ تسجيل صوتك</button>
+              <span id="vrMicStatus" class="meta" style="font-size:0.78rem;">اضغط للتسجيل (مثلاً: قل «صلِّ على محمد»)</span>
+            </div>
+          </div>
+
+          <!-- Schedule Timing & Quiet Hours -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px;">
+            <div>
+              <label class="meta" style="font-size:0.78rem;font-weight:700;">⏱️ يتكرر كل:</label>
+              <select id="vrIntervalSel" class="tool-input">
+                <option value="5">كل 5 دقائق</option>
+                <option value="10">كل 10 دقائق</option>
+                <option value="15" selected>كل 15 دقيقة</option>
+                <option value="30">كل 30 دقيقة</option>
+                <option value="60">كل ساعة</option>
+                <option value="120">كل ساعتين</option>
+                <option value="180">كل 3 ساعات</option>
+              </select>
+            </div>
+            <div>
+              <label class="meta" style="font-size:0.78rem;font-weight:700;">☀️ من الساعة:</label>
+              <input type="number" id="vrStartHourInp" class="tool-input" min="0" max="23" value="8" />
+            </div>
+            <div>
+              <label class="meta" style="font-size:0.78rem;font-weight:700;">🌙 إلى الساعة:</label>
+              <input type="number" id="vrEndHourInp" class="tool-input" min="0" max="23" value="22" />
+            </div>
+            <div>
+              <label class="meta" style="font-size:0.78rem;font-weight:700;">⚡ سرعة النطق:</label>
+              <select id="vrRateSel" class="tool-input">
+                <option value="0.8">هادئ بطيء</option>
+                <option value="0.95" selected>متوازن</option>
+                <option value="1.1">سريع خفيف</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Smart Bonus Reminders -->
+          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;font-size:0.81rem;">
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="vrFridayBoostChk" checked /> 🕌 مضاعفة الصلاة على النبي يوم الجمعة
+            </label>
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="vrKahfChk" checked /> 📖 تذكير سورة الكهف (الجمعة 10 ص)
+            </label>
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="vrMulkChk" checked /> 🌟 تذكير سورة الملك (يومياً 10 م)
+            </label>
+          </div>
+
+          <div class="card-actions" style="gap:6px;">
+            <button type="button" class="btn btn-gold btn-sm" id="vrEnableBtn" onclick="saveAndStartVoiceReminder()">🔔 تفعيل التذكير والناطق</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="testSpeakVoiceReminder()">🔊 تجربة النطق الآن</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="stopVoiceReminder()">⏹️ إيقاف</button>
+          </div>
+          <p id="vrStatusText" class="meta" style="font-size:0.82rem;font-weight:700;margin-top:8px;color:var(--gold);"></p>
         </div>
 
         <!-- Adhan & Iqamah (Native Background LocalNotifications + Web Fallback) -->
@@ -1868,6 +2167,7 @@
             <span class="badge" id="qBearingBadge">🕋 زاوية القبلة: --°</span>
             <span class="badge" id="qDistBadge">📏 المسافة للكعبة: -- كم</span>
             <span class="badge" id="qSensorBadge">📡 بانتظار التفعيل</span>
+            <span class="badge" id="qStabilityBadge">📶 الدقة: --</span>
           </div>
 
           <!-- MODE 1: LIVE 3D TILT-COMPENSATED COMPASS -->
@@ -2158,7 +2458,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="layoutStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layoutStudioModal')">
     <div class="modal" style="max-width:590px;">
       <div class="modal-header">
-        <h3>⊞ طرق وأنظمة عرض القوائم (v9.1.4)</h3>
+        <h3>⊞ طرق وأنظمة عرض القوائم (v9.1.5)</h3>
         <button class="icon-btn" onclick="closeModal('layoutStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -2273,7 +2573,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والخلفيات (v9.1.4)</h3>
+        <h3>🎨 استوديو المظهر والخلفيات (v9.1.5)</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">
