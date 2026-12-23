@@ -50,7 +50,7 @@ function switchTab(tab) {
   if (target) target.classList.add('active');
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   if (tab === 'books' && !document.getElementById('booksResults').innerHTML) searchArchiveBooks();
-  if (tab === 'quran' && !document.getElementById('surahList').innerHTML) renderSurahList();
+  if (tab === 'quran') { if (!document.getElementById('surahList').innerHTML) renderSurahList(); if (!window.__keepQuranSubOnSwitch && typeof window.closeQuranSubScreen === 'function') window.closeQuranSubScreen(); window.__keepQuranSubOnSwitch = false; }
   if (tab === 'hadith' && !allHadiths.length) loadHadithBook();
   if (tab === 'saved') renderSaved();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1350,6 +1350,7 @@ function renderSurahList() {
 }
 
 async function openSurah(num, name) {
+  if (typeof window.openQuranSubScreen === 'function') window.openQuranSubScreen('surahs', '📖 سورة ' + name);
   currentSurahNum = num;
   if (typeof window.saveLastQuranRead === 'function') window.saveLastQuranRead(num, name, 1);
   document.getElementById('surahList').style.display = 'none';
@@ -3678,6 +3679,10 @@ switchAzkarSub('sabah');
       if (layoutModal && layoutModal.classList.contains('open')) { closeModal('layoutStudioModal'); return; }
       const drw = document.getElementById('manarahDrawerBackdrop');
       if (drw && drw.classList.contains('open')) { closeManarahDrawer(); return; }
+      const qTabEl = document.getElementById('tab-quran');
+      if (qTabEl && qTabEl.classList.contains('active') && window.__activeQuranSubScreen && window.__activeQuranSubScreen !== 'hub') {
+        closeQuranSubScreen(); return;
+      }
       const quranReader = document.getElementById('quranReaderBox');
       if (quranReader && quranReader.style.display === 'block') { closeSurahReader(); return; }
       const activeSec = document.querySelector('.tab-section.active');
@@ -5925,25 +5930,64 @@ function addDaysToKey(days) {
 }
 
 window.jumpToHifzTracker = function() {
+  window.__keepQuranSubOnSwitch = true;
   switchTab('quran');
-  setTimeout(() => {
-    const el = document.getElementById('quranHifzCard');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, 150);
+  openQuranSubScreen('hifz', '🧠 متابع الحفظ المرن');
 };
 
-// ---------------- 1. FLEXIBLE QURAN MEMORIZATION & REVISION TRACKER ----------------
+// ---------------- 1. FLEXIBLE 4-UNIT QURAN MEMORIZATION & REVISION TRACKER (PAGES / RUB' / LINES / CUSTOM AYAHS) ----------------
+const SURAH_START_PAGES = [
+  1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,
+  322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,
+  477,483,489,496,499,502,507,511,515,518,520,523,526,528,531,534,537,542,545,549,
+  551,553,554,556,558,560,562,564,566,568,570,572,574,575,577,578,580,582,583,585,
+  586,587,587,589,590,591,591,592,593,594,595,595,596,596,597,597,598,598,599,599,
+  600,600,601,601,601,602,602,602,603,603,603,604,604,604
+];
+const JUZ_START_PAGES = [
+  1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,
+  302,322,342,362,382,402,422,442,462,482,502,522,542,562,582
+];
+
+function getSurahNameByPage(p) {
+  let idx = 0;
+  for (let i = 0; i < SURAH_START_PAGES.length; i++) {
+    if (SURAH_START_PAGES[i] <= p) idx = i;
+    else break;
+  }
+  return SURAHS[idx] || 'الفاتحة';
+}
+function getJuzByPage(p) {
+  let j = 1;
+  for (let i = 0; i < JUZ_START_PAGES.length; i++) {
+    if (JUZ_START_PAGES[i] <= p) j = i + 1;
+    else break;
+  }
+  return j;
+}
+
 function getHifzState() {
   const def = {
+    unit: 'pages', // 'pages' | 'rub' | 'lines' | 'ayahs'
     dir: 'nas_to_fatiha',
     customSurah: 78,
     dailyAyahs: 5,
-    weekdays: [0, 1, 2, 3, 4, 6], // Sun..Thu + Sat (Friday flexible rest/revision)
+    dailyPages: 1,       // 0.5, 1, 1.5, 2, 3
+    dailyRubs: 1,        // 0.5, 1, 2, 4
+    dailyLines: 5,       // 3, 5, 7, 10, 12, 15
+    pageCursor: 604,     // current Mushaf page (1..604)
+    pageLineOffset: 0,   // lines done on current page (0..14)
+    rubCursor: 240,      // current Rub' (1..240)
+    rubHalfDone: false,
+    memorizedPages: [],  // [pageNum, ...]
+    memorizedRubs: [],   // [rubNum, ...]
+    totalLinesDone: 0,
+    weekdays: [0, 1, 2, 3, 4, 6],
     remindTime: '06:30',
-    memorized: {}, // { surahNum: countOfMemorizedAyahs }
-    revisions: [], // { id, surahNum, from, to, stage, dueDate }
-    logs: [],      // ['YYYY-MM-DD', ...]
-    todayAdjustedTarget: null,
+    memorized: {},
+    revisions: [],
+    logs: [],
+    todayAdjustedTarget: null, // { date, unit, amount }
     todayPostponed: ''
   };
   try {
@@ -5964,25 +6008,140 @@ function getHifzOrderList(st) {
     return arr;
   }
   if (st.dir === 'fatiha_to_nas') return Array.from({ length: 114 }, (_, i) => i + 1);
-  return Array.from({ length: 114 }, (_, i) => 114 - i); // nas_to_fatiha (Juz Amma first)
+  return Array.from({ length: 114 }, (_, i) => 114 - i);
 }
 
-function computeNextHifzChunk(st) {
-  const order = getHifzOrderList(st);
+function getTodayEffectiveAmount(st) {
   const todayKey = getTodayDateKeyStr();
-  const baseAmt = (st.todayAdjustedTarget && st.todayAdjustedTarget.date === todayKey)
-    ? st.todayAdjustedTarget.amount
-    : (Number(st.dailyAyahs) || 5);
+  if (st.todayAdjustedTarget && st.todayAdjustedTarget.date === todayKey && st.todayAdjustedTarget.unit === st.unit) {
+    return Number(st.todayAdjustedTarget.amount);
+  }
+  if (st.unit === 'pages') return Number(st.dailyPages) || 1;
+  if (st.unit === 'rub') return Number(st.dailyRubs) || 1;
+  if (st.unit === 'lines') return Number(st.dailyLines) || 5;
+  return Number(st.dailyAyahs) || 5;
+}
+
+function computeNextHifzTask(st) {
+  const unit = st.unit || 'pages';
+  const amt = getTodayEffectiveAmount(st);
+  const reverse = st.dir === 'nas_to_fatiha';
+
+  if (unit === 'pages') {
+    const doneSet = new Set(st.memorizedPages || []);
+    if (doneSet.size >= 604) return null;
+    let p = Math.max(1, Math.min(604, Number(st.pageCursor) || (reverse ? 604 : 1)));
+    // Advance past already-completed pages
+    let guard = 0;
+    while (doneSet.has(p) && guard < 604) {
+      p = reverse ? (p > 1 ? p - 1 : 604) : (p < 604 ? p + 1 : 1);
+      guard++;
+    }
+    const lineOff = Number(st.pageLineOffset) || 0;
+    if (amt === 0.5) {
+      const fromL = lineOff < 8 ? 1 : 8;
+      const toL = lineOff < 8 ? 7 : 15;
+      return {
+        unit: 'pages', amount: 0.5, page: p, endPage: p, fromLine: fromL, toLine: toL,
+        title: `نصف وجه — صفحة ${p} (سورة ${getSurahNameByPage(p)}) • الأسطر ${fromL} ← ${toL}`,
+        shortLabel: `صفحة ${p} (أسطر ${fromL}–${toL})`
+      };
+    }
+    const whole = Math.max(1, Math.round(amt));
+    const pagesList = [];
+    let cur = p;
+    for (let i = 0; i < whole; i++) {
+      pagesList.push(cur);
+      cur = reverse ? Math.max(1, cur - 1) : Math.min(604, cur + 1);
+      if (pagesList.includes(cur)) break;
+    }
+    const pFirst = pagesList[0], pLast = pagesList[pagesList.length - 1];
+    const lbl = pagesList.length === 1
+      ? `وجه كامل — صفحة ${pFirst} (سورة ${getSurahNameByPage(pFirst)} • جزء ${getJuzByPage(pFirst)})`
+      : `${pagesList.length} أوجه — صفحات ${pFirst} إلى ${pLast} (جزء ${getJuzByPage(pFirst)})`;
+    return {
+      unit: 'pages', amount: whole, page: pFirst, endPage: pLast, pagesList,
+      title: lbl,
+      shortLabel: pagesList.length === 1 ? `صفحة ${pFirst}` : `صفحات ${pFirst}–${pLast}`
+    };
+  }
+
+  if (unit === 'lines') {
+    const doneSet = new Set(st.memorizedPages || []);
+    if (doneSet.size >= 604) return null;
+    let p = Math.max(1, Math.min(604, Number(st.pageCursor) || (reverse ? 604 : 1)));
+    let guard = 0;
+    while (doneSet.has(p) && guard < 604) {
+      p = reverse ? (p > 1 ? p - 1 : 604) : (p < 604 ? p + 1 : 1);
+      guard++;
+    }
+    const linesAmt = Math.max(1, Math.min(15, Math.round(amt)));
+    const startLine = (Number(st.pageLineOffset) || 0) + 1;
+    const endLine = Math.min(15, startLine + linesAmt - 1);
+    return {
+      unit: 'lines', amount: linesAmt, page: p, fromLine: startLine, toLine: endLine,
+      title: `${endLine - startLine + 1} أسطر — صفحة ${p} (سورة ${getSurahNameByPage(p)}) • من السطر ${startLine} إلى ${endLine}`,
+      shortLabel: `صفحة ${p} (سطر ${startLine}–${endLine})`
+    };
+  }
+
+  if (unit === 'rub') {
+    const doneSet = new Set(st.memorizedRubs || []);
+    if (doneSet.size >= 240) return null;
+    let r = Math.max(1, Math.min(240, Number(st.rubCursor) || (reverse ? 240 : 1)));
+    let guard = 0;
+    while (doneSet.has(r) && guard < 240) {
+      r = reverse ? (r > 1 ? r - 1 : 240) : (r < 240 ? r + 1 : 1);
+      guard++;
+    }
+    const approxPage = Math.max(1, Math.min(604, Math.round(((r - 1) / 240) * 604) + 1));
+    const juzNum = Math.ceil(r / 8);
+    const hizbNum = Math.ceil(r / 4);
+    const rubInHizb = ((r - 1) % 4) + 1;
+    if (amt === 0.5) {
+      const partTxt = st.rubHalfDone ? 'النصف الثاني' : 'النصف الأول';
+      return {
+        unit: 'rub', amount: 0.5, rub: r, page: approxPage,
+        title: `${partTxt} من الربع ${r} (جزء ${juzNum} • حزب ${hizbNum} • ربع ${rubInHizb})`,
+        shortLabel: `الربع ${r} (${partTxt})`
+      };
+    }
+    const whole = Math.max(1, Math.round(amt));
+    const rubList = [];
+    let cur = r;
+    for (let i = 0; i < whole; i++) {
+      rubList.push(cur);
+      cur = reverse ? Math.max(1, cur - 1) : Math.min(240, cur + 1);
+      if (rubList.includes(cur)) break;
+    }
+    const lbl = rubList.length === 1
+      ? `ربع كامل — الربع ${r} (جزء ${juzNum} • حزب ${hizbNum} • ربع ${rubInHizb})`
+      : `${rubList.length} أرباع — من الربع ${rubList[0]} إلى ${rubList[rubList.length - 1]} (جزء ${juzNum})`;
+    return {
+      unit: 'rub', amount: whole, rub: r, rubList, page: approxPage,
+      title: lbl,
+      shortLabel: rubList.length === 1 ? `الربع ${r} (جزء ${juzNum})` : `أرباع ${rubList[0]}–${rubList[rubList.length - 1]}`
+    };
+  }
+
+  // Default: Flexible Daily Ayahs
+  const order = getHifzOrderList(st);
+  const ayahAmt = Math.max(1, Math.round(amt));
   for (const sNum of order) {
     const total = SURAH_AYAH_COUNTS[sNum - 1] || 7;
     const done = Number(st.memorized[sNum] || 0);
     if (done < total) {
       const from = done + 1;
-      const to = Math.min(total, done + baseAmt);
-      return { surahNum: sNum, surahName: SURAHS[sNum - 1], from, to, total, count: to - from + 1 };
+      const to = Math.min(total, done + ayahAmt);
+      return {
+        unit: 'ayahs', amount: ayahAmt, surahNum: sNum, surahName: SURAHS[sNum - 1],
+        from, to, total, count: to - from + 1, page: SURAH_START_PAGES[sNum - 1] || 1,
+        title: `سورة ${SURAHS[sNum - 1]} • آية ${from} ← ${to} (${to - from + 1} آيات)`,
+        shortLabel: `سورة ${SURAHS[sNum - 1]} (${from}–${to})`
+      };
     }
   }
-  return null; // Full Quran memorized!
+  return null;
 }
 
 function computeHifzStreak(logs) {
@@ -5998,10 +6157,68 @@ function computeHifzStreak(logs) {
   return streak;
 }
 
+window.switchHifzUnit = function(unit) {
+  const st = getHifzState();
+  st.unit = unit;
+  st.todayAdjustedTarget = null;
+  st.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.adjustTodayHifzAmount = function(delta) {
+  const st = getHifzState();
+  const todayKey = getTodayDateKeyStr();
+  const cur = getTodayEffectiveAmount(st);
+  let nextVal = cur;
+  if (st.unit === 'pages' || st.unit === 'rub') {
+    nextVal = Math.max(0.5, Math.min(6, Math.round((cur + delta * 0.5) * 2) / 2));
+  } else if (st.unit === 'lines') {
+    nextVal = Math.max(1, Math.min(15, Math.round(cur + delta)));
+  } else {
+    nextVal = Math.max(1, Math.min(60, Math.round(cur + delta)));
+  }
+  st.todayAdjustedTarget = { date: todayKey, unit: st.unit, amount: nextVal };
+  st.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.setTodayHifzCustomNumber = function(val) {
+  const num = parseFloat(val);
+  if (isNaN(num) || num <= 0) return;
+  const st = getHifzState();
+  const todayKey = getTodayDateKeyStr();
+  const clamped = st.unit === 'lines' ? Math.max(1, Math.min(15, Math.round(num)))
+    : (st.unit === 'ayahs' ? Math.max(1, Math.min(100, Math.round(num))) : Math.max(0.5, Math.min(10, num)));
+  st.todayAdjustedTarget = { date: todayKey, unit: st.unit, amount: clamped };
+  st.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
 window.onHifzDirChange = function() {
   const sel = document.getElementById('hifzDirSel');
-  const wrap = document.getElementById('hifzCustomSurahWrap');
-  if (wrap && sel) wrap.style.display = sel.value === 'custom_surah' ? 'block' : 'none';
+  const st = getHifzState();
+  const wrapS = document.getElementById('hifzCustomSurahWrap');
+  const wrapP = document.getElementById('hifzStartPosWrap');
+  const lblP = document.getElementById('hifzStartPosLabel');
+  const inpP = document.getElementById('hifzStartPosInp');
+  if (!sel) return;
+  if (st.unit === 'ayahs') {
+    if (wrapS) wrapS.style.display = sel.value === 'custom_surah' ? 'block' : 'none';
+    if (wrapP) wrapP.style.display = 'none';
+  } else {
+    if (wrapS) wrapS.style.display = 'none';
+    if (wrapP) wrapP.style.display = 'block';
+    if (st.unit === 'rub') {
+      if (lblP) lblP.textContent = '📍 رقم الربع الحالي (1–240):';
+      if (inpP) { inpP.max = '240'; inpP.value = String(st.rubCursor || (sel.value === 'nas_to_fatiha' ? 240 : 1)); }
+    } else {
+      if (lblP) lblP.textContent = '📍 رقم الصفحة الحالية بالمصحف (1–604):';
+      if (inpP) { inpP.max = '604'; inpP.value = String(st.pageCursor || (sel.value === 'nas_to_fatiha' ? 604 : 1)); }
+    }
+  }
 };
 
 window.toggleHifzWeekday = function(dayIdx) {
@@ -6018,11 +6235,27 @@ window.saveHifzPlanFromUI = function() {
   const st = getHifzState();
   const dirSel = document.getElementById('hifzDirSel');
   const csSel = document.getElementById('hifzCustomSurahSel');
-  const daSel = document.getElementById('hifzDailyAyahsSel');
+  const amtSel = document.getElementById('hifzDailyAmtSel');
+  const startInp = document.getElementById('hifzStartPosInp');
   const rtInp = document.getElementById('hifzRemindTimeInp');
+  const prevDir = st.dir;
   if (dirSel) st.dir = dirSel.value;
   if (csSel) st.customSurah = Number(csSel.value) || 78;
-  if (daSel) st.dailyAyahs = Number(daSel.value) || 5;
+  if (amtSel) {
+    const v = parseFloat(amtSel.value);
+    if (st.unit === 'pages') st.dailyPages = v || 1;
+    else if (st.unit === 'rub') st.dailyRubs = v || 1;
+    else if (st.unit === 'lines') st.dailyLines = v || 5;
+    else st.dailyAyahs = v || 5;
+  }
+  if (startInp && st.unit !== 'ayahs') {
+    const sv = Number(startInp.value);
+    if (st.unit === 'rub' && sv >= 1 && sv <= 240) { st.rubCursor = sv; st.rubHalfDone = false; }
+    else if (sv >= 1 && sv <= 604) { st.pageCursor = sv; st.pageLineOffset = 0; }
+  } else if (prevDir !== st.dir) {
+    if (st.dir === 'fatiha_to_nas') { st.pageCursor = 1; st.rubCursor = 1; st.pageLineOffset = 0; }
+    if (st.dir === 'nas_to_fatiha') { st.pageCursor = 604; st.rubCursor = 240; st.pageLineOffset = 0; }
+  }
   if (rtInp) st.remindTime = rtInp.value || '06:30';
   st.todayAdjustedTarget = null;
   st.todayPostponed = '';
@@ -6047,38 +6280,99 @@ window.openHifzChunkInReader = async function(surahNum, fromAyah, toAyah) {
   }, 450);
 };
 
+window.openCurrentHifzTaskInMushaf = function() {
+  const st = getHifzState();
+  const task = computeNextHifzTask(st);
+  if (!task) return;
+  if (task.unit === 'rub') {
+    openMushafRubScreen(task.rub, task.title);
+    return;
+  }
+  if (task.unit === 'pages' || task.unit === 'lines') {
+    openMushafPageScreen(task.page, task.title);
+    return;
+  }
+  openHifzChunkInReader(task.surahNum, task.from, task.to);
+};
+
 window.completeTodayHifzChunk = function() {
   const st = getHifzState();
-  const chunk = computeNextHifzChunk(st);
-  if (!chunk) return;
+  const task = computeNextHifzTask(st);
+  if (!task) return;
   const todayKey = getTodayDateKeyStr();
-  st.memorized[chunk.surahNum] = Math.max(Number(st.memorized[chunk.surahNum] || 0), chunk.to);
+  const reverse = st.dir === 'nas_to_fatiha';
+
+  if (task.unit === 'pages') {
+    if (!Array.isArray(st.memorizedPages)) st.memorizedPages = [];
+    if (task.amount === 0.5) {
+      if ((st.pageLineOffset || 0) < 8) {
+        st.pageLineOffset = 8;
+      } else {
+        if (!st.memorizedPages.includes(task.page)) st.memorizedPages.push(task.page);
+        st.pageLineOffset = 0;
+        st.pageCursor = reverse ? Math.max(1, task.page - 1) : Math.min(604, task.page + 1);
+      }
+      st.totalLinesDone = (st.totalLinesDone || 0) + 7;
+    } else {
+      (task.pagesList || [task.page]).forEach(pn => { if (!st.memorizedPages.includes(pn)) st.memorizedPages.push(pn); });
+      st.pageLineOffset = 0;
+      const lastP = (task.pagesList && task.pagesList[task.pagesList.length - 1]) || task.page;
+      st.pageCursor = reverse ? Math.max(1, lastP - 1) : Math.min(604, lastP + 1);
+      st.totalLinesDone = (st.totalLinesDone || 0) + (task.pagesList ? task.pagesList.length * 15 : 15);
+    }
+    st.revisions.unshift({ id: Date.now(), unit: 'pages', page: task.page, label: task.shortLabel, stage: 0, dueDate: addDaysToKey(HIFZ_REV_INTERVALS[0]) });
+  } else if (task.unit === 'lines') {
+    if (!Array.isArray(st.memorizedPages)) st.memorizedPages = [];
+    const cnt = task.toLine - task.fromLine + 1;
+    st.totalLinesDone = (st.totalLinesDone || 0) + cnt;
+    if (task.toLine >= 15) {
+      if (!st.memorizedPages.includes(task.page)) st.memorizedPages.push(task.page);
+      st.pageLineOffset = 0;
+      st.pageCursor = reverse ? Math.max(1, task.page - 1) : Math.min(604, task.page + 1);
+    } else {
+      st.pageLineOffset = task.toLine;
+    }
+    st.revisions.unshift({ id: Date.now(), unit: 'lines', page: task.page, label: task.shortLabel, stage: 0, dueDate: addDaysToKey(HIFZ_REV_INTERVALS[0]) });
+  } else if (task.unit === 'rub') {
+    if (!Array.isArray(st.memorizedRubs)) st.memorizedRubs = [];
+    if (task.amount === 0.5) {
+      if (!st.rubHalfDone) {
+        st.rubHalfDone = true;
+      } else {
+        if (!st.memorizedRubs.includes(task.rub)) st.memorizedRubs.push(task.rub);
+        st.rubHalfDone = false;
+        st.rubCursor = reverse ? Math.max(1, task.rub - 1) : Math.min(240, task.rub + 1);
+      }
+    } else {
+      (task.rubList || [task.rub]).forEach(rn => { if (!st.memorizedRubs.includes(rn)) st.memorizedRubs.push(rn); });
+      st.rubHalfDone = false;
+      const lastR = (task.rubList && task.rubList[task.rubList.length - 1]) || task.rub;
+      st.rubCursor = reverse ? Math.max(1, lastR - 1) : Math.min(240, lastR + 1);
+    }
+    st.revisions.unshift({ id: Date.now(), unit: 'rub', rub: task.rub, page: task.page, label: task.shortLabel, stage: 0, dueDate: addDaysToKey(HIFZ_REV_INTERVALS[0]) });
+  } else {
+    st.memorized[task.surahNum] = Math.max(Number(st.memorized[task.surahNum] || 0), task.to);
+    st.revisions.unshift({ id: Date.now(), unit: 'ayahs', surahNum: task.surahNum, surahName: task.surahName, from: task.from, to: task.to, label: task.shortLabel, stage: 0, dueDate: addDaysToKey(HIFZ_REV_INTERVALS[0]) });
+  }
+
   if (!st.logs.includes(todayKey)) st.logs.push(todayKey);
-  // Schedule Spaced-Repetition review starting tomorrow!
-  st.revisions.unshift({
-    id: Date.now(),
-    surahNum: chunk.surahNum,
-    surahName: chunk.surahName,
-    from: chunk.from,
-    to: chunk.to,
-    stage: 0,
-    dueDate: addDaysToKey(HIFZ_REV_INTERVALS[0])
-  });
   st.revisions = st.revisions.slice(0, 60);
   st.todayAdjustedTarget = null;
   st.todayPostponed = '';
   saveHifzState(st);
   renderHifzTrackerUI();
   if (navigator.vibrate) navigator.vibrate([50, 40, 80]);
-  speakArabicPhrase(`بارك الله فيك، تم تسجيل حفظ ${chunk.count} آيات من سورة ${chunk.surahName} بنجاح`);
+  speakArabicPhrase(`بارك الله فيك، تم تسجيل حفظ ${task.shortLabel} بنجاح`);
 };
 
 window.lightenTodayHifz = function() {
   const st = getHifzState();
   const todayKey = getTodayDateKeyStr();
-  const cur = (st.todayAdjustedTarget && st.todayAdjustedTarget.date === todayKey) ? st.todayAdjustedTarget.amount : (Number(st.dailyAyahs) || 5);
-  const lighter = Math.max(2, Math.ceil(cur / 2));
-  st.todayAdjustedTarget = { date: todayKey, amount: lighter };
+  const cur = getTodayEffectiveAmount(st);
+  let lighter = cur;
+  if (st.unit === 'pages' || st.unit === 'rub') lighter = Math.max(0.5, Math.round((cur / 2) * 2) / 2);
+  else lighter = Math.max(2, Math.ceil(cur / 2));
+  st.todayAdjustedTarget = { date: todayKey, unit: st.unit, amount: lighter };
   st.todayPostponed = '';
   saveHifzState(st);
   renderHifzTrackerUI();
@@ -6098,17 +6392,23 @@ window.resumeTodayHifz = function() {
   renderHifzTrackerUI();
 };
 
+window.openHifzRevisionItem = function(revId) {
+  const st = getHifzState();
+  const r = (st.revisions || []).find(x => x.id === revId);
+  if (!r) return;
+  if (r.unit === 'rub' && r.rub) openMushafRubScreen(r.rub, 'مراجعة ' + (r.label || ('الربع ' + r.rub)));
+  else if ((r.unit === 'pages' || r.unit === 'lines') && r.page) openMushafPageScreen(r.page, 'مراجعة ' + (r.label || ('صفحة ' + r.page)));
+  else if (r.surahNum) openVoiceTasmeeModal(r.surahNum, r.from, r.to, false);
+};
+
 window.markHifzRevision = function(revId, passed) {
   const st = getHifzState();
   const r = st.revisions.find(x => x.id === revId);
   if (!r) return;
   if (passed) {
     r.stage = (r.stage || 0) + 1;
-    if (r.stage >= HIFZ_REV_INTERVALS.length) {
-      st.revisions = st.revisions.filter(x => x.id !== revId);
-    } else {
-      r.dueDate = addDaysToKey(HIFZ_REV_INTERVALS[r.stage]);
-    }
+    if (r.stage >= HIFZ_REV_INTERVALS.length) st.revisions = st.revisions.filter(x => x.id !== revId);
+    else r.dueDate = addDaysToKey(HIFZ_REV_INTERVALS[r.stage]);
   } else {
     r.stage = 0;
     r.dueDate = addDaysToKey(1);
@@ -6150,14 +6450,14 @@ window.scheduleHifzDailyNotification = async function(silent) {
   const [hh, mm] = String(st.remindTime || '06:30').split(':').map(Number);
   const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
   if (!LN) {
-    if (!silent) alert(`✅ تم ضبط موعد تذكير الحفظ اليومي على الساعة ${st.remindTime} (يعمل في الخلفية على تطبيق أندرويد APK).`);
+    if (!silent) alert(`✅ تم ضبط موعد تذكير الحفظ اليومي على الساعة ${st.remindTime}.`);
     return;
   }
   try {
     await LN.requestPermissions();
     await LN.cancel({ notifications: [{ id: 9201 }] }).catch(() => {});
-    const chunk = computeNextHifzChunk(st);
-    const bodyTxt = chunk ? `ورد حفظك اليوم: سورة ${chunk.surahName} (${chunk.from}–${chunk.to}) — افتح منارة وابدأ الآن!` : 'حان موعد مراجعة حفظ القرآن الكريم!';
+    const task = computeNextHifzTask(st);
+    const bodyTxt = task ? `ورد حفظك اليوم: ${task.title} — افتح منارة وابدأ الآن!` : 'حان موعد مراجعة حفظ القرآن الكريم!';
     await LN.schedule({
       notifications: [{
         id: 9201,
@@ -6167,14 +6467,20 @@ window.scheduleHifzDailyNotification = async function(silent) {
         schedule: { on: { hour: isNaN(hh) ? 6 : hh, minute: isNaN(mm) ? 30 : mm }, repeats: true, allowWhileIdle: true }
       }]
     });
-    if (!silent) alert(`✅ تم تفعيل تذكير الحفظ اليومي الساعة ${st.remindTime} في خلفية النظام!`);
+    if (!silent) alert(`✅ تم تفعيل تذكير الحفظ اليومي الساعة ${st.remindTime}!`);
   } catch (e) {}
 };
 
 window.renderHifzTrackerUI = function() {
   const st = getHifzState();
+  const unit = st.unit || 'pages';
   const todayKey = getTodayDateKeyStr();
   const todayDow = new Date().getDay();
+
+  // Highlight active unit chip
+  document.querySelectorAll('#hifzUnitChips .chip').forEach(c => {
+    c.classList.toggle('active', c.dataset.hunit === unit);
+  });
 
   // Populate custom surah dropdown once
   const csSel = document.getElementById('hifzCustomSurahSel');
@@ -6183,8 +6489,30 @@ window.renderHifzTrackerUI = function() {
   }
   if (document.getElementById('hifzDirSel')) document.getElementById('hifzDirSel').value = st.dir;
   if (csSel) csSel.value = String(st.customSurah || 78);
+
+  // Populate daily amount dropdown according to chosen unit
+  const amtSel = document.getElementById('hifzDailyAmtSel');
+  const amtLbl = document.getElementById('hifzDailyAmtLabel');
+  if (amtSel) {
+    if (unit === 'pages') {
+      if (amtLbl) amtLbl.textContent = '📄 مقدار الحفظ اليومي (بالوجه):';
+      amtSel.innerHTML = `<option value="0.5">نصف وجه (7 أسطر)</option><option value="1">وجه واحد (صفحة كاملة)</option><option value="2">وجهان (صفحتان)</option><option value="3">3 أوجه</option>`;
+      amtSel.value = String(st.dailyPages || 1);
+    } else if (unit === 'rub') {
+      if (amtLbl) amtLbl.textContent = '💠 مقدار الحفظ اليومي (بالربع):';
+      amtSel.innerHTML = `<option value="0.5">نصف ربع</option><option value="1">ربع واحد (ثُمن جزء)</option><option value="2">ربعان (نصف حزب)</option><option value="4">حزب كامل (4 أرباع)</option>`;
+      amtSel.value = String(st.dailyRubs || 1);
+    } else if (unit === 'lines') {
+      if (amtLbl) amtLbl.textContent = '📏 مقدار الحفظ اليومي (بالأسطر):';
+      amtSel.innerHTML = `<option value="3">3 أسطر (خفيف جداً)</option><option value="5">5 أسطر (ثلث وجه)</option><option value="7">7 أسطر (نصف وجه)</option><option value="10">10 أسطر (ثلثا وجه)</option><option value="12">12 سطراً</option><option value="15">15 سطراً (وجه كامل)</option>`;
+      amtSel.value = String(st.dailyLines || 5);
+    } else {
+      if (amtLbl) amtLbl.textContent = '🔢 عدد الآيات الأساسي يومياً:';
+      amtSel.innerHTML = `<option value="3">3 آيات</option><option value="5">5 آيات</option><option value="7">7 آيات</option><option value="10">10 آيات</option><option value="15">15 آية</option><option value="20">20 آية</option><option value="30">30 آية</option>`;
+      amtSel.value = String(st.dailyAyahs || 5);
+    }
+  }
   onHifzDirChange();
-  if (document.getElementById('hifzDailyAyahsSel')) document.getElementById('hifzDailyAyahsSel').value = String(st.dailyAyahs || 5);
   if (document.getElementById('hifzRemindTimeInp')) document.getElementById('hifzRemindTimeInp').value = st.remindTime || '06:30';
 
   const wdBox = document.getElementById('hifzWeekdaysChips');
@@ -6195,45 +6523,77 @@ window.renderHifzTrackerUI = function() {
     ).join('');
   }
 
-  let totalMem = 0, fullSurahs = 0;
-  for (let i = 1; i <= 114; i++) {
-    const c = Math.min(SURAH_AYAH_COUNTS[i - 1], Number(st.memorized[i] || 0));
-    totalMem += c;
-    if (c >= SURAH_AYAH_COUNTS[i - 1]) fullSurahs++;
-  }
-  const pct = Math.min(100, (totalMem / 6236) * 100);
-  const streak = computeHifzStreak(st.logs);
-  if (document.getElementById('hifzStreakBadge')) document.getElementById('hifzStreakBadge').textContent = `🔥 مواظبة: ${streak} يوم`;
-  if (document.getElementById('hifzPctBadge')) document.getElementById('hifzPctBadge').textContent = `${pct.toFixed(1)}% (${totalMem.toLocaleString('ar-EG')} آية)`;
-  if (document.getElementById('hifzProgressFill')) document.getElementById('hifzProgressFill').style.width = pct.toFixed(1) + '%';
-  if (document.getElementById('hifzSummaryLine')) {
-    const remAyahs = 6236 - totalMem;
-    const estDays = Math.ceil(remAyahs / Math.max(1, Number(st.dailyAyahs) || 5));
-    document.getElementById('hifzSummaryLine').textContent = `حفظت ${fullSurahs} سورة كاملة (${totalMem.toLocaleString('ar-EG')} من 6,236 آية) • المتبقي حسب خطتك: ~${estDays.toLocaleString('ar-EG')} يوم حفظ`;
+  // Progress calculation according to active unit
+  let pct = 0, pctLabel = '', summaryTxt = '';
+  if (unit === 'pages' || unit === 'lines') {
+    const donePages = (st.memorizedPages || []).length;
+    const partialLines = Number(st.pageLineOffset) || 0;
+    const effPages = Math.min(604, donePages + partialLines / 15);
+    pct = (effPages / 604) * 100;
+    pctLabel = `${pct.toFixed(1)}% (${donePages}/604 وجه)`;
+    summaryTxt = unit === 'lines'
+      ? `أتممت ${donePages} وجهاً (${(st.totalLinesDone || donePages * 15).toLocaleString('ar-EG')} سطراً) • الصفحة الحالية: ${st.pageCursor || 604} (السطر ${partialLines + 1} من 15)`
+      : `أتممت ${donePages} من 604 وجهاً بالمصحف • المتبقي حسب خطتك: ~${Math.ceil((604 - effPages) / Math.max(0.5, st.dailyPages || 1))} يوم حفظ`;
+  } else if (unit === 'rub') {
+    const doneRubs = (st.memorizedRubs || []).length + (st.rubHalfDone ? 0.5 : 0);
+    pct = Math.min(100, (doneRubs / 240) * 100);
+    pctLabel = `${pct.toFixed(1)}% (${doneRubs}/240 ربع)`;
+    summaryTxt = `أتممت ${doneRubs} من 240 ربع حزب • المتبقي حسب خطتك: ~${Math.ceil((240 - doneRubs) / Math.max(0.5, st.dailyRubs || 1))} يوم حفظ`;
+  } else {
+    let totalMem = 0, fullSurahs = 0;
+    for (let i = 1; i <= 114; i++) {
+      const c = Math.min(SURAH_AYAH_COUNTS[i - 1], Number(st.memorized[i] || 0));
+      totalMem += c;
+      if (c >= SURAH_AYAH_COUNTS[i - 1]) fullSurahs++;
+    }
+    pct = Math.min(100, (totalMem / 6236) * 100);
+    pctLabel = `${pct.toFixed(1)}% (${totalMem.toLocaleString('ar-EG')} آية)`;
+    summaryTxt = `حفظت ${fullSurahs} سورة كاملة (${totalMem.toLocaleString('ar-EG')} من 6,236 آية) • يمكنك تغيير عدد آيات اليوم بحرية من الأسفل`;
   }
 
+  const streak = computeHifzStreak(st.logs);
+  if (document.getElementById('hifzStreakBadge')) document.getElementById('hifzStreakBadge').textContent = `🔥 مواظبة: ${streak} يوم`;
+  if (document.getElementById('hifzPctBadge')) document.getElementById('hifzPctBadge').textContent = pctLabel;
+  if (document.getElementById('hifzProgressFill')) document.getElementById('hifzProgressFill').style.width = pct.toFixed(1) + '%';
+  if (document.getElementById('hifzSummaryLine')) document.getElementById('hifzSummaryLine').textContent = summaryTxt;
+
+  // Today's Flexible Hifz Card with instant +/- daily override!
   const todayBox = document.getElementById('hifzTodayBox');
   if (todayBox) {
-    const chunk = computeNextHifzChunk(st);
+    const task = computeNextHifzTask(st);
     const isRestDay = !(st.weekdays || []).includes(todayDow);
-    if (!chunk) {
+    const curAmt = getTodayEffectiveAmount(st);
+    const unitWord = unit === 'pages' ? 'وجه' : (unit === 'rub' ? 'ربع' : (unit === 'lines' ? 'سطر' : 'آية'));
+
+    if (!task) {
       todayBox.innerHTML = `<div style="text-align:center;font-weight:800;color:var(--gold);">🏆 ما شاء الله! أتممت حفظ القرآن الكريم كاملاً — حافظ على المراجعة اليومية!</div>`;
     } else if (st.todayPostponed === todayKey) {
       todayBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <span class="meta" style="font-weight:700;">⏸️ تم ترحيل ورد الحفظ الجديد لغد بمرونة (يمكنك مراجعة القديم أو العودة للورد في أي وقت).</span>
+        <span class="meta" style="font-weight:700;">⏸️ تم ترحيل ورد الحفظ الجديد لغد بمرونة (يمكنك مراجعة القديم أو العودة في أي وقت).</span>
         <button type="button" class="btn btn-sm btn-gold" onclick="resumeTodayHifz()">▶️ استئناف ورد اليوم</button>
       </div>`;
     } else {
+      const voiceBtn = task.unit === 'ayahs'
+        ? `<button type="button" class="btn btn-outline btn-sm" onclick="openVoiceTasmeeModal(${task.surahNum}, ${task.from}, ${task.to}, true)">🎤 سمّع بصوتك</button>`
+        : `<button type="button" class="btn btn-outline btn-sm" onclick="openVoiceTasmeeModal(${SURAH_START_PAGES.findIndex((p,i)=>p<=task.page && (i===113||SURAH_START_PAGES[i+1]>task.page))+1 || 1})">🎤 سمّع بصوتك</button>`;
+
       todayBox.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-          <strong style="color:var(--gold);font-size:0.96rem;">📌 ورد الحفظ الجديد اليوم${isRestDay ? ' (يوم راحة/مراجعة — اختياري)' : ''}:</strong>
-          <span class="badge">سورة ${chunk.surahName} • آية ${chunk.from} ← ${chunk.to} (${chunk.count} آيات)</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+          <strong style="color:var(--gold);font-size:0.95rem;">📌 ورد الحفظ اليوم${isRestDay ? ' (يوم راحة/مراجعة — اختياري)' : ''}:</strong>
+          <span class="badge">${task.title}</span>
+        </div>
+        <div class="hifz-daily-adjust-bar">
+          <span style="font-weight:700;">🎚️ تعديل مقدار اليوم فقط:</span>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 9px;" onclick="adjustTodayHifzAmount(-1)">➖</button>
+          <input type="number" step="${unit==='pages'||unit==='rub'?'0.5':'1'}" min="${unit==='pages'||unit==='rub'?'0.5':'1'}" value="${curAmt}" style="width:58px;text-align:center;padding:3px 4px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-weight:800;" onchange="setTodayHifzCustomNumber(this.value)" />
+          <span class="meta" style="font-weight:700;">${unitWord}</span>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 9px;" onclick="adjustTodayHifzAmount(1)">➕</button>
         </div>
         <div class="card-actions" style="gap:6px;">
-          <button type="button" class="btn btn-gold btn-sm" onclick="openVoiceTasmeeModal(${chunk.surahNum}, ${chunk.from}, ${chunk.to}, true)">🎤 سمّع الورد بصوتك</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="openHifzChunkInReader(${chunk.surahNum}, ${chunk.from}, ${chunk.to})">📖 المصحف + تكرار</button>
+          <button type="button" class="btn btn-gold btn-sm" onclick="openCurrentHifzTaskInMushaf()">📖 افتح ورد اليوم في المصحف</button>
+          ${voiceBtn}
           <button type="button" class="btn btn-sm" onclick="completeTodayHifzChunk()">✅ أتممت الحفظ</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="lightenTodayHifz()">🪶 تخفيف النصف</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="lightenTodayHifz()">🪶 تخفيف</button>
           <button type="button" class="btn btn-outline btn-sm" onclick="postponeTodayHifz()">⏸️ ترحيل لغد</button>
         </div>`;
     }
@@ -6249,13 +6609,13 @@ window.renderHifzTrackerUI = function() {
       revBox.innerHTML = `<div class="tool-box" style="box-shadow:none;padding:10px 12px;border-color:#10B981;">
         <strong style="color:#059669;font-size:0.88rem;display:block;margin-bottom:6px;">🔁 مراجعات متباعدة مستحقة اليوم لتثبيت الحفظ (${due.length}):</strong>
         <div style="display:flex;flex-direction:column;gap:6px;">
-          ${due.slice(0, 5).map(r => `
+          ${due.slice(0, 6).map(r => `
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;background:var(--bg);padding:7px 10px;border-radius:10px;border:1px solid var(--border);">
-              <span style="font-size:0.84rem;font-weight:700;">📖 سورة ${r.surahName} (آية ${r.from}–${r.to})</span>
+              <span style="font-size:0.84rem;font-weight:700;">📖 ${r.label || ('سورة ' + (r.surahName || '') + (r.from ? ` (${r.from}–${r.to})` : ''))}</span>
               <div style="display:flex;gap:5px;">
-                <button type="button" class="btn btn-sm btn-outline" onclick="openVoiceTasmeeModal(${r.surahNum}, ${r.from}, ${r.to}, false)">🎤 تسميع صوتي</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="openHifzRevisionItem(${r.id})">📖 مراجعة</button>
                 <button type="button" class="btn btn-sm btn-gold" onclick="markHifzRevision(${r.id}, true)">✅ ثابت</button>
-                <button type="button" class="btn btn-sm btn-outline" onclick="markHifzRevision(${r.id}, false)">🔁 أعد غداً</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="markHifzRevision(${r.id}, false)">🔁 غداً</button>
               </div>
             </div>
           `).join('')}
@@ -7617,3 +7977,416 @@ window.toggleVtMic = async function() {
     }
   };
 })();
+
+/* =================== V9.2.1 DEDICATED QURAN SUB-SCREENS + AUTHENTIC 604-PAGE MUSHAF + SPECIAL SURAH SCREENS =================== */
+window.__activeQuranSubScreen = 'hub';
+
+window.openQuranSubScreen = function(subName, titleText, opts = {}) {
+  window.__activeQuranSubScreen = subName || 'hub';
+  document.querySelectorAll('#tab-quran .quran-sub-panel').forEach(p => {
+    p.style.display = (p.id === 'qSub_' + subName) ? 'block' : 'none';
+  });
+  const hdr = document.getElementById('quranSubHeader');
+  const ttl = document.getElementById('quranSubHeaderTitle');
+  const ext = document.getElementById('quranSubHeaderExtra');
+  if (hdr) hdr.style.display = (subName === 'hub') ? 'none' : 'flex';
+  if (ttl && titleText) ttl.textContent = titleText;
+  if (ext) ext.innerHTML = '';
+
+  if (subName === 'surahs') {
+    if (!document.getElementById('surahList').innerHTML) renderSurahList();
+    if (opts.focusSearch) {
+      closeSurahReader();
+      setTimeout(() => { const inp = document.getElementById('surahSearch'); if (inp) inp.focus(); }, 120);
+    }
+  } else if (subName === 'hifz') {
+    renderHifzTrackerUI();
+  } else if (subName === 'khatmah') {
+    if (typeof updateKhatmahSummary === 'function') updateKhatmahSummary();
+  } else if (subName === 'virtues') {
+    renderQuranVirtuesScreen();
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+window.closeQuranSubScreen = function() {
+  stopMushafPageAudio();
+  openQuranSubScreen('hub', 'القرآن الكريم');
+};
+
+// ---------------- AUTHENTIC 604-PAGE MUSHAF VIEWER (صفحة بصفحة — مثل المصحف الورقي المجوّد) ----------------
+let currentMushafPage = Math.max(1, Math.min(604, Number(localStorage.getItem('manarah_mushaf_last_page') || '1')));
+let mushafPageTajweed = localStorage.getItem('manarah_mushaf_page_tajweed') !== '0';
+let mushafPageFont = Math.max(18, Math.min(38, Number(localStorage.getItem('manarah_mushaf_page_font') || '25')));
+let mushafPageTheme = localStorage.getItem('manarah_mushaf_page_theme') || 'paper'; // 'paper' | 'white' | 'night'
+let mushafPageCache = {};
+let currentMushafPageAyahs = [];
+let mpAudioPlaying = false;
+let mpAudioIdx = 0;
+
+function toArabicIndicDigits(n) {
+  const d = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+  return String(n).replace(/\d/g, ch => d[Number(ch)]);
+}
+
+const JUZ_NAMES_AR = [
+  'الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر',
+  'الحادي عشر','الثاني عشر','الثالث عشر','الرابع عشر','الخامس عشر','السادس عشر','السابع عشر','الثامن عشر','التاسع عشر','العشرون',
+  'الحادي والعشرون','الثاني والعشرون','الثالث والعشرون','الرابع والعشرون','الخامس والعشرون','السادس والعشرون','السابع والعشرون','الثامن والعشرون','التاسع والعشرون','الثلاثون'
+];
+
+function initMushafJumpSelectors() {
+  const sSel = document.getElementById('mpSurahJumpSel');
+  if (sSel && !sSel.options.length) {
+    sSel.innerHTML = SURAHS.map((n, i) => `<option value="${i + 1}">${i + 1}. سورة ${n} (ص ${SURAH_START_PAGES[i]})</option>`).join('');
+  }
+  const jSel = document.getElementById('mpJuzJumpSel');
+  if (jSel && !jSel.options.length) {
+    jSel.innerHTML = JUZ_NAMES_AR.map((n, i) => `<option value="${i + 1}">الجزء ${n} (ص ${JUZ_START_PAGES[i]})</option>`).join('');
+  }
+}
+
+function applyMushafPageStyle() {
+  const sheet = document.getElementById('mushafPageSheet');
+  const body = document.getElementById('mpPageBody');
+  const tBtn = document.getElementById('mpThemeToggleBtn');
+  const tjBtn = document.getElementById('mpTajweedBtn');
+  const strip = document.getElementById('mpTajweedStrip');
+  if (body) body.style.fontSize = mushafPageFont + 'px';
+  if (sheet) {
+    sheet.classList.remove('mp-night', 'mp-white');
+    if (mushafPageTheme === 'night') sheet.classList.add('mp-night');
+    else if (mushafPageTheme === 'white') sheet.classList.add('mp-white');
+  }
+  if (tBtn) tBtn.textContent = mushafPageTheme === 'paper' ? '📜 ورقي' : (mushafPageTheme === 'white' ? '⬜ أبيض' : '🌙 ليلي');
+  if (tjBtn) {
+    tjBtn.className = mushafPageTajweed ? 'btn btn-sm btn-gold' : 'btn btn-sm btn-outline';
+    tjBtn.textContent = mushafPageTajweed ? '🎨 تجويد ✓' : '🎨 تجويد';
+  }
+  if (strip) strip.style.display = mushafPageTajweed ? 'flex' : 'none';
+}
+
+window.openMushafPageScreen = function(pageNum, highlightNote) {
+  window.__keepQuranSubOnSwitch = true;
+  if (!document.getElementById('tab-quran').classList.contains('active')) switchTab('quran');
+  initMushafJumpSelectors();
+  const p = Math.max(1, Math.min(604, Number(pageNum) || currentMushafPage || 1));
+  openQuranSubScreen('mushaf', `📖 المصحف — صفحة ${p}`);
+  const hb = document.getElementById('mpPageHighlightBanner');
+  if (hb) {
+    if (highlightNote) { hb.style.display = 'block'; hb.textContent = '🎯 ' + highlightNote; }
+    else hb.style.display = 'none';
+  }
+  loadMushafPage(p);
+};
+
+window.openMushafRubScreen = async function(rubNum, highlightNote) {
+  const r = Math.max(1, Math.min(240, Number(rubNum) || 1));
+  window.__keepQuranSubOnSwitch = true;
+  if (!document.getElementById('tab-quran').classList.contains('active')) switchTab('quran');
+  initMushafJumpSelectors();
+  openQuranSubScreen('mushaf', `💠 المصحف — الربع ${r}`);
+  const hb = document.getElementById('mpPageHighlightBanner');
+  if (hb) { hb.style.display = 'block'; hb.textContent = '🎯 ' + (highlightNote || `الربع ${r} من 240 ربعاً`); }
+  const body = document.getElementById('mpPageBody');
+  if (body) body.innerHTML = `<div class="loader">⏳ جاري فتح الربع ${r} في المصحف...</div>`;
+  try {
+    const edition = mushafPageTajweed ? 'quran-tajweed' : 'quran-uthmani';
+    const res = await fetch(`https://api.alquran.cloud/v1/hizbQuarter/${r}/${edition}`).then(x => x.json());
+    const ayahs = (res && res.data && res.data.ayahs) || [];
+    if (!ayahs.length) throw 0;
+    currentMushafPage = ayahs[0].page || currentMushafPage;
+    renderMushafAyahsList(ayahs, `الربع ${r} • ص ${currentMushafPage}`);
+  } catch (e) {
+    const approxP = Math.max(1, Math.min(604, Math.round(((r - 1) / 240) * 604) + 1));
+    loadMushafPage(approxP);
+  }
+};
+
+function renderMushafAyahsList(ayahs, customStatusLabel) {
+  currentMushafPageAyahs = ayahs;
+  const body = document.getElementById('mpPageBody');
+  if (!body) return;
+
+  const first = ayahs[0] || {};
+  const juzN = first.juz || getJuzByPage(currentMushafPage);
+  const sName = (first.surah && first.surah.name) || ('سورة ' + getSurahNameByPage(currentMushafPage));
+  const sNum = (first.surah && first.surah.number) || 1;
+
+  if (document.getElementById('mpMetaJuz')) document.getElementById('mpMetaJuz').textContent = 'الجزء ' + (JUZ_NAMES_AR[juzN - 1] || juzN);
+  if (document.getElementById('mpMetaPageNum')) document.getElementById('mpMetaPageNum').textContent = toArabicIndicDigits(currentMushafPage);
+  if (document.getElementById('mpMetaSurah')) document.getElementById('mpMetaSurah').textContent = sName;
+  if (document.getElementById('mpStatusBadge')) document.getElementById('mpStatusBadge').textContent = customStatusLabel || `صفحة ${currentMushafPage} من 604`;
+  if (document.getElementById('quranSubHeaderTitle')) document.getElementById('quranSubHeaderTitle').textContent = `📖 المصحف — صفحة ${currentMushafPage}`;
+  if (document.getElementById('mpPageJumpInp')) document.getElementById('mpPageJumpInp').value = String(currentMushafPage);
+  if (document.getElementById('mpSurahJumpSel')) document.getElementById('mpSurahJumpSel').value = String(sNum);
+  if (document.getElementById('mpJuzJumpSel')) document.getElementById('mpJuzJumpSel').value = String(juzN);
+
+  let html = '';
+  let lastSurahNum = null;
+  ayahs.forEach((a, idx) => {
+    const aSurah = a.surah ? a.surah.number : sNum;
+    const aSurahName = a.surah ? a.surah.name : sName;
+    if (a.numberInSurah === 1 && aSurah !== lastSurahNum) {
+      html += `<div class="mushaf-surah-cartouche">❁ ${aSurahName} ❁</div>`;
+      if (aSurah !== 1 && aSurah !== 9) {
+        html += `<div style="text-align:center;font-size:0.92em;margin:4px 0 8px;color:var(--gold);font-weight:700;">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>`;
+      }
+    }
+    lastSurahNum = aSurah;
+    let txt = a.text || '';
+    if (a.numberInSurah === 1 && aSurah !== 1 && aSurah !== 9) {
+      txt = txt.replace(/^بِسْمِ\s+ٱللَّهِ\s+ٱلرَّحْمَٰنِ\s+ٱلرَّحِيمِ\s*/, '').replace(/^بِسۡمِ\s+ٱللَّهِ\s+ٱلرَّحۡمَـٰنِ\s+ٱلرَّحِیمِ\s*/, '');
+    }
+    const rendered = mushafPageTajweed ? parseTajweedToHtml(txt) : txt;
+    html += `<span class="mp-ayah-inline" id="mpAy_${idx}" onclick="inspectMushafPageAyah(${idx})">${rendered}<span class="mp-ayah-end">﴿${toArabicIndicDigits(a.numberInSurah)}﴾</span></span> `;
+  });
+  body.innerHTML = html;
+  applyMushafPageStyle();
+}
+
+window.loadMushafPage = async function(pageNum) {
+  const p = Math.max(1, Math.min(604, Number(pageNum) || 1));
+  currentMushafPage = p;
+  localStorage.setItem('manarah_mushaf_last_page', String(p));
+  stopMushafPageAudio();
+
+  const edition = mushafPageTajweed ? 'quran-tajweed' : 'quran-uthmani';
+  const cacheKey = `${p}_${edition}`;
+  const body = document.getElementById('mpPageBody');
+  if (mushafPageCache[cacheKey]) {
+    renderMushafAyahsList(mushafPageCache[cacheKey]);
+    return;
+  }
+  if (body) body.innerHTML = `<div class="loader">⏳ جاري فتح صفحة ${p} من المصحف الشريف...</div>`;
+  try {
+    const res = await fetch(`https://api.alquran.cloud/v1/page/${p}/${edition}`).then(r => r.json());
+    const ayahs = (res && res.data && res.data.ayahs) || [];
+    if (!ayahs.length) throw 0;
+    mushafPageCache[cacheKey] = ayahs;
+    renderMushafAyahsList(ayahs);
+    // Quietly prefetch next page for instant flip!
+    if (p < 604 && !mushafPageCache[`${p + 1}_${edition}`]) {
+      fetch(`https://api.alquran.cloud/v1/page/${p + 1}/${edition}`).then(r => r.json()).then(d => {
+        if (d && d.data && d.data.ayahs) mushafPageCache[`${p + 1}_${edition}`] = d.data.ayahs;
+      }).catch(() => {});
+    }
+  } catch (e) {
+    if (body) body.innerHTML = `<div class="loader">⚠️ تعذّر تحميل صفحة ${p} — تأكد من اتصال الإنترنت ثم أعد المحاولة.</div>`;
+  }
+};
+
+window.flipMushafPage = function(delta) {
+  const next = Math.max(1, Math.min(604, currentMushafPage + delta));
+  const hb = document.getElementById('mpPageHighlightBanner');
+  if (hb) hb.style.display = 'none';
+  loadMushafPage(next);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+window.jumpMushafToSurah = function(sNum) { loadMushafPage(SURAH_START_PAGES[(sNum || 1) - 1] || 1); };
+window.jumpMushafToJuz = function(jNum) { loadMushafPage(JUZ_START_PAGES[(jNum || 1) - 1] || 1); };
+window.changeMushafPageFont = function(d) {
+  mushafPageFont = Math.max(18, Math.min(38, mushafPageFont + d));
+  localStorage.setItem('manarah_mushaf_page_font', String(mushafPageFont));
+  applyMushafPageStyle();
+};
+window.toggleMushafPageTajweed = function() {
+  mushafPageTajweed = !mushafPageTajweed;
+  localStorage.setItem('manarah_mushaf_page_tajweed', mushafPageTajweed ? '1' : '0');
+  loadMushafPage(currentMushafPage);
+};
+window.toggleMushafPagePaperTheme = function() {
+  mushafPageTheme = mushafPageTheme === 'paper' ? 'white' : (mushafPageTheme === 'white' ? 'night' : 'paper');
+  localStorage.setItem('manarah_mushaf_page_theme', mushafPageTheme);
+  applyMushafPageStyle();
+};
+window.saveMushafPageBookmark = function() {
+  localStorage.setItem('manarah_mushaf_last_page', String(currentMushafPage));
+  saveItem('فاصل مصحف', `صفحة ${currentMushafPage} — ${getSurahNameByPage(currentMushafPage)}`, `موضع الوقف في المصحف الشريف: صفحة ${currentMushafPage} (الجزء ${getJuzByPage(currentMushafPage)})`);
+};
+
+window.openVoiceTasmeeForCurrentMushafPage = function() {
+  if (!currentMushafPageAyahs.length) return openVoiceTasmeeModal();
+  const first = currentMushafPageAyahs[0];
+  const sNum = (first.surah && first.surah.number) || 1;
+  const sameSurahAyahs = currentMushafPageAyahs.filter(a => a.surah && a.surah.number === sNum);
+  const fromA = sameSurahAyahs[0] ? sameSurahAyahs[0].numberInSurah : 1;
+  const toA = sameSurahAyahs[sameSurahAyahs.length - 1] ? sameSurahAyahs[sameSurahAyahs.length - 1].numberInSurah : fromA;
+  openVoiceTasmeeModal(sNum, fromA, toA, false);
+};
+
+window.inspectMushafPageAyah = async function(idx) {
+  const a = currentMushafPageAyahs[idx];
+  if (!a) return;
+  const sName = (a.surah && a.surah.name) || '';
+  const cleanTxt = String(a.text || '').replace(/\[[a-z]+(?::\d+)?\[|\]/gi, '');
+  document.getElementById('modalTitle').textContent = `📖 ${sName} — آية ${a.numberInSurah} (ص ${currentMushafPage})`;
+  document.getElementById('modalToolbar').style.display = 'none';
+  const body = document.getElementById('modalBody');
+  body.innerHTML = `<div class="mushaf-frame quran-text" style="font-size:1.55rem;line-height:2.3;text-align:center;margin-bottom:12px;">${cleanTxt} <span class="ayah-num">${a.numberInSurah}</span></div>
+    <div id="mpAyahTafsirOut" class="fed-box"><div class="loader">⏳ جاري جلب التفسير الميسر...</div></div>
+    <div class="card-actions" style="margin-top:10px;justify-content:center;">
+      <button type="button" class="btn btn-gold btn-sm" onclick="playSingleAyahAudio(${a.number})">🔊 استماع للآية</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="copyText('${escapeJs(cleanTxt + ' [' + sName + ': ' + a.numberInSurah + ']')}')">📋 نسخ</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="saveItem('آية', '${escapeJs(sName + ' — آية ' + a.numberInSurah)}', '${escapeJs(cleanTxt)}')">🔖 حفظ</button>
+    </div>`;
+  openModal('readerModal');
+  try {
+    const r = await fetch(`https://api.alquran.cloud/v1/ayah/${a.number}/ar.muyassar`).then(x => x.json());
+    const tTxt = (r && r.data && r.data.text) || 'التفسير غير متاح حالياً.';
+    const out = document.getElementById('mpAyahTafsirOut');
+    if (out) out.innerHTML = `<strong style="color:var(--gold);display:block;margin-bottom:4px;">📘 التفسير الميسر:</strong><p style="line-height:1.85;">${tTxt}</p>`;
+  } catch (e) {
+    const out = document.getElementById('mpAyahTafsirOut');
+    if (out) out.innerHTML = '<span class="meta">⚠️ تعذّر تحميل التفسير — تأكد من الإنترنت.</span>';
+  }
+};
+
+window.stopMushafPageAudio = function() {
+  mpAudioPlaying = false;
+  const el = document.getElementById('mpPageAudioEl');
+  const bar = document.getElementById('mpAudioBar');
+  const btn = document.getElementById('mpPlayPageBtn');
+  if (el) { el.pause(); el.onended = null; }
+  if (bar) bar.style.display = 'none';
+  if (btn) btn.textContent = '▶️ استماع للصفحة';
+  document.querySelectorAll('.mp-ayah-inline.active-play').forEach(x => x.classList.remove('active-play'));
+};
+
+window.toggleMushafPageAudio = function() {
+  if (mpAudioPlaying) return stopMushafPageAudio();
+  if (!currentMushafPageAyahs.length) return;
+  const el = document.getElementById('mpPageAudioEl');
+  const bar = document.getElementById('mpAudioBar');
+  const btn = document.getElementById('mpPlayPageBtn');
+  const reciter = (document.getElementById('reciterSelect') && document.getElementById('reciterSelect').value) || 'ar.alafasy';
+  if (!el) return;
+  mpAudioPlaying = true;
+  mpAudioIdx = 0;
+  if (bar) bar.style.display = 'block';
+  if (btn) btn.textContent = '⏹️ إيقاف التلاوة';
+
+  const playNext = () => {
+    if (!mpAudioPlaying || mpAudioIdx >= currentMushafPageAyahs.length) {
+      stopMushafPageAudio();
+      return;
+    }
+    const ay = currentMushafPageAyahs[mpAudioIdx];
+    document.querySelectorAll('.mp-ayah-inline.active-play').forEach(x => x.classList.remove('active-play'));
+    const sp = document.getElementById('mpAy_' + mpAudioIdx);
+    if (sp) { sp.classList.add('active-play'); sp.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    const lbl = document.getElementById('mpAudioNowText');
+    if (lbl) lbl.textContent = `🔊 يتلو: ${(ay.surah && ay.surah.name) || ''} — آية ${ay.numberInSurah}`;
+    el.src = `https://cdn.islamic.network/quran/audio/128/${reciter}/${ay.number}.mp3`;
+    el.onended = () => { mpAudioIdx++; playNext(); };
+    el.play().catch(() => {});
+  };
+  playNext();
+};
+
+// Swipe Left/Right gesture on Mushaf Sheet (RTL: swipe right -> next page, swipe left -> previous page)
+(function attachMushafSwipeGesture() {
+  const sheet = document.getElementById('mushafPageSheet');
+  if (!sheet) return;
+  let sx = 0, sy = 0;
+  sheet.addEventListener('touchstart', e => {
+    if (e.touches && e.touches[0]) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+  }, { passive: true });
+  sheet.addEventListener('touchend', e => {
+    if (!e.changedTouches || !e.changedTouches[0]) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      flipMushafPage(dx > 0 ? 1 : -1);
+    }
+  }, { passive: true });
+})();
+
+// ---------------- DEDICATED SPECIAL SURAH SCREENS (سورة الملك / سورة الكهف / سورة يس) ----------------
+const SPECIAL_SURAH_META = {
+  67: {
+    name: 'سورة الملك',
+    ico: '🌟',
+    page: 562,
+    sub: 'المنجية من عذاب القبر — يُستحب قراءتها كل ليلة قبل النوم',
+    virtues: [
+      'عن أبي هريرة رضي الله عنه عن النبي ﷺ قال: «إن سورةً من القرآن ثلاثون آيةً شفعت لرجلٍ حتى غُفر له، وهي سورة تبارك الذي بيده الملك» [رواه الترمذي وأبو داود وصححه الألباني].',
+      'عن جابر رضي الله عنه: «أن النبي ﷺ كان لا ينام حتى يقرأ ألم تنزيل وتبارك الذي بيده الملك» [رواه الترمذي وصححه الألباني].',
+      'قال ابن مسعود رضي الله عنه: «هي المانعة، من قرأها في ليلة فقد أكثر وأطاب».'
+    ]
+  },
+  18: {
+    name: 'سورة الكهف',
+    ico: '🕌',
+    page: 293,
+    sub: 'نور ما بين الجمعتين — وعصمة من فتنة الدجال',
+    virtues: [
+      'عن أبي سعيد الخدري رضي الله عنه أن النبي ﷺ قال: «من قرأ سورة الكهف في يوم الجمعة أضاء له من النور ما بين الجمعتين» [رواه الحاكم والبيهقي وصححه الألباني].',
+      'عن أبي الدرداء رضي الله عنه أن النبي ﷺ قال: «من حفظ عشر آيات من أول سورة الكهف عُصم من الدجال» [رواه مسلم].'
+    ]
+  },
+  36: {
+    name: 'سورة يس',
+    ico: '✨',
+    page: 440,
+    sub: 'سورة مكية عظيمة تذكّر بالتوحيد والبعث والنشور',
+    virtues: [
+      'سورة يس من السور المكية الجليلة التي تعالج أصول العقيدة: الوحي والرسالة، والبعث والحساب، وقدرة الله في الكون وإحياء الأرض الميتة.',
+      'قال ﷺ: «اقرؤوا القرآن فإنه يأتي يوم القيامة شفيعاً لأصحابه» [رواه مسلم] — وكل حرف منه بحسنة والحسنة بعشر أمثالها.'
+    ]
+  }
+};
+
+window.openSpecialSurahScreen = function(surahNum) {
+  const info = SPECIAL_SURAH_META[surahNum];
+  if (!info) return openSurah(surahNum, SURAHS[surahNum - 1] || '');
+  openQuranSubScreen('special', `${info.ico} ${info.name}`);
+  const box = document.getElementById('specialSurahBox');
+  if (!box) return;
+  box.innerHTML = `
+    <div style="font-size:2.6rem;margin-bottom:4px;">${info.ico}</div>
+    <h2 style="font-size:1.25rem;color:var(--gold);margin-bottom:4px;">${info.name}</h2>
+    <p class="meta" style="margin-bottom:16px;">${info.sub}</p>
+    <button type="button" class="btn btn-gold special-surah-btn" onclick="openMushafPageScreen(${info.page}, '${escapeJs(info.name + ' — صفحة ' + info.page)}')">📖 قراءة ${info.name} في المصحف (ص ${info.page})</button>
+    <button type="button" class="btn btn-outline special-surah-btn" onclick="document.getElementById('specialSurahVirtuePanel').style.display = document.getElementById('specialSurahVirtuePanel').style.display === 'none' ? 'block' : 'none'">✨ فضل قراءة ${info.name}</button>
+    <button type="button" class="btn btn-outline special-surah-btn" onclick="openSurah(${surahNum}, '${escapeJs(SURAHS[surahNum - 1])}')">🎧 استماع وتفسير ${info.name}</button>
+    <button type="button" class="btn btn-outline special-surah-btn" onclick="openVoiceTasmeeModal(${surahNum}, 1, ${SURAH_AYAH_COUNTS[surahNum - 1]})">🎤 سمّع ${info.name} بصوتك</button>
+    <div id="specialSurahVirtuePanel" class="fed-box" style="display:none;text-align:right;margin-top:14px;">
+      <strong style="color:var(--gold);display:block;margin-bottom:8px;">✨ فضائل ${info.name} الصحيحة:</strong>
+      ${info.virtues.map(v => `<p style="font-size:0.88rem;line-height:1.9;margin-bottom:8px;">• ${v}</p>`).join('')}
+    </div>
+  `;
+};
+
+window.renderQuranVirtuesScreen = function() {
+  const box = document.getElementById('quranVirtuesBox');
+  if (!box) return;
+  const virtuesList = [
+    ['سورة الفاتحة', 1, '«أعظم سورة في القرآن، والسبع المثاني والقرآن العظيم، وهي رقية وشافية» [رواه البخاري].'],
+    ['سورة البقرة وآل عمران', 2, '«اقرؤوا الزهراوين البقرة وسورة آل عمران فإنهما تأتيان يوم القيامة كأنهما غمامتان تحاجان عن أصحابهما» [رواه مسلم]، وفي البقرة آية الكرسي وخواتيمها.'],
+    ['سورة الكهف', 18, '«من قرأ سورة الكهف يوم الجمعة أضاء له من النور ما بين الجمعتين، ومن حفظ عشر آيات من أولها عُصم من الدجال».'],
+    ['سورة الملك', 67, '«سورة ثلاثون آية شفعت لرجل حتى غفر له، وهي المانعة المنجية من عذاب القبر».'],
+    ['سورة الإخلاص', 112, '«قل هو الله أحد تعدل ثلث القرآن» [رواه البخاري ومسلم].'],
+    ['المعوذتان (الفلق والناس)', 113, '«ما تعوّذ متعوّذ بمثلهما» [رواه النسائي وأبو داود]، تُقرآن في الصباح والمساء وبعد الصلوات وقبل النوم.']
+  ];
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+      <h2 class="section-title" style="margin:0;">🤲 دعاء ختم القرآن وفضائل السور</h2>
+      <button type="button" class="btn btn-gold btn-sm" onclick="openKhatmQuranDua()">🤲 فتح دعاء ختم القرآن كاملاً</button>
+    </div>
+    <div class="grid">
+      ${virtuesList.map(([name, num, txt]) => `
+        <div class="item-card">
+          <div>
+            <h3 style="color:var(--gold);margin-bottom:4px;">📖 ${name}</h3>
+            <p class="meta" style="font-size:0.84rem;line-height:1.75;">${txt}</p>
+          </div>
+          <div class="card-actions" style="margin-top:8px;">
+            <button type="button" class="btn btn-sm btn-gold" onclick="openMushafPageScreen(${SURAH_START_PAGES[num - 1]})">📖 اقرأ في المصحف</button>
+            <button type="button" class="btn btn-sm btn-outline" onclick="openSurah(${num}, '${escapeJs(SURAHS[num - 1])}')">🎧 استماع</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+};

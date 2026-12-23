@@ -1394,6 +1394,151 @@
       }
     }
 
+  
+    /* === V9.2.1 DEDICATED QURAN SUB-SCREENS & AUTHENTIC 604-PAGE ORNATE MUSHAF === */
+    .quran-sub-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: var(--card-radius-css, 14px);
+      border-bottom: 2.5px solid var(--gold);
+      margin-bottom: 12px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.14);
+    }
+    .mushaf-ornate-sheet {
+      background: #FCF6E7;
+      color: #1B1A17;
+      border: 4px double #C89B3C;
+      outline: 2px solid rgba(200, 155, 60, 0.35);
+      outline-offset: -9px;
+      border-radius: 18px;
+      padding: 14px 16px 12px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.12), inset 0 0 28px rgba(190, 150, 75, 0.14);
+      position: relative;
+      touch-action: pan-y;
+    }
+    .mushaf-ornate-sheet.mp-night {
+      background: #121822 !important;
+      color: #EEF2F6 !important;
+      border-color: #9A7B38 !important;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45) !important;
+    }
+    .mushaf-ornate-sheet.mp-white {
+      background: #FFFFFF !important;
+      color: #111827 !important;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08) !important;
+    }
+    .mushaf-page-meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(90deg, rgba(200,155,60,0.14), rgba(14,52,84,0.10), rgba(200,155,60,0.14));
+      border: 1.5px solid rgba(200,155,60,0.55);
+      border-radius: 12px;
+      padding: 5px 12px;
+      margin-bottom: 10px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: inherit;
+    }
+    .mp-page-num-pill {
+      background: var(--gold);
+      color: #101820;
+      padding: 1px 11px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 800;
+    }
+    .mushaf-surah-cartouche {
+      margin: 10px auto 6px;
+      padding: 6px 14px;
+      text-align: center;
+      font-family: 'Amiri', serif;
+      font-size: 1.32rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, rgba(200,155,60,0.18), rgba(14,52,84,0.16), rgba(200,155,60,0.18));
+      border: 2px solid #C89B3C;
+      border-radius: 14px;
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,0.25);
+    }
+    .mushaf-page-body {
+      font-family: 'Amiri', 'Scheherazade New', serif;
+      font-size: 25px;
+      line-height: 2.25;
+      text-align: justify;
+      text-align-last: center;
+      padding: 4px 2px 8px;
+      min-height: 360px;
+      direction: rtl;
+    }
+    .mp-ayah-inline {
+      cursor: pointer;
+      border-radius: 6px;
+      padding: 0 2px;
+      transition: background 0.15s;
+    }
+    .mp-ayah-inline:hover, .mp-ayah-inline.active-play {
+      background: rgba(200, 155, 60, 0.25);
+    }
+    .mp-ayah-end {
+      display: inline-block;
+      font-family: 'Cairo', sans-serif;
+      font-size: 0.62em;
+      font-weight: 800;
+      color: #9A6F18;
+      background: rgba(200,155,60,0.16);
+      border: 1px solid rgba(200,155,60,0.55);
+      border-radius: 999px;
+      padding: 0 6px;
+      margin: 0 3px;
+      vertical-align: middle;
+      line-height: 1.5;
+    }
+    .mushaf-ornate-sheet.mp-night .mp-ayah-end { color: #F5CE6C; }
+    .mushaf-tajweed-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px dashed rgba(200,155,60,0.5);
+      font-size: 0.7rem;
+      font-weight: 700;
+      opacity: 0.9;
+    }
+    .mushaf-tajweed-strip span { display: inline-flex; align-items: center; gap: 4px; }
+    .mushaf-tajweed-strip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .special-surah-btn {
+      width: 100%;
+      max-width: 340px;
+      margin: 7px auto;
+      padding: 13px 16px;
+      border-radius: 14px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .hifz-daily-adjust-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px dashed var(--gold);
+      font-size: 0.8rem;
+    }
+
   </style>
 </head>
 <body>
@@ -1703,243 +1848,325 @@
 
     <!-- 4. QURAN -->
     <section id="tab-quran" class="tab-section">
-      <!-- Quran Quick Menu Hub (2x2 / 3x3 / List adaptive tiles) -->
-      <div class="card" id="quranHubCard">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-          <h2 class="section-title" style="margin:0;">📖 بوابة القرآن الكريم</h2>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <button type="button" class="btn btn-sm btn-outline" onclick="openLayoutStudio()">⊞ طريقة العرض</button>
+      <!-- Dedicated Sub-Screen Back Header (visible only when inside a Quran sub-section) -->
+      <div id="quranSubHeader" class="quran-sub-header" style="display:none;">
+        <button type="button" class="btn btn-sm btn-gold" onclick="closeQuranSubScreen()">⬅️ رجوع</button>
+        <div id="quranSubHeaderTitle" style="font-weight:800;font-size:0.98rem;flex:1;text-align:center;">القرآن الكريم</div>
+        <div id="quranSubHeaderExtra" style="display:flex;gap:5px;align-items:center;"></div>
+      </div>
+
+      <!-- 0. MAIN QURAN HUB SCREEN (Clean 2x2 Grid — Each button opens its own dedicated screen!) -->
+      <div id="qSub_hub" class="quran-sub-panel">
+        <div class="card" id="quranHubCard">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+            <h2 class="section-title" style="margin:0;">📖 بوابة القرآن الكريم</h2>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" class="btn btn-sm btn-gold" onclick="openMushafPageScreen()">📖 المصحف (604)</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="openLayoutStudio()">⊞ العرض</button>
+            </div>
           </div>
-        </div>
-        <div id="quranHubGrid" class="quran-hub-grid">
-          <button type="button" class="hub-tile" onclick="quranHubAction('read')">
-            <span class="hub-ico">📖</span>
-            <div class="hub-text"><span class="hub-title">قراءة القرآن</span><span class="hub-sub">فتح المصحف مباشرة</span></div>
-          </button>
-          <button type="button" class="hub-tile" onclick="quranHubAction('listen')">
-            <span class="hub-ico">🎧</span>
-            <div class="hub-text"><span class="hub-title">استماع وتلاوات</span><span class="hub-sub">10 قراء بجودة عالية</span></div>
-          </button>
-          <button type="button" class="hub-tile" onclick="quranHubAction('tajweed')">
-            <span class="hub-badge">مُحدّث</span>
-            <span class="hub-ico">🎨</span>
-            <div class="hub-text"><span class="hub-title">المصحف المجوّد</span><span class="hub-sub">ملوّن بأحكام التجويد</span></div>
-          </button>
-          <button type="button" class="hub-tile" onclick="quranHubAction('search')">
-            <span class="hub-ico">🔍</span>
-            <div class="hub-text"><span class="hub-title">البحث في القرآن</span><span class="hub-sub">آيات وتفاسير فورية</span></div>
-          </button>
-          <button type="button" class="hub-tile" onclick="quranHubAction('tafsir')">
-            <span class="hub-ico">📘</span>
-            <div class="hub-text"><span class="hub-title">تفسير القرآن</span><span class="hub-sub">الميسر وابن كثير والسعدي</span></div>
-          </button>
-          <button type="button" class="hub-tile" onclick="openVoiceTasmeeModal()">
-            <span class="hub-badge">جديد</span>
-            <span class="hub-ico">🎤</span>
-            <div class="hub-text"><span class="hub-title">التسميع بالصوت</span><span class="hub-sub">اقرأ ويصحّح أخطاءك تلقائياً</span></div>
-          </button>
-          <button type="button" class="hub-tile" onclick="quranHubAction('hifz')">
-            <span class="hub-ico">🧠</span>
-            <div class="hub-text"><span class="hub-title">متابع الحفظ المرن</span><span class="hub-sub">جدول حفظ ومراجعة ذكي</span></div>
-          </button>
-          <button type="button" class="hub-tile" onclick="quranHubAction('khatmah')">
-            <span class="hub-ico">📅</span>
-            <div class="hub-text"><span class="hub-title">ورد القراءة والختمة</span><span class="hub-sub">جدول الـ 30 جزءاً</span></div>
-          </button>
-          <button type="button" class="hub-tile" onclick="openSurah(18, 'الكهف')">
-            <span class="hub-ico">🕌</span>
-            <div class="hub-text"><span class="hub-title">سورة الكهف</span><span class="hub-sub">نور ما بين الجمعتين</span></div>
-          </button>
-          <button type="button" class="hub-tile" onclick="openSurah(67, 'الملك')">
-            <span class="hub-ico">🌟</span>
-            <div class="hub-text"><span class="hub-title">سورة الملك</span><span class="hub-sub">المنجية قبل النوم</span></div>
-          </button>
-          <button type="button" class="hub-tile" onclick="openSurah(36, 'يس')">
-            <span class="hub-ico">✨</span>
-            <div class="hub-text"><span class="hub-title">سورة يس</span><span class="hub-sub">قراءة واستماع فوري</span></div>
-          </button>
-          <button type="button" class="hub-tile" onclick="openKhatmQuranDua()">
-            <span class="hub-badge">جديد</span>
-            <span class="hub-ico">🤲</span>
-            <div class="hub-text"><span class="hub-title">دعاء ختم القرآن</span><span class="hub-sub">الدعاء الكامل المأثور</span></div>
-          </button>
+          <div id="quranHubGrid" class="quran-hub-grid">
+            <button type="button" class="hub-tile" onclick="openMushafPageScreen()">
+              <span class="hub-badge">مُحدّث</span>
+              <span class="hub-ico">📖</span>
+              <div class="hub-text"><span class="hub-title">المصحف الشريف</span><span class="hub-sub">604 صفحة بتصميم المصحف المجوّد</span></div>
+            </button>
+            <button type="button" class="hub-tile" onclick="openQuranSubScreen('surahs', '🎧 فهرس السور والاستماع')">
+              <span class="hub-ico">🎧</span>
+              <div class="hub-text"><span class="hub-title">قراءة واستماع (السور)</span><span class="hub-sub">114 سورة و 10 قراء وتفسير</span></div>
+            </button>
+            <button type="button" class="hub-tile" onclick="openQuranSubScreen('hifz', '🧠 متابع الحفظ المرن')">
+              <span class="hub-badge">مُحدّث</span>
+              <span class="hub-ico">🧠</span>
+              <div class="hub-text"><span class="hub-title">متابع الحفظ المرن</span><span class="hub-sub">بالوجه أو الربع أو الأسطر أو الآيات</span></div>
+            </button>
+            <button type="button" class="hub-tile" onclick="openVoiceTasmeeModal()">
+              <span class="hub-badge">جديد</span>
+              <span class="hub-ico">🎤</span>
+              <div class="hub-text"><span class="hub-title">التسميع بالصوت</span><span class="hub-sub">اقرأ ويصحّح أخطاءك تلقائياً</span></div>
+            </button>
+            <button type="button" class="hub-tile" onclick="openQuranSubScreen('khatmah', '📅 الورد القرآني والختمة')">
+              <span class="hub-ico">📅</span>
+              <div class="hub-text"><span class="hub-title">الورد القرآني اليومي</span><span class="hub-sub">جدول الختمة (30 جزءاً)</span></div>
+            </button>
+            <button type="button" class="hub-tile" onclick="openQuranSubScreen('surahs', '🔍 البحث والتفسير', { focusSearch: true })">
+              <span class="hub-ico">🔍</span>
+              <div class="hub-text"><span class="hub-title">البحث والتفسير</span><span class="hub-sub">الميسر والجلالين والبحث الفوري</span></div>
+            </button>
+            <button type="button" class="hub-tile" onclick="openSpecialSurahScreen(18)">
+              <span class="hub-ico">🕌</span>
+              <div class="hub-text"><span class="hub-title">سورة الكهف</span><span class="hub-sub">فضلها وقراءتها في المصحف</span></div>
+            </button>
+            <button type="button" class="hub-tile" onclick="openSpecialSurahScreen(67)">
+              <span class="hub-ico">🌟</span>
+              <div class="hub-text"><span class="hub-title">سورة الملك</span><span class="hub-sub">فضلها وقراءتها في المصحف</span></div>
+            </button>
+            <button type="button" class="hub-tile" onclick="openSpecialSurahScreen(36)">
+              <span class="hub-ico">✨</span>
+              <div class="hub-text"><span class="hub-title">سورة يس</span><span class="hub-sub">فضلها وقراءتها في المصحف</span></div>
+            </button>
+            <button type="button" class="hub-tile" onclick="openQuranSubScreen('virtues', '🤲 دعاء الختم وفضائل السور')">
+              <span class="hub-ico">🤲</span>
+              <div class="hub-text"><span class="hub-title">دعاء الختم وفضائل السور</span><span class="hub-sub">دعاء ختم القرآن وأحاديث الفضائل</span></div>
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- Flexible Quran Memorization & Spaced Repetition Tracker (Separate from Reading Khatmah) -->
-      <div class="card" id="quranHifzCard" style="border-right:4px solid var(--gold);">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-          <div>
-            <h2 class="section-title" style="margin:0;">🧠 متابع حفظ القرآن المرن (غير ورد القراءة)</h2>
-            <p class="meta" id="hifzSummaryLine" style="margin-top:2px;">ابدأ خطة حفظ مرنة بورد آيات يومي ومراجعة متباعدة تلقائية.</p>
+      <!-- 1. DEDICATED AUTHENTIC 604-PAGE MUSHAF SCREEN (صفحة بصفحة — مثل المصحف الورقي المجوّد) -->
+      <div id="qSub_mushaf" class="quran-sub-panel" style="display:none;">
+        <!-- Mushaf Top Navigation & Jump Controls -->
+        <div class="card" style="padding:10px 12px;margin-bottom:10px;">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-sm btn-gold" id="mpPlayPageBtn" onclick="toggleMushafPageAudio()">▶️ استماع للصفحة</button>
+              <button type="button" class="btn btn-sm btn-outline" id="mpTajweedBtn" onclick="toggleMushafPageTajweed()">🎨 تجويد</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="changeMushafPageFont(2)">أ+</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="changeMushafPageFont(-2)">أ-</button>
+              <button type="button" class="btn btn-sm btn-outline" id="mpThemeToggleBtn" onclick="toggleMushafPagePaperTheme()">📜 ورقي</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="saveMushafPageBookmark()" title="حفظ علامة">🔖 فاصل</button>
+            </div>
+            <span class="badge" id="mpStatusBadge">صفحة 1 من 604</span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <span class="badge" id="hifzStreakBadge">🔥 مواظبة: 0 يوم</span>
-            <span class="badge" id="hifzPctBadge" style="background:rgba(16,185,129,0.16);color:#059669;">0% محفوظ</span>
+          <!-- Jump by Page / Surah / Juz / Rub' -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px;">
+            <select id="mpSurahJumpSel" class="tool-input" style="padding:5px 7px;font-size:0.8rem;" onchange="jumpMushafToSurah(Number(this.value))"></select>
+            <select id="mpJuzJumpSel" class="tool-input" style="padding:5px 7px;font-size:0.8rem;" onchange="jumpMushafToJuz(Number(this.value))"></select>
+            <div style="display:flex;gap:4px;">
+              <input type="number" id="mpPageJumpInp" class="tool-input" min="1" max="604" placeholder="صفحة 1–604" style="padding:5px 7px;font-size:0.8rem;" onkeydown="if(event.key==='Enter') loadMushafPage(Number(this.value))" />
+              <button type="button" class="btn btn-sm btn-outline" onclick="loadMushafPage(Number(document.getElementById('mpPageJumpInp').value))">انتقال</button>
+            </div>
+          </div>
+          <div id="mpAudioBar" style="display:none;margin-top:8px;">
+            <div class="meta" id="mpAudioNowText" style="font-size:0.78rem;font-weight:700;color:var(--gold);margin-bottom:4px;"></div>
+            <audio id="mpPageAudioEl" controls style="width:100%;height:36px;"></audio>
           </div>
         </div>
-        <div class="progress-track"><div id="hifzProgressFill" class="progress-fill" style="width:0%;"></div></div>
 
-        <!-- Today's Flexible Hifz Assignment Box -->
-        <div id="hifzTodayBox" class="fed-box" style="margin:10px 0;"></div>
-
-        <!-- Smart Spaced Repetition Revisions Due Today -->
-        <div id="hifzRevDueBox" style="margin-bottom:10px;"></div>
-
-        <!-- Flexible Plan Configurator -->
-        <details class="acc-box" id="hifzPlanDetails" style="margin-bottom:8px;">
-          <summary>⚙️ إعداد خطة الحفظ المرنة (الاتجاه، عدد الآيات، أيام الأسبوع، التذكير)</summary>
-          <div class="acc-body">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-bottom:10px;">
-              <div>
-                <label class="meta" style="font-size:0.78rem;font-weight:700;">🧭 مسار الحفظ:</label>
-                <select id="hifzDirSel" class="tool-input" onchange="onHifzDirChange()">
-                  <option value="nas_to_fatiha">من الناس للفاتحة (جزء عمّ أولاً)</option>
-                  <option value="fatiha_to_nas">من الفاتحة للناس (البقرة أولاً)</option>
-                  <option value="custom_surah">سورة محددة أختارها بنفسي</option>
-                </select>
-              </div>
-              <div id="hifzCustomSurahWrap" style="display:none;">
-                <label class="meta" style="font-size:0.78rem;font-weight:700;">📖 السورة المستهدفة:</label>
-                <select id="hifzCustomSurahSel" class="tool-input"></select>
-              </div>
-              <div>
-                <label class="meta" style="font-size:0.78rem;font-weight:700;">📌 مقدار الورد اليومي (آيات):</label>
-                <select id="hifzDailyAyahsSel" class="tool-input">
-                  <option value="3">3 آيات (خفيف جداً)</option>
-                  <option value="5" selected>5 آيات (مرن ومتوازن)</option>
-                  <option value="7">7 آيات (متوسط)</option>
-                  <option value="10">10 آيات (نصف وجه تقريباً)</option>
-                  <option value="15">15 آية (وجه يومياً تقريباً)</option>
-                  <option value="20">20 آية (همّة عالية)</option>
-                  <option value="30">30 آية (مكثّف)</option>
-                </select>
-              </div>
-              <div>
-                <label class="meta" style="font-size:0.78rem;font-weight:700;">⏰ ساعة تذكير الحفظ اليومي:</label>
-                <input type="time" id="hifzRemindTimeInp" class="tool-input" value="06:30" />
-              </div>
-            </div>
-            <div style="margin-bottom:10px;">
-              <div class="meta" style="font-size:0.78rem;font-weight:700;margin-bottom:5px;">📅 أيام الحفظ النشطة في الأسبوع (الأيام غير المحددة للراحة أو المراجعة):</div>
-              <div id="hifzWeekdaysChips" class="chips"></div>
-            </div>
-            <div class="card-actions">
-              <button type="button" class="btn btn-gold btn-sm" onclick="saveHifzPlanFromUI()">💾 حفظ وتحديث خطة الحفظ</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="scheduleHifzDailyNotification(false)">🔔 تفعيل تذكير الحفظ</button>
-            </div>
+        <!-- Authentic Ornate Framed Mushaf Page Canvas (Swipe Left/Right to flip pages!) -->
+        <div id="mushafPageSheet" class="mushaf-ornate-sheet">
+          <div class="mushaf-page-meta-bar">
+            <span id="mpMetaJuz">الجزء الأول</span>
+            <span class="mp-page-num-pill" id="mpMetaPageNum">١</span>
+            <span id="mpMetaSurah">سورة الفاتحة</span>
           </div>
-        </details>
-
-        <!-- 114-Surah Memorization Map -->
-        <details class="acc-box">
-          <summary>🗺️ خريطة حفظ السور الـ 114 (حدّد ما حفظته سابقاً بضغطة واحدة)</summary>
-          <div class="acc-body">
-            <div class="search-row" style="margin-bottom:8px;">
-              <input id="hifzSurahFilterInp" class="tool-input" placeholder="ابحث باسم سورة لتحديد حالة حفظها..." oninput="renderHifzSurahMap()" />
-            </div>
-            <div id="hifzSurahMapGrid" class="juz-grid" style="grid-template-columns:repeat(auto-fill,minmax(108px,1fr));max-height:240px;overflow-y:auto;"></div>
+          <div id="mpPageHighlightBanner" style="display:none;background:var(--gold-soft);border:1px solid var(--gold);border-radius:10px;padding:6px 10px;margin:6px 0;font-size:0.78rem;font-weight:700;text-align:center;"></div>
+          <div id="mpPageBody" class="mushaf-page-body">⏳ جاري فتح صفحة المصحف...</div>
+          <div id="mpTajweedStrip" class="mushaf-tajweed-strip">
+            <span><i style="background:#C0182E"></i>مد لازم/واجب</span>
+            <span><i style="background:#D46A00"></i>مد طبيعي/جائز</span>
+            <span><i style="background:#15803D"></i>غنة/إخفاء/إدغام</span>
+            <span><i style="background:#0284C7"></i>قلقلة</span>
+            <span><i style="background:#94A3B8"></i>لا يُلفظ</span>
           </div>
-        </details>
+        </div>
+
+        <!-- Bottom Page Flipping Controls -->
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;">
+          <button type="button" class="btn btn-gold" style="flex:1;" onclick="flipMushafPage(1)">⬅️ الصفحة التالية</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="openVoiceTasmeeForCurrentMushafPage()">🎤 سمّع الصفحة</button>
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="flipMushafPage(-1)">الصفحة السابقة ➡️</button>
+        </div>
+        <p class="meta" style="text-align:center;font-size:0.74rem;margin-top:6px;">💡 يمكنك تقليب صفحات المصحف بالسحب يميناً ويساراً، والضغط على أي آية لعرض تفسيرها أو الاستماع لها.</p>
       </div>
 
-      <!-- Khatmah Planner & Last Read Card -->
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <div>
-            <h2 class="section-title" style="margin:0;">📊 مخطّط ختمة القرآن وآخر موضع قراءة</h2>
-            <p class="meta" id="quranLastReadBanner">لم تسجل موضع قراءة بعد — افتح أي سورة وسيُحفظ موضعك تلقائياً.</p>
-          </div>
-          <button class="btn btn-gold btn-sm" onclick="resumeLastQuranRead()">▶️ متابعة من حيث توقفت</button>
-        </div>
-        <details class="acc-box" style="margin-top:10px;">
-          <summary>📅 افتح جدول الختمة التفاعلي (30 جزءاً)</summary>
-          <div class="acc-body">
-            <div class="search-row" style="align-items:center;margin-bottom:8px;">
-              <label class="meta">المدة المستهدفة للختمة:</label>
-              <select id="khatmahDaysSelect" class="input" style="max-width:190px;padding:7px 10px;" onchange="updateKhatmahSummary()">
-                <option value="7">7 أيام (حزب لكل صلاة تقريباً)</option>
-                <option value="15">15 يوماً (جزآن يومياً)</option>
-                <option value="30" selected>30 يوماً (جزء واحد يومياً)</option>
-                <option value="60">60 يوماً (نصف جزء يومياً)</option>
-              </select>
-              <button class="btn btn-sm btn-outline" onclick="resetKhatmah()">🔄 ختمة جديدة</button>
+      <!-- 2. DEDICATED FLEXIBLE QURAN HIFZ TRACKER SCREEN (4 وحدات: بالوجه / بالربع / بالأسطر / بالآيات المرنة يومياً) -->
+      <div id="qSub_hifz" class="quran-sub-panel" style="display:none;">
+        <div class="card" id="quranHifzCard" style="border-right:4px solid var(--gold);">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <div>
+              <h2 class="section-title" style="margin:0;">🧠 متابع حفظ القرآن المرن (غير ورد القراءة)</h2>
+              <p class="meta" id="hifzSummaryLine" style="margin-top:2px;">اختر طريقة الحفظ التي تناسبك: بالوجه أو الربع أو الأسطر أو عدد آيات مرن يومياً.</p>
             </div>
-            <div id="khatmahPlanText" class="meta" style="font-weight:700;color:var(--gold);"></div>
-            <div class="progress-track"><div id="khatmahProgressFill" class="progress-fill" style="width:0%;"></div></div>
-            <div class="juz-grid" id="khatmahJuzGrid"></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="badge" id="hifzStreakBadge">🔥 مواظبة: 0 يوم</span>
+              <span class="badge" id="hifzPctBadge" style="background:rgba(16,185,129,0.16);color:#059669;">0% محفوظ</span>
+            </div>
           </div>
-        </details>
+          <div class="progress-track"><div id="hifzProgressFill" class="progress-fill" style="width:0%;"></div></div>
+
+          <!-- Quick Unit Switcher Chips (4 Flexible Modes!) -->
+          <div style="margin:10px 0 8px;">
+            <div class="meta" style="font-size:0.78rem;font-weight:700;margin-bottom:5px;">📐 نظام ووحدة الحفظ (بدّل بينها في أي وقت):</div>
+            <div class="chips" id="hifzUnitChips">
+              <button type="button" class="chip" data-hunit="pages" onclick="switchHifzUnit('pages')">📄 بالوجه / الصفحة (604)</button>
+              <button type="button" class="chip" data-hunit="rub" onclick="switchHifzUnit('rub')">💠 بالربع (240 ربع)</button>
+              <button type="button" class="chip" data-hunit="lines" onclick="switchHifzUnit('lines')">📏 بالأسطر (15 سطر/وجه)</button>
+              <button type="button" class="chip" data-hunit="ayahs" onclick="switchHifzUnit('ayahs')">🔢 بالآيات المرنة يومياً</button>
+            </div>
+          </div>
+
+          <!-- Today's Flexible Hifz Assignment Box (with Live +/- Daily Amount Override!) -->
+          <div id="hifzTodayBox" class="fed-box" style="margin:10px 0;"></div>
+
+          <!-- Smart Spaced Repetition Revisions Due Today -->
+          <div id="hifzRevDueBox" style="margin-bottom:10px;"></div>
+
+          <!-- Flexible Plan Configurator -->
+          <details class="acc-box" id="hifzPlanDetails" style="margin-bottom:8px;">
+            <summary>⚙️ إعداد خطة الحفظ المرنة (المسار، المقدار اليومي، نقطة البداية، أيام الأسبوع، التذكير)</summary>
+            <div class="acc-body">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:8px;margin-bottom:10px;">
+                <div>
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;">🧭 مسار الحفظ:</label>
+                  <select id="hifzDirSel" class="tool-input" onchange="onHifzDirChange()">
+                    <option value="nas_to_fatiha">من الناس للفاتحة (جزء عمّ أولاً)</option>
+                    <option value="fatiha_to_nas">من الفاتحة للناس (البقرة أولاً)</option>
+                    <option value="custom_surah">بداية مخصصة أختارها بنفسي</option>
+                  </select>
+                </div>
+                <div id="hifzCustomSurahWrap" style="display:none;">
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;">📖 السورة المستهدفة:</label>
+                  <select id="hifzCustomSurahSel" class="tool-input"></select>
+                </div>
+                <div id="hifzStartPosWrap" style="display:none;">
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;" id="hifzStartPosLabel">📍 البدء من صفحة:</label>
+                  <input type="number" id="hifzStartPosInp" class="tool-input" min="1" max="604" value="582" />
+                </div>
+                <div>
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;" id="hifzDailyAmtLabel">📌 المقدار اليومي:</label>
+                  <select id="hifzDailyAmtSel" class="tool-input"></select>
+                </div>
+                <div>
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;">⏰ ساعة تذكير الحفظ اليومي:</label>
+                  <input type="time" id="hifzRemindTimeInp" class="tool-input" value="06:30" />
+                </div>
+              </div>
+              <div style="margin-bottom:10px;">
+                <div class="meta" style="font-size:0.78rem;font-weight:700;margin-bottom:5px;">📅 أيام الحفظ النشطة في الأسبوع (الأيام غير المحددة للراحة أو المراجعة):</div>
+                <div id="hifzWeekdaysChips" class="chips"></div>
+              </div>
+              <div class="card-actions">
+                <button type="button" class="btn btn-gold btn-sm" onclick="saveHifzPlanFromUI()">💾 حفظ وتحديث خطة الحفظ</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="scheduleHifzDailyNotification(false)">🔔 تفعيل تذكير الحفظ</button>
+              </div>
+            </div>
+          </details>
+
+          <!-- 114-Surah Memorization Map -->
+          <details class="acc-box">
+            <summary>🗺️ خريطة حفظ السور الـ 114 (حدّد ما حفظته سابقاً بضغطة واحدة)</summary>
+            <div class="acc-body">
+              <div class="search-row" style="margin-bottom:8px;">
+                <input id="hifzSurahFilterInp" class="tool-input" placeholder="ابحث باسم سورة لتحديد حالة حفظها..." oninput="renderHifzSurahMap()" />
+              </div>
+              <div id="hifzSurahMapGrid" class="juz-grid" style="grid-template-columns:repeat(auto-fill,minmax(108px,1fr));max-height:240px;overflow-y:auto;"></div>
+            </div>
+          </details>
+        </div>
       </div>
 
-      <div class="card">
-        <h2 class="section-title">📖 القرآن الكريم والقراء والتفسير</h2>
-        <div class="search-row">
-          <input id="surahSearch" class="input" type="text" placeholder="ابحث عن سورة (مثال: البقرة، الكهف، يس، الملك)..." oninput="renderSurahList()" />
-          <select id="reciterSelect" class="input" style="max-width:260px;" onchange="updateQuranAudio()">
-            <option value="ar.alafasy">مشاري راشد العفاسي</option>
-            <option value="ar.husary">محمود خليل الحصري</option>
-            <option value="ar.minshawi">محمد صديق المنشاوي</option>
-            <option value="ar.abdulbasitmurattal">عبد الباسط عبد الصمد</option>
-            <option value="ar.mahermuaiqly">ماهر المعيقلي</option>
-            <option value="ar.abdurrahmaansudais">عبد الرحمن السديس</option>
-            <option value="ar.saoodshuraym">سعود الشريم</option>
-            <option value="ar.hanirifai">هاني الرفاعي</option>
-            <option value="ar.ahmedajamy">أحمد بن علي العجمي</option>
-            <option value="ar.muhammadjibreel">محمد جبريل</option>
-          </select>
-        </div>
-        <div id="quranReaderBox" style="display:none; margin-bottom:16px;">
+      <!-- 3. DEDICATED KHATMAH & DAILY READING WIRD SCREEN -->
+      <div id="qSub_khatmah" class="quran-sub-panel" style="display:none;">
+        <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <h3 id="currentSurahTitle" class="section-title" style="margin:0;"></h3>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <button class="btn btn-sm btn-outline" onclick="changeQuranFont(2)">أ+</button>
-              <button class="btn btn-sm btn-outline" onclick="changeQuranFont(-2)">أ-</button>
-              <button class="btn btn-sm btn-gold" id="quranTajweedBtn" onclick="toggleQuranTajweed()">🎨 تجويد ملوّن</button>
-              <button class="btn btn-sm btn-outline" id="quranMushafModeBtn" onclick="toggleQuranMushafView()">📖 وضع المصحف</button>
-              <button class="btn btn-sm btn-gold" onclick="openVoiceTasmeeModal(currentSurahNum)">🎤 سمّع بصوتك</button>
-              <button class="btn btn-sm btn-outline" id="quranTestHideBtn" onclick="toggleQuranTestMode()">🙈 إخفاء للتسميع</button>
-              <button class="btn btn-sm btn-outline" id="quranLoopBtn" onclick="toggleQuranAyahLoopPanel()">🔁 تكرار للحفظ</button>
-              <button class="btn btn-sm btn-outline" onclick="toggleQuranSepia()">📜 ورقي</button>
-              <select id="audioSpeedSelect" class="input" style="padding:6px 8px;min-width:85px;" onchange="document.getElementById('quranAudio').playbackRate=Number(this.value)">
-                <option value="0.75">0.75x</option>
-                <option value="1" selected>1x</option>
-                <option value="1.25">1.25x</option>
-                <option value="1.5">1.5x</option>
-              </select>
-              <select id="tafsirSelect" class="input" style="padding:6px 10px;min-width:140px;" onchange="reloadCurrentSurahTafsir()">
-                <option value="ar.muyassar">التفسير الميسر</option>
-                <option value="ar.jalalayn">تفسير الجلالين</option>
-              </select>
-              <button class="btn btn-sm btn-outline" onclick="closeSurahReader()">↩️ فهرس السور</button>
+            <div>
+              <h2 class="section-title" style="margin:0;">📊 مخطّط ختمة القراءة وآخر موضع</h2>
+              <p class="meta" id="quranLastReadBanner">لم تسجل موضع قراءة بعد — افتح المصحف أو أي سورة وسيُحفظ موضعك تلقائياً.</p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-gold btn-sm" onclick="resumeLastQuranRead()">▶️ متابعة آخر سورة</button>
+              <button class="btn btn-outline btn-sm" onclick="openMushafPageScreen()">📖 متابعة آخر صفحة بالمصحف</button>
             </div>
           </div>
-          <audio id="quranAudio" controls style="width:100%;margin-bottom:8px;"></audio>
-          <!-- Ayah Range Audio Repeater for Memorization -->
-          <div id="quranLoopPanel" class="fed-box" style="display:none;margin-bottom:10px;padding:10px 12px;">
-            <strong style="color:var(--gold);font-size:0.86rem;display:block;margin-bottom:6px;">🔁 المحفّظ الصوتي (تكرار آيات محددة تلقائياً للحفظ):</strong>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-              <label class="meta" style="font-size:0.78rem;">من آية:</label>
-              <input type="number" id="qLoopFrom" min="1" value="1" style="width:62px;padding:5px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);" />
-              <label class="meta" style="font-size:0.78rem;">إلى آية:</label>
-              <input type="number" id="qLoopTo" min="1" value="5" style="width:62px;padding:5px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);" />
-              <label class="meta" style="font-size:0.78rem;">تكرار كل آية:</label>
-              <select id="qLoopCount" style="padding:5px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);">
-                <option value="2">2×</option>
-                <option value="3" selected>3×</option>
-                <option value="5">5×</option>
-                <option value="7">7×</option>
-                <option value="10">10×</option>
-              </select>
-              <button type="button" class="btn btn-gold btn-sm" id="qLoopStartBtn" onclick="startQuranAyahLoop()">▶️ ابدأ التكرار</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="stopQuranAyahLoop()">⏹️ إيقاف</button>
-            </div>
-            <div id="qLoopStatus" class="meta" style="font-size:0.78rem;margin-top:5px;"></div>
+          <div class="search-row" style="align-items:center;margin-bottom:8px;">
+            <label class="meta">المدة المستهدفة للختمة:</label>
+            <select id="khatmahDaysSelect" class="input" style="max-width:210px;padding:7px 10px;" onchange="updateKhatmahSummary()">
+              <option value="7">7 أيام (حزب لكل صلاة تقريباً)</option>
+              <option value="15">15 يوماً (جزآن يومياً)</option>
+              <option value="30" selected>30 يوماً (جزء واحد يومياً)</option>
+              <option value="60">60 يوماً (نصف جزء يومياً)</option>
+            </select>
+            <button class="btn btn-sm btn-outline" onclick="resetKhatmah()">🔄 ختمة جديدة</button>
           </div>
-          <p class="meta" style="margin-bottom:8px;">💡 اضغط على أي آية لحفظ موضع قراءتك وعرض تفسيرها وتصميم بطاقة مشاركة لها.</p>
-          <div id="surahAyahs"></div>
+          <div id="khatmahPlanText" class="meta" style="font-weight:700;color:var(--gold);"></div>
+          <div class="progress-track"><div id="khatmahProgressFill" class="progress-fill" style="width:0%;"></div></div>
+          <div class="juz-grid" id="khatmahJuzGrid"></div>
         </div>
-        <div id="surahList" class="grid"></div>
+      </div>
+
+      <!-- 4. DEDICATED SURAHS INDEX, AUDIO RECITERS & TAFSIR SCREEN -->
+      <div id="qSub_surahs" class="quran-sub-panel" style="display:none;">
+        <div class="card">
+          <h2 class="section-title">📖 فهرس السور والقراء والتفسير</h2>
+          <div class="search-row">
+            <input id="surahSearch" class="input" type="text" placeholder="ابحث عن سورة (مثال: البقرة، الكهف، يس، الملك)..." oninput="renderSurahList()" />
+            <select id="reciterSelect" class="input" style="max-width:260px;" onchange="updateQuranAudio()">
+              <option value="ar.alafasy">مشاري راشد العفاسي</option>
+              <option value="ar.husary">محمود خليل الحصري</option>
+              <option value="ar.minshawi">محمد صديق المنشاوي</option>
+              <option value="ar.abdulbasitmurattal">عبد الباسط عبد الصمد</option>
+              <option value="ar.mahermuaiqly">ماهر المعيقلي</option>
+              <option value="ar.abdurrahmaansudais">عبد الرحمن السديس</option>
+              <option value="ar.saoodshuraym">سعود الشريم</option>
+              <option value="ar.hanirifai">هاني الرفاعي</option>
+              <option value="ar.ahmedajamy">أحمد بن علي العجمي</option>
+              <option value="ar.muhammadjibreel">محمد جبريل</option>
+            </select>
+          </div>
+          <div id="quranReaderBox" style="display:none; margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+              <h3 id="currentSurahTitle" class="section-title" style="margin:0;"></h3>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <button class="btn btn-sm btn-gold" onclick="openMushafPageScreen(SURAH_START_PAGES[(currentSurahNum||1)-1])">📖 عرض كصفحات المصحف</button>
+                <button class="btn btn-sm btn-outline" onclick="changeQuranFont(2)">أ+</button>
+                <button class="btn btn-sm btn-outline" onclick="changeQuranFont(-2)">أ-</button>
+                <button class="btn btn-sm btn-gold" id="quranTajweedBtn" onclick="toggleQuranTajweed()">🎨 تجويد ملوّن</button>
+                <button class="btn btn-sm btn-outline" id="quranMushafModeBtn" onclick="toggleQuranMushafView()">📖 وضع المصحف</button>
+                <button class="btn btn-sm btn-gold" onclick="openVoiceTasmeeModal(currentSurahNum)">🎤 سمّع بصوتك</button>
+                <button class="btn btn-sm btn-outline" id="quranTestHideBtn" onclick="toggleQuranTestMode()">🙈 إخفاء للتسميع</button>
+                <button class="btn btn-sm btn-outline" id="quranLoopBtn" onclick="toggleQuranAyahLoopPanel()">🔁 تكرار للحفظ</button>
+                <button class="btn btn-sm btn-outline" onclick="toggleQuranSepia()">📜 ورقي</button>
+                <select id="audioSpeedSelect" class="input" style="padding:6px 8px;min-width:85px;" onchange="document.getElementById('quranAudio').playbackRate=Number(this.value)">
+                  <option value="0.75">0.75x</option>
+                  <option value="1" selected>1x</option>
+                  <option value="1.25">1.25x</option>
+                  <option value="1.5">1.5x</option>
+                </select>
+                <select id="tafsirSelect" class="input" style="padding:6px 10px;min-width:140px;" onchange="reloadCurrentSurahTafsir()">
+                  <option value="ar.muyassar">التفسير الميسر</option>
+                  <option value="ar.jalalayn">تفسير الجلالين</option>
+                </select>
+                <button class="btn btn-sm btn-outline" onclick="closeSurahReader()">↩️ فهرس السور</button>
+              </div>
+            </div>
+            <audio id="quranAudio" controls style="width:100%;margin-bottom:8px;"></audio>
+            <!-- Ayah Range Audio Repeater for Memorization -->
+            <div id="quranLoopPanel" class="fed-box" style="display:none;margin-bottom:10px;padding:10px 12px;">
+              <strong style="color:var(--gold);font-size:0.86rem;display:block;margin-bottom:6px;">🔁 المحفّظ الصوتي (تكرار آيات محددة تلقائياً للحفظ):</strong>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                <label class="meta" style="font-size:0.78rem;">من آية:</label>
+                <input type="number" id="qLoopFrom" min="1" value="1" style="width:62px;padding:5px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);" />
+                <label class="meta" style="font-size:0.78rem;">إلى آية:</label>
+                <input type="number" id="qLoopTo" min="1" value="5" style="width:62px;padding:5px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);" />
+                <label class="meta" style="font-size:0.78rem;">تكرار كل آية:</label>
+                <select id="qLoopCount" style="padding:5px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);">
+                  <option value="2">2×</option>
+                  <option value="3" selected>3×</option>
+                  <option value="5">5×</option>
+                  <option value="7">7×</option>
+                  <option value="10">10×</option>
+                </select>
+                <button type="button" class="btn btn-gold btn-sm" id="qLoopStartBtn" onclick="startQuranAyahLoop()">▶️ ابدأ التكرار</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="stopQuranAyahLoop()">⏹️ إيقاف</button>
+              </div>
+              <div id="qLoopStatus" class="meta" style="font-size:0.78rem;margin-top:5px;"></div>
+            </div>
+            <p class="meta" style="margin-bottom:8px;">💡 اضغط على أي آية لحفظ موضع قراءتك وعرض تفسيرها وتصميم بطاقة مشاركة لها.</p>
+            <div id="surahAyahs"></div>
+          </div>
+          <div id="surahList" class="grid"></div>
+        </div>
+      </div>
+
+      <!-- 5. DEDICATED SPECIAL SURAH SCREEN (سورة الملك / سورة الكهف / سورة يس — فضلها + قراءتها بالمصحف + استماع) -->
+      <div id="qSub_special" class="quran-sub-panel" style="display:none;">
+        <div class="card" id="specialSurahBox" style="text-align:center;padding:22px 16px;"></div>
+      </div>
+
+      <!-- 6. DEDICATED KHATM DUA & SURAH VIRTUES SCREEN -->
+      <div id="qSub_virtues" class="quran-sub-panel" style="display:none;">
+        <div class="card" id="quranVirtuesBox"></div>
       </div>
     </section>
 
@@ -2670,7 +2897,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="layoutStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layoutStudioModal')">
     <div class="modal" style="max-width:590px;">
       <div class="modal-header">
-        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.0)</h3>
+        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.1)</h3>
         <button class="icon-btn" onclick="closeModal('layoutStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -2785,7 +3012,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والخلفيات (v9.2.0)</h3>
+        <h3>🎨 استوديو المظهر والخلفيات (v9.2.1)</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">
