@@ -3861,7 +3861,7 @@ switchAzkarSub('sabah');
 /* Footer developer channel & username preserved */
 
 
-/* ===== مكتبات الكتب المدمجة داخل منارة (عرض بطاقات احترافي مع أغلفة + قارئ PDF عالي الدقة) ===== */
+/* ===== مكتبات الكتب المدمجة داخل منارة v9.1.0 (أغلفة + بدائل PDF مضمونة + قارئ PDF عالي الدقة بـ CMap) ===== */
 window.EMBED_SITES = [
   { name: 'مكتبة التراث الشاملة', ico: '🏛️', url: 'https://shamela.ws/', search: 'https://shamela.ws/search?q={q}', host: 'shamela.ws', archQ: 'المكتبة الشاملة' },
   { name: 'خزانة الكتب المصوّرة (الوقفية)', ico: '📄', url: 'https://waqfeya.net/', search: 'https://waqfeya.net/search.php?q={q}', host: 'waqfeya.net', archQ: 'المكتبة الوقفية' },
@@ -4000,14 +4000,21 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
   body.innerHTML = '<div class="loader">⏳ جاري تحميل صفحات الـ PDF بدقة عالية داخل «منارة»...</div>';
   openModal('readerModal');
 
+  const pdfBaseOpts = {
+    cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+    cMapPacked: true,
+    standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/',
+    useSystemFonts: true
+  };
+
   try {
     await loadPdfJs();
     let pdf = null;
     if (preloadedBytes) {
-      pdf = await window.pdfjsLib.getDocument({ cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/', cMapPacked: true, standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/', useSystemFonts: true, data: preloadedBytes }).promise;
+      pdf = await window.pdfjsLib.getDocument({ ...pdfBaseOpts, data: preloadedBytes }).promise;
     } else {
       try {
-        pdf = await window.pdfjsLib.getDocument({ cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/', cMapPacked: true, standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/', useSystemFonts: true, url, rangeChunkSize: 65536, disableAutoFetch: true, disableStream: false }).promise;
+        pdf = await window.pdfjsLib.getDocument({ ...pdfBaseOpts, url, rangeChunkSize: 65536, disableAutoFetch: true, disableStream: false }).promise;
       } catch (streamErr) {
         let data;
         try {
@@ -4025,7 +4032,7 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
             for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
           } else data = new Uint8Array(r.data);
         }
-        pdf = await window.pdfjsLib.getDocument({ cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/', cMapPacked: true, standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/', useSystemFonts: true, data }).promise;
+        pdf = await window.pdfjsLib.getDocument({ ...pdfBaseOpts, data }).promise;
       }
     }
 

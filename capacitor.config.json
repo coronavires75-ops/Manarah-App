@@ -48,7 +48,13 @@
       "*.islamway.net",
       "*.alukah.net",
       "*.dorar.net",
-      "*.binbaz.org.sa"
+      "*.binbaz.org.sa",
+      "upload.wikimedia.org",
+      "commons.wikimedia.org",
+      "api.allorigins.win",
+      "api.codetabs.com",
+      "fonts.googleapis.com",
+      "fonts.gstatic.com"
     ]
   },
   "plugins": {

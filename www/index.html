@@ -643,7 +643,7 @@
     }
 
 
-    /* === V9.0.10 CRISP BOOK CARDS, COVERS & HD PDF VIEWER === */
+    /* === V9.1.0 CRISP BOOK CARDS, COVERS & HD PDF VIEWER === */
     .lib-cards-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -653,7 +653,7 @@
     .lib-card-rich {
       background: var(--card);
       border: 1.5px solid var(--border);
-      border-radius: 14px;
+      border-radius: var(--card-radius-css, 14px);
       padding: 11px;
       display: flex;
       gap: 11px;
@@ -687,7 +687,6 @@
       image-rendering: -webkit-optimize-contrast;
       box-shadow: 0 2px 10px rgba(0,0,0,0.12);
     }
-
 
     /* === MUSHAF TAJWEED & COMFORTABLE QURAN UI === */
     .mushaf-frame {
@@ -743,7 +742,7 @@
     [data-theme="dark"] .tj-silent { color: #64748B; }
     .card { border-radius: 18px; box-shadow: 0 4px 18px rgba(10,30,50,0.05); }
     .ayah-box { border-radius: 14px; margin-bottom: 6px; padding: 14px 12px; }
-  
+
     /* === MANARAH MEGA THEME, SHAPES, LIVE ANIMATED & WORLD WALLPAPER STUDIO === */
     :root {
       --hero-bg: linear-gradient(135deg, #092136 0%, #0E3454 55%, #154975 100%);
@@ -922,6 +921,7 @@
     .accent-quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
     .accent-dot-btn { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; transition: transform 0.14s; }
     .accent-dot-btn:active { transform: scale(0.9); }
+
   </style>
 </head>
 <body>
