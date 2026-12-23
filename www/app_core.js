@@ -3997,7 +3997,7 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
   document.getElementById('modalTitle').textContent = '📄 ' + (title || 'قارئ PDF — منارة');
   document.getElementById('modalToolbar').style.display = 'none';
   const body = document.getElementById('modalBody');
-  body.innerHTML = '<div class="loader">⏳ جاري تحميل صفحات الـ PDF بدقة عالية داخل «منارة»...</div>';
+  body.innerHTML = '<div class="loader">⏳ جاري تجهيز الكتاب بدقة فائقة (4K Ultra-HD)...</div>';
   openModal('readerModal');
 
   const pdfBaseOpts = {
@@ -4036,18 +4036,27 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
       }
     }
 
+    let pdfQualityMode = localStorage.getItem('manarah_pdf_quality') || '4k';
+    let pdfSharpEnhance = localStorage.getItem('manarah_pdf_sharp') !== '0';
+
     const volHtml = (Array.isArray(pdfVolumes) && pdfVolumes.length > 1)
       ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
            ${pdfVolumes.slice(0, 12).map((v, idx) => `<button type="button" class="chip ${v.url === url ? 'active' : ''}" onclick="openPdfReader('${escapeJs(v.url)}', '${escapeJs(title + ' — جزء ' + (idx + 1))}', null, '${escapeJs((cacheKey || '') + '_' + idx)}', null, '${escapeJs(archiveId || '')}')">📕 جزء ${idx + 1}${v.sizeMB ? ' (' + v.sizeMB + 'MB)' : ''}</button>`).join('')}
          </div>` : '';
 
     body.innerHTML = `
-      <div class="lib-nav-bar" style="position:sticky;top:0;z-index:5;margin-top:0;">
+      <div class="lib-nav-bar" style="position:sticky;top:0;z-index:5;margin-top:0;gap:5px;">
         <span class="badge">📖 ${pdf.numPages} صفحة${preloadedBytes ? ' • أوفلاين ✅' : ''}</span>
-        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm btn-outline" onclick="setPdfZoom(0.2)">🔍+</button>
-          <button type="button" class="btn btn-sm btn-outline" onclick="setPdfZoom(-0.2)">🔍-</button>
-          <input id="pdfJumpInp" type="number" min="1" max="${pdf.numPages}" placeholder="صفحة" style="width:66px;padding:5px 6px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:0.82rem;" onkeydown="if(event.key==='Enter') jumpToPdfPage()" />
+        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+          <select id="pdfQualitySel" style="padding:4px 6px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:0.78rem;font-weight:700;">
+            <option value="hd" ${pdfQualityMode === 'hd' ? 'selected' : ''}>HD (سريع)</option>
+            <option value="2k" ${pdfQualityMode === '2k' ? 'selected' : ''}>2K (عالي)</option>
+            <option value="4k" ${pdfQualityMode === '4k' ? 'selected' : ''}>4K ✨ (فائق)</option>
+          </select>
+          <button type="button" class="btn btn-sm ${pdfSharpEnhance ? 'btn-gold' : 'btn-outline'}" id="pdfSharpBtn" title="توضيح الحبر للكتب المصوّرة">✨ توضيح</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="setPdfZoom(0.25)">🔍+</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="setPdfZoom(-0.25)">🔍-</button>
+          <input id="pdfJumpInp" type="number" min="1" max="${pdf.numPages}" placeholder="صفحة" style="width:60px;padding:4px 6px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:0.8rem;" onkeydown="if(event.key==='Enter') jumpToPdfPage()" />
           <button type="button" class="btn btn-sm btn-outline" onclick="jumpToPdfPage()">انتقال</button>
           ${!preloadedBytes && url ? `<button type="button" class="btn btn-sm btn-gold" id="savePdfOfflineBtn">💾 أوفلاين</button>` : ''}
         </div>
@@ -4055,6 +4064,95 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
       ${volHtml}
       <div id="pdfPagesWrap" style="overflow-x:auto;"></div>
     `;
+
+    const wrap = document.getElementById('pdfPagesWrap');
+    const getTargetPixelWidth = () => {
+      const z = Math.max(1, pdfZoomMultiplier);
+      if (pdfQualityMode === '4k') return Math.min(2400, Math.round(2160 * Math.min(z, 1.2)));
+      if (pdfQualityMode === '2k') return Math.min(1800, Math.round(1440 * z));
+      return Math.min(1200, Math.round(960 * z));
+    };
+
+    const applySharpStyle = (cv) => {
+      if (!cv) return;
+      cv.style.filter = pdfSharpEnhance ? 'contrast(1.16) brightness(1.02)' : 'none';
+    };
+
+    const renderedMap = new Map();
+    const renderingSet = new Set();
+
+    async function renderPdfPageBox(box, force) {
+      const pageNum = +box.dataset.n;
+      const targetPx = getTargetPixelWidth();
+      if (!force && box.dataset.renderedPx && Number(box.dataset.renderedPx) >= targetPx) return;
+      if (renderingSet.has(pageNum)) return;
+      renderingSet.add(pageNum);
+      try {
+        const page = await pdf.getPage(pageNum);
+        const vp0 = page.getViewport({ scale: 1 });
+        const scaleByW = targetPx / vp0.width;
+        const scaleByH = 3400 / vp0.height;
+        const finalScale = Math.min(scaleByW, scaleByH);
+        const vp = page.getViewport({ scale: finalScale });
+
+        const cv = document.createElement('canvas');
+        cv.width = Math.floor(vp.width);
+        cv.height = Math.floor(vp.height);
+        cv.style.cssText = `width:${Math.round(100 * pdfZoomMultiplier)}%;display:block;border-radius:6px;background:#fff;`;
+        applySharpStyle(cv);
+
+        const ctx = cv.getContext('2d', { alpha: false });
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+
+        await page.render({ canvasContext: ctx, viewport: vp, intent: 'display' }).promise;
+        box.style.minHeight = '';
+        box.replaceChildren(cv);
+        box.dataset.renderedPx = String(targetPx);
+        renderedMap.set(pageNum, box);
+
+        if (renderedMap.size > 7) {
+          for (const [oldNum, oldBox] of renderedMap.entries()) {
+            if (Math.abs(oldNum - pageNum) > 4) {
+              const oldCv = oldBox.querySelector('canvas');
+              if (oldCv) { oldCv.width = 1; oldCv.height = 1; }
+              oldBox.style.minHeight = '440px';
+              oldBox.textContent = `صفحة ${oldNum} من ${pdf.numPages}...`;
+              delete oldBox.dataset.renderedPx;
+              renderedMap.delete(oldNum);
+              if (renderedMap.size <= 6) break;
+            }
+          }
+        }
+      } catch (e) {} finally {
+        renderingSet.delete(pageNum);
+      }
+    }
+
+    const rerenderVisiblePages = () => {
+      for (const box of renderedMap.values()) renderPdfPageBox(box, true);
+    };
+
+    const qSel = document.getElementById('pdfQualitySel');
+    if (qSel) {
+      qSel.onchange = () => {
+        pdfQualityMode = qSel.value;
+        localStorage.setItem('manarah_pdf_quality', pdfQualityMode);
+        rerenderVisiblePages();
+      };
+    }
+
+    const sharpBtn = document.getElementById('pdfSharpBtn');
+    if (sharpBtn) {
+      sharpBtn.onclick = () => {
+        pdfSharpEnhance = !pdfSharpEnhance;
+        localStorage.setItem('manarah_pdf_sharp', pdfSharpEnhance ? '1' : '0');
+        sharpBtn.className = pdfSharpEnhance ? 'btn btn-sm btn-gold' : 'btn btn-sm btn-outline';
+        document.querySelectorAll('#pdfPagesWrap canvas').forEach(applySharpStyle);
+      };
+    }
 
     const saveBtn = document.getElementById('savePdfOfflineBtn');
     if (saveBtn && url) {
@@ -4079,36 +4177,27 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
       }
     };
 
+    let zoomTimer = null;
     window.setPdfZoom = function(delta) {
-      pdfZoomMultiplier = Math.max(0.8, Math.min(2.2, pdfZoomMultiplier + delta));
-      document.querySelectorAll('#pdfPagesWrap canvas').forEach(cv => { cv.style.width = Math.round(100 * pdfZoomMultiplier) + '%'; });
+      pdfZoomMultiplier = Math.max(0.8, Math.min(2.5, pdfZoomMultiplier + delta));
+      document.querySelectorAll('#pdfPagesWrap canvas').forEach(cv => {
+        cv.style.width = Math.round(100 * pdfZoomMultiplier) + '%';
+      });
+      clearTimeout(zoomTimer);
+      zoomTimer = setTimeout(rerenderVisiblePages, 250);
     };
 
-    const wrap = document.getElementById('pdfPagesWrap');
-    const baseWidth = Math.min(body.clientWidth || 350, 900) - 8;
-    const hdPixelRatio = Math.min(Math.max(window.devicePixelRatio || 2.2, 2.4), 3);
-
-    const obs = new IntersectionObserver(es => es.forEach(async en => {
-      if (!en.isIntersecting) return;
-      const box = en.target; obs.unobserve(box);
-      try {
-        const page = await pdf.getPage(+box.dataset.n);
-        const vp0 = page.getViewport({ scale: 1 });
-        const vp = page.getViewport({ scale: (baseWidth / vp0.width) * hdPixelRatio });
-        const cv = document.createElement('canvas');
-        cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
-        cv.style.cssText = `width:${Math.round(100 * pdfZoomMultiplier)}%;display:block;border-radius:6px;background:#fff;`;
-        box.replaceChildren(cv);
-        await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-      } catch (e) {}
-    }), { root: null, rootMargin: '650px' });
+    const obs = new IntersectionObserver(es => es.forEach(en => {
+      if (en.isIntersecting) renderPdfPageBox(en.target, false);
+    }), { root: null, rootMargin: '550px' });
 
     for (let n = 1; n <= pdf.numPages; n++) {
       const box = document.createElement('div');
       box.dataset.n = n;
-      box.style.cssText = 'min-height:420px;margin:8px 0;background:#fff;border-radius:8px;display:grid;place-items:center;color:#777;font-size:0.85rem;';
+      box.style.cssText = 'min-height:440px;margin:8px 0;background:#fff;border-radius:8px;display:grid;place-items:center;color:#777;font-size:0.85rem;';
       box.textContent = `صفحة ${n} من ${pdf.numPages}...`;
-      wrap.append(box); obs.observe(box);
+      wrap.append(box);
+      obs.observe(box);
     }
   } catch (e) {
     if (archiveId) {
