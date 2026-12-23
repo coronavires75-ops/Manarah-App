@@ -6945,8 +6945,10 @@ window.loadVtTargetAyahs = async function() {
 
 window.resetVtSession = function() {
   stopVtMic();
+  clearTimeout(vtFinishTimer);
   vtCursor = 0;
   vtMistakes = [];
+  vtRewindPos = -1;
   vtProcessedFinalLen = 0;
   vtLastInterimKey = '';
   vtTargetWords.forEach(w => { w.status = 'pending'; w.spokenWrong = ''; });
@@ -7049,71 +7051,114 @@ function matchSingleTarget(spokenNorm, targetObj) {
   return isQuranWordMatch(spokenNorm, targetObj.norm) || (targetObj.altNorm && isQuranWordMatch(spokenNorm, targetObj.altNorm));
 }
 
-function processSpokenWordsIntoVt(rawText, isFinal) {
-  if (!vtTargetWords.length || vtCursor >= vtTargetWords.length) return;
-  if (Date.now() < vtSpeakingLockUntil) return;
+let vtRewindPos = -1;
+let vtFinishTimer = null;
+
+function getVtRewindWindowStart() {
+  if (vtCursor <= 0 || !vtTargetWords.length) return 0;
+  const curAyah = vtTargetWords[Math.min(vtCursor, vtTargetWords.length - 1)].ayahNum;
+  let startIdx = Math.max(0, vtCursor - 28);
+  for (let i = vtCursor - 1; i >= startIdx; i--) {
+    if (vtTargetWords[i].ayahNum < curAyah - 1) return i + 1;
+  }
+  return startIdx;
+}
+
+function findVtBacktrackMatch(spNorm, nextSpNorm) {
+  const winStart = getVtRewindWindowStart();
+  for (let i = winStart; i < vtCursor; i++) {
+    if (matchSingleTarget(spNorm, vtTargetWords[i])) {
+      const isAyahStart = (i === 0 || vtTargetWords[i - 1].ayahNum !== vtTargetWords[i].ayahNum);
+      const nextMatches = nextSpNorm && (i + 1 < vtTargetWords.length) && matchSingleTarget(nextSpNorm, vtTargetWords[i + 1]);
+      if (isAyahStart || nextMatches || (vtCursor - i <= 5)) return i;
+    }
+  }
+  return -1;
+}
+
+function scheduleVtSafeFinish() {
+  clearTimeout(vtFinishTimer);
+  vtFinishTimer = setTimeout(() => {
+    if (vtCursor >= vtTargetWords.length && vtTargetWords.length > 0) finishVtSession();
+  }, 1100);
+}
+
+function processSpokenTokensIntoVt(spokenTokens, isFinal) {
+  if (!vtTargetWords.length || vtCursor >= vtTargetWords.length || !spokenTokens.length) return 0;
+  if (Date.now() < vtSpeakingLockUntil) return 0;
   vtTouchActivity();
-  const spokenTokens = String(rawText || '').trim().split(/\s+/).filter(Boolean);
-  if (!spokenTokens.length) return;
 
   const autoPrompt = document.getElementById('vtAutoPromptChk') ? document.getElementById('vtAutoPromptChk').checked : true;
   let changed = false;
+  let consumed = 0;
 
   for (let ti = 0; ti < spokenTokens.length && vtCursor < vtTargetWords.length; ti++) {
     const rawTok = spokenTokens[ti];
     const spNorm = normalizeQuranForSpeech(rawTok);
-    if (!spNorm) continue;
+    const nextSpNorm = (ti + 1 < spokenTokens.length) ? normalizeQuranForSpeech(spokenTokens[ti + 1]) : '';
+    if (!spNorm) { consumed = ti + 1; continue; }
 
-    // 1) Exact / fuzzy match at current cursor
+    // 1) Active Ayah-Restart Rewind Tracking (user repeating ayah from beginning to remember)
+    if (vtRewindPos >= 0 && vtRewindPos < vtCursor) {
+      if (matchSingleTarget(spNorm, vtTargetWords[vtRewindPos])) {
+        vtRewindPos++;
+        if (vtRewindPos >= vtCursor) vtRewindPos = -1;
+        consumed = ti + 1;
+        if (typeof updateVtSilenceBadge === 'function') updateVtSilenceBadge();
+        continue;
+      } else if (matchSingleTarget(spNorm, vtTargetWords[vtCursor])) {
+        vtRewindPos = -1;
+      } else if (vtRewindPos + 1 < vtCursor && matchSingleTarget(spNorm, vtTargetWords[vtRewindPos + 1])) {
+        vtRewindPos += 2;
+        if (vtRewindPos >= vtCursor) vtRewindPos = -1;
+        consumed = ti + 1;
+        if (typeof updateVtSilenceBadge === 'function') updateVtSilenceBadge();
+        continue;
+      } else {
+        vtRewindPos = -1;
+      }
+    }
+
+    // 2) Exact / fuzzy match at current cursor
     if (matchSingleTarget(spNorm, vtTargetWords[vtCursor])) {
       vtTargetWords[vtCursor].status = 'correct';
-      vtCursor++;
-      changed = true;
+      vtCursor++; vtLastAutoHintCursor = -1; vtRewindPos = -1;
+      consumed = ti + 1; changed = true; continue;
+    }
+
+    // 3) Compound word match
+    if (vtCursor + 1 < vtTargetWords.length && isQuranWordMatch(spNorm, vtTargetWords[vtCursor].norm + vtTargetWords[vtCursor + 1].norm)) {
+      vtTargetWords[vtCursor].status = 'correct'; vtTargetWords[vtCursor + 1].status = 'correct';
+      vtCursor += 2; vtLastAutoHintCursor = -1; vtRewindPos = -1;
+      consumed = ti + 1; changed = true; continue;
+    }
+    if (nextSpNorm && matchSingleTarget(spNorm + nextSpNorm, vtTargetWords[vtCursor])) {
+      vtTargetWords[vtCursor].status = 'correct';
+      vtCursor++; ti++; vtLastAutoHintCursor = -1; vtRewindPos = -1;
+      consumed = ti + 1; changed = true; continue;
+    }
+
+    // 4) Detect user restarting the current/previous ayah from the beginning
+    const backIdx = findVtBacktrackMatch(spNorm, nextSpNorm);
+    if (backIdx >= 0) {
+      vtRewindPos = (backIdx + 1 < vtCursor) ? (backIdx + 1) : -1;
+      consumed = ti + 1;
+      if (typeof updateVtSilenceBadge === 'function') updateVtSilenceBadge();
       continue;
     }
 
-    // 2) Compound word match (e.g., STT split or merged two short words like "يا ايها" vs "يايها")
-    if (vtCursor + 1 < vtTargetWords.length) {
-      const mergedTarget = vtTargetWords[vtCursor].norm + vtTargetWords[vtCursor + 1].norm;
-      if (isQuranWordMatch(spNorm, mergedTarget)) {
-        vtTargetWords[vtCursor].status = 'correct';
-        vtTargetWords[vtCursor + 1].status = 'correct';
-        vtCursor += 2;
-        changed = true;
-        continue;
-      }
-    }
-    if (ti + 1 < spokenTokens.length) {
-      const mergedSpoken = spNorm + normalizeQuranForSpeech(spokenTokens[ti + 1]);
-      if (matchSingleTarget(mergedSpoken, vtTargetWords[vtCursor])) {
-        vtTargetWords[vtCursor].status = 'correct';
-        vtCursor++;
-        ti++;
-        changed = true;
-        continue;
-      }
-    }
+    // On unstable interim results, never jump ahead or mark mistakes
+    if (!isFinal) break;
 
-    // 3) Ignore harmless self-correction repetition of the previous 1-2 words
-    if ((vtCursor >= 1 && matchSingleTarget(spNorm, vtTargetWords[vtCursor - 1])) ||
-        (vtCursor >= 2 && matchSingleTarget(spNorm, vtTargetWords[vtCursor - 2]))) {
-      continue;
-    }
-
-    // 4) Lookahead 1..3 words to detect skipped/forgotten word(s)
+    // 5) Strict Final-Only Lookahead (max 2 skipped words, requires 2 consecutive matching words)
     let foundAhead = -1;
-    for (let k = 1; k <= 3 && vtCursor + k < vtTargetWords.length; k++) {
+    for (let k = 1; k <= 2 && vtCursor + k < vtTargetWords.length; k++) {
       if (matchSingleTarget(spNorm, vtTargetWords[vtCursor + k])) {
-        // Require either long word match or next spoken word also aligns
-        if (vtTargetWords[vtCursor + k].norm.length >= 3 ||
-            (ti + 1 < spokenTokens.length && vtCursor + k + 1 < vtTargetWords.length &&
-             matchSingleTarget(normalizeQuranForSpeech(spokenTokens[ti + 1]), vtTargetWords[vtCursor + k + 1]))) {
-          foundAhead = k;
-          break;
-        }
+        const hasPairConfirm = nextSpNorm && (vtCursor + k + 1 < vtTargetWords.length) && matchSingleTarget(nextSpNorm, vtTargetWords[vtCursor + k + 1]);
+        const isExactLastWord = (vtCursor + k === vtTargetWords.length - 1) && vtTargetWords[vtCursor + k].norm.length >= 4 && spNorm === vtTargetWords[vtCursor + k].norm;
+        if (hasPairConfirm || isExactLastWord) { foundAhead = k; break; }
       }
     }
-
     if (foundAhead > 0) {
       for (let m = 0; m < foundAhead; m++) {
         const missedW = vtTargetWords[vtCursor + m];
@@ -7121,14 +7166,15 @@ function processSpokenWordsIntoVt(rawText, isFinal) {
         vtMistakes.unshift({ type: 'missed', expected: missedW.display, ayahNum: missedW.ayahNum });
       }
       vtTargetWords[vtCursor + foundAhead].status = 'correct';
-      vtCursor += foundAhead + 1;
-      changed = true;
+      vtCursor += foundAhead + 1; vtLastAutoHintCursor = -1; vtRewindPos = -1;
+      consumed = ti + 1; changed = true;
       if (navigator.vibrate) navigator.vibrate(40);
       continue;
     }
 
-    // 5) Final transcript mismatch -> mark genuine mistake on current word and alert user!
-    if (isFinal && spNorm.length >= 3) {
+    // 6) Final transcript mismatch -> genuine error on current word
+    consumed = ti + 1;
+    if (spNorm.length >= 3) {
       const curW = vtTargetWords[vtCursor];
       if (curW.status !== 'wrong' || curW.spokenWrong !== rawTok) {
         curW.status = 'wrong';
@@ -7137,7 +7183,8 @@ function processSpokenWordsIntoVt(rawText, isFinal) {
         changed = true;
         if (navigator.vibrate) navigator.vibrate([55, 30, 55]);
         if (autoPrompt) {
-          vtSpeakingLockUntil = Date.now() + 2500; speakArabicPhrase('الصواب ' + curW.display, { rate: 0.9 }).finally(() => { vtSpeakingLockUntil = Date.now() + 450; vtTouchActivity(); });
+          vtSpeakingLockUntil = Date.now() + 2500;
+          speakArabicPhrase('الصواب ' + curW.display, { rate: 0.9 }).finally(() => { vtSpeakingLockUntil = Date.now() + 450; vtTouchActivity(); });
         }
       }
     }
@@ -7146,8 +7193,14 @@ function processSpokenWordsIntoVt(rawText, isFinal) {
   if (changed) {
     renderVtWordsCanvas();
     renderVtStatsAndMistakes();
-    if (vtCursor >= vtTargetWords.length) finishVtSession();
+    if (vtCursor >= vtTargetWords.length) scheduleVtSafeFinish();
   }
+  return consumed;
+}
+
+function processSpokenWordsIntoVt(rawText, isFinal) {
+  const toks = String(rawText || '').trim().split(/\s+/).filter(Boolean);
+  return processSpokenTokensIntoVt(toks, isFinal);
 }
 
 window.giveVtHint = function(isAuto) {
@@ -7269,6 +7322,7 @@ function updateVtSilenceBadge() {
   if (!vtIsListening || vtCursor >= vtTargetWords.length) { b.style.display = 'none'; return; }
   const lim = getVtSilenceLimitSec();
   b.style.display = 'inline-block';
+  if (vtRewindPos >= 0) { b.textContent = '🔁 بتعيد الآية للتثبيت — كمّل عادي...'; return; }
   if (lim === 0) { b.textContent = '🧘 وضع الصبر الكامل'; return; }
   if (Date.now() < vtSpeakingLockUntil) { b.textContent = '🔊 جاري التلقين...'; return; }
   const left = Math.max(0, lim - Math.floor((Date.now() - vtLastActivityMs) / 1000));
@@ -7425,7 +7479,8 @@ window.openLiveChromeTasmee = function() {
   const gold = (cs.getPropertyValue('--gold') || '#C89B3C').trim();
 
   const silenceSec = getVtSilenceLimitSec();
-  const url = `https://coronavires75-ops.github.io/Manarah-App/tasmee.html?surah=${sNum}&from=${from}&to=${to}&silence=${silenceSec}&lang=${encodeURIComponent(lang)}&hide=${hide}&prompt=${prompt}&dark=${isDark}&primary=${encodeURIComponent(primary)}&gold=${encodeURIComponent(gold)}`;
+  const tasmeeBase = (window.MANARAH_TASMEE_HOST || 'https://coronavires75-ops.github.io/Manarah-App/').replace(/\/+$/, '') + '/';
+  const url = `${tasmeeBase}tasmee.html?surah=${sNum}&from=${from}&to=${to}&silence=${silenceSec}&lang=${encodeURIComponent(lang)}&hide=${hide}&prompt=${prompt}&dark=${isDark}&primary=${encodeURIComponent(primary)}&gold=${encodeURIComponent(gold)}`;
   const cap = window.Capacitor;
   if (cap && cap.Plugins && cap.Plugins.Browser) {
     cap.Plugins.Browser.open({ url, toolbarColor: primary.startsWith('#') ? primary : '#0E3454' });
@@ -7468,7 +7523,7 @@ window.toggleVtMic = async function() {
 
   const startRecognizer = () => {
     try {
-      let processedFinalIdx = -1;
+      const consumedMap = {};
       vtRecognition = new SR();
       vtRecognition.lang = (document.getElementById('vtLangSel') && document.getElementById('vtLangSel').value) || 'ar-SA';
       vtRecognition.continuous = true;
@@ -7484,40 +7539,35 @@ window.toggleVtMic = async function() {
       };
 
       vtRecognition.onresult = ev => {
-        let latestFinal = '', latestInterim = '';
+        if (Date.now() < vtSpeakingLockUntil) return;
+        vtTouchActivity();
+        let latestHeard = '';
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
           const res = ev.results[i];
-          const txt = (res[0] && res[0].transcript) || '';
-          if (res.isFinal) {
-            if (i <= processedFinalIdx) continue;
-            processedFinalIdx = i;
-            let bestAlt = txt;
-            if (vtCursor < vtTargetWords.length && res.length > 1) {
-              const curNorm = vtTargetWords[vtCursor].norm;
-              for (let a = 0; a < res.length; a++) {
-                const altTxt = (res[a] && res[a].transcript) || '';
-                const firstTok = normalizeQuranForSpeech(altTxt.trim().split(/\s+/)[0] || '');
-                if (firstTok && isQuranWordMatch(firstTok, curNorm)) { bestAlt = altTxt; break; }
-              }
+          let bestTxt = (res[0] && res[0].transcript) || '';
+          if (res.isFinal && vtCursor < vtTargetWords.length && res.length > 1) {
+            const curNorm = vtTargetWords[vtCursor].norm;
+            for (let a = 0; a < res.length; a++) {
+              const altTxt = (res[a] && res[a].transcript) || '';
+              const firstTok = normalizeQuranForSpeech(altTxt.trim().split(/\s+/)[0] || '');
+              if (firstTok && isQuranWordMatch(firstTok, curNorm)) { bestTxt = altTxt; break; }
             }
-            latestFinal += ' ' + bestAlt;
+          }
+          latestHeard = bestTxt.trim();
+          const allToks = bestTxt.trim().split(/\s+/).filter(Boolean);
+          const prevConsumed = consumedMap[i] || 0;
+          if (allToks.length <= prevConsumed) continue;
+          const newSlice = allToks.slice(prevConsumed);
+          if (res.isFinal) {
+            consumedMap[i] = allToks.length;
+            processSpokenTokensIntoVt(newSlice, true);
           } else {
-            latestInterim += ' ' + txt;
+            const used = processSpokenTokensIntoVt(newSlice, false);
+            consumedMap[i] = prevConsumed + used;
           }
         }
         const hl = document.getElementById('vtHeardLine');
-        const dispHeard = (latestFinal || latestInterim).trim();
-        if (hl && dispHeard) {
-          hl.style.display = 'block';
-          hl.textContent = '🎙️ ما سمعه التطبيق: ' + dispHeard;
-        }
-        if (latestFinal.trim()) {
-          vtLastInterimKey = '';
-          processSpokenWordsIntoVt(latestFinal.trim(), true);
-        } else if (latestInterim.trim() && latestInterim.trim() !== vtLastInterimKey) {
-          vtLastInterimKey = latestInterim.trim();
-          processSpokenWordsIntoVt(latestInterim.trim(), false);
-        }
+        if (hl && latestHeard) { hl.style.display = 'block'; hl.textContent = '🎙️ ما سمعه التطبيق: ' + latestHeard; }
       };
 
       vtRecognition.onerror = ev => {

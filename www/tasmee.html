@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>المُسمِّع الصوتي الذكي — منارة</title>
+  <title>منارة — المُسمِّع الصوتي الذكي</title>
+  <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -132,9 +133,9 @@
   <header class="hdr">
     <div>
       <h1>🎤 المُسمِّع الصوتي الذكي — منارة</h1>
-      <small>السورة كاملة + تلقين صبور بعد مدة السكوت التي تحددها</small>
+      <small>يدعم إعادة الآية من أولها + صبر وتلقين بعد مدة السكوت</small>
     </div>
-    <span class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">v9.1.9</span>
+    <span class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">منارة v9.2</span>
   </header>
 
   <main class="wrap">
@@ -198,7 +199,7 @@
         <button type="button" class="btn btn-outline" onclick="skipWord()">⏭️ تخطّي</button>
         <button type="button" class="btn btn-outline" onclick="resetSession()">🔄 إعادة</button>
       </div>
-      <div id="micStatus" class="status">اضغط «ابدأ التسميع بصوتك» وخذ وقتك في التذكّر — التطبيق يصبر عليك ويلقّنك فقط بعد مدة السكوت المحددة.</div>
+      <div id="micStatus" class="status">اضغط «ابدأ التسميع بصوتك» — يمكنك إعادة أي آية من أولها للتذكّر بدون احتسابها خطأ.</div>
       <div id="heardLine" class="heard"></div>
     </div>
 
@@ -235,25 +236,22 @@
     document.getElementById('fromInp').max = String(maxInit);
     document.getElementById('toInp').max = String(maxInit);
     document.getElementById('fromInp').value = String(Math.max(1, Number(qp.get('from')) || 1));
-    // Default to FULL SURAH unless a specific 'to' was passed!
     document.getElementById('toInp').value = String(Math.min(maxInit, Math.max(1, Number(qp.get('to')) || maxInit)));
 
     let targetWords = [], cursor = 0, mistakes = [], isListening = false, recog = null;
     let silenceTickId = null, lastVoiceActivityMs = 0, speakingPromptLockUntil = 0;
     let lastAutoHintedCursor = -1;
+    let rewindPos = -1; // Tracks harmless restarting of current/previous ayah!
+    let finishConfirmTimer = null;
     const cache = {};
 
-    function getSilenceLimitSec() {
-      return Math.max(0, Number(document.getElementById('silenceSel').value) || 0);
-    }
+    function getSilenceLimitSec() { return Math.max(0, Number(document.getElementById('silenceSel').value) || 0); }
     function onSilenceChange() {
       localStorage.setItem('manarah_vt_silence_sec', String(getSilenceLimitSec()));
       touchVoiceActivity();
       updateSilenceCountdownUI();
     }
-    function touchVoiceActivity() {
-      lastVoiceActivityMs = Date.now();
-    }
+    function touchVoiceActivity() { lastVoiceActivityMs = Date.now(); }
     function stopSilenceWatcher() {
       if (silenceTickId) { clearInterval(silenceTickId); silenceTickId = null; }
       const b = document.getElementById('bSilence');
@@ -265,14 +263,12 @@
       const limit = getSilenceLimitSec();
       if (!isListening || cursor >= targetWords.length) { b.style.display = 'none'; return; }
       b.style.display = 'inline-block';
-      if (limit === 0) {
-        b.textContent = '🧘 وضع الصبر الكامل (بدون تلقين تلقائي)';
+      if (rewindPos >= 0) {
+        b.textContent = '🔁 بتعيد الآية للتثبيت — كمّل عادي...';
         return;
       }
-      if (Date.now() < speakingPromptLockUntil) {
-        b.textContent = '🔊 جاري التلقين...';
-        return;
-      }
+      if (limit === 0) { b.textContent = '🧘 وضع الصبر الكامل'; return; }
+      if (Date.now() < speakingPromptLockUntil) { b.textContent = '🔊 جاري التلقين...'; return; }
       const elapsed = Math.floor((Date.now() - lastVoiceActivityMs) / 1000);
       const left = Math.max(0, limit - elapsed);
       b.textContent = left > 0 ? `⏳ منتظر تذكّرك • تلقين بعد ${left}ث` : '💡 جاري التلقين...';
@@ -287,20 +283,13 @@
         updateSilenceCountdownUI();
         if (limit <= 0) return;
         if (Date.now() < speakingPromptLockUntil) { touchVoiceActivity(); return; }
-        const elapsedSec = (Date.now() - lastVoiceActivityMs) / 1000;
-        if (elapsedSec >= limit) {
+        if ((Date.now() - lastVoiceActivityMs) / 1000 >= limit) {
           touchVoiceActivity();
-          if (lastAutoHintedCursor === cursor) {
-            // User already received hint for this word and stayed silent again -> gently reveal next word too!
-            if (cursor + 1 < targetWords.length && targetWords[cursor + 1].status === 'pending') {
-              targetWords[cursor + 1].status = 'hint';
-              renderWords();
-              if (document.getElementById('promptChk').checked) {
-                speakAr(targetWords[cursor].display + ' ' + targetWords[cursor + 1].display);
-              }
-            } else {
-              giveHint(true);
-            }
+          rewindPos = -1;
+          if (lastAutoHintedCursor === cursor && cursor + 1 < targetWords.length && targetWords[cursor + 1].status === 'pending') {
+            targetWords[cursor + 1].status = 'hint';
+            renderWords();
+            if (document.getElementById('promptChk').checked) speakAr(targetWords[cursor].display + ' ' + targetWords[cursor + 1].display);
           } else {
             lastAutoHintedCursor = cursor;
             giveHint(true);
@@ -358,7 +347,31 @@
     }
 
     function matchObj(sp, obj) {
-      return wordMatch(sp, obj.norm) || (obj.alt && wordMatch(sp, obj.alt));
+      return obj && (wordMatch(sp, obj.norm) || (obj.alt && wordMatch(sp, obj.alt)));
+    }
+
+    // Find start index of current or previous ayah before cursor (up to 28 words back) for smooth Ayah-Restart support
+    function getRewindWindowStart() {
+      if (cursor <= 0 || !targetWords.length) return 0;
+      const curAyah = targetWords[Math.min(cursor, targetWords.length - 1)].ayahNum;
+      let startIdx = Math.max(0, cursor - 28);
+      for (let i = cursor - 1; i >= startIdx; i--) {
+        if (targetWords[i].ayahNum < curAyah - 1) return i + 1;
+      }
+      return startIdx;
+    }
+
+    function findBacktrackMatch(sp, nextSp) {
+      const winStart = getRewindWindowStart();
+      // Prefer matching the exact beginning of an ayah or a 2-word match in the rewind window
+      for (let i = winStart; i < cursor; i++) {
+        if (matchObj(sp, targetWords[i])) {
+          const isAyahStart = (i === 0 || targetWords[i - 1].ayahNum !== targetWords[i].ayahNum);
+          const nextMatches = nextSp && (i + 1 < targetWords.length) && matchObj(nextSp, targetWords[i + 1]);
+          if (isAyahStart || nextMatches || (cursor - i <= 5)) return i;
+        }
+      }
+      return -1;
     }
 
     function setFullSurah() {
@@ -375,7 +388,6 @@
       document.getElementById('fromInp').max = String(maxA);
       document.getElementById('toInp').max = String(maxA);
       document.getElementById('fromInp').value = '1';
-      // Load FULL SURAH by default!
       document.getElementById('toInp').value = String(maxA);
       loadTarget();
     }
@@ -417,7 +429,8 @@
 
     function resetSession() {
       stopMic();
-      cursor = 0; mistakes = []; lastAutoHintedCursor = -1;
+      clearTimeout(finishConfirmTimer);
+      cursor = 0; mistakes = []; lastAutoHintedCursor = -1; rewindPos = -1;
       targetWords.forEach(w => { w.status = 'pending'; w.wrongTxt = ''; });
       document.getElementById('doneBox').style.display = 'none';
       document.getElementById('heardLine').style.display = 'none';
@@ -472,6 +485,13 @@
       }
     }
 
+    function scheduleSafeFinish() {
+      clearTimeout(finishConfirmTimer);
+      finishConfirmTimer = setTimeout(() => {
+        if (cursor >= targetWords.length && targetWords.length > 0) finishSession();
+      }, 1100);
+    }
+
     function finishSession() {
       stopMic();
       const ok = targetWords.filter(w => w.status === 'correct').length;
@@ -486,37 +506,82 @@
       speakAr(`أحسنت، أنهيت التسميع بدقة ${acc} في المائة`);
     }
 
-    function feedSpoken(raw, isFinal) {
-      if (!targetWords.length || cursor >= targetWords.length) return;
-      if (Date.now() < speakingPromptLockUntil) return; // Ignore phone's own TTS echo!
+    // Returns how many tokens from `toks` were cleanly consumed so interim NEVER re-feeds matched words!
+    function feedTokens(toks, isFinal) {
+      if (!targetWords.length || cursor >= targetWords.length || !toks.length) return 0;
+      if (Date.now() < speakingPromptLockUntil) return 0;
       touchVoiceActivity();
 
-      const toks = String(raw || '').trim().split(/\s+/).filter(Boolean);
       const autoP = document.getElementById('promptChk').checked;
       let changed = false;
+      let consumed = 0;
 
       for (let ti = 0; ti < toks.length && cursor < targetWords.length; ti++) {
         const rawTok = toks[ti];
         const sp = normQ(rawTok);
-        if (!sp) continue;
+        const nextSp = (ti + 1 < toks.length) ? normQ(toks[ti + 1]) : '';
+        if (!sp) { consumed = ti + 1; continue; }
 
+        // 1) Active Ayah-Restart Rewind Tracking: user is repeating earlier words of the ayah to build flow!
+        if (rewindPos >= 0 && rewindPos < cursor) {
+          if (matchObj(sp, targetWords[rewindPos])) {
+            rewindPos++;
+            if (rewindPos >= cursor) rewindPos = -1;
+            consumed = ti + 1;
+            updateSilenceCountdownUI();
+            continue;
+          } else if (matchObj(sp, targetWords[cursor])) {
+            // User jumped back cleanly to current cursor
+            rewindPos = -1;
+          } else if (rewindPos + 1 < cursor && matchObj(sp, targetWords[rewindPos + 1])) {
+            rewindPos += 2;
+            if (rewindPos >= cursor) rewindPos = -1;
+            consumed = ti + 1;
+            updateSilenceCountdownUI();
+            continue;
+          } else {
+            rewindPos = -1;
+          }
+        }
+
+        // 2) Exact / fuzzy match at current cursor (always allowed on both interim & final!)
         if (matchObj(sp, targetWords[cursor])) {
-          targetWords[cursor].status = 'correct'; cursor++; lastAutoHintedCursor = -1; changed = true; continue;
+          targetWords[cursor].status = 'correct';
+          cursor++; lastAutoHintedCursor = -1; rewindPos = -1;
+          consumed = ti + 1; changed = true; continue;
         }
-        if (cursor + 1 < targetWords.length && wordMatch(sp, targetWords[cursor].norm + targetWords[cursor + 1].norm)) {
-          targetWords[cursor].status = 'correct'; targetWords[cursor + 1].status = 'correct'; cursor += 2; lastAutoHintedCursor = -1; changed = true; continue;
-        }
-        if (ti + 1 < toks.length && matchObj(sp + normQ(toks[ti + 1]), targetWords[cursor])) {
-          targetWords[cursor].status = 'correct'; cursor++; ti++; lastAutoHintedCursor = -1; changed = true; continue;
-        }
-        if ((cursor >= 1 && matchObj(sp, targetWords[cursor - 1])) || (cursor >= 2 && matchObj(sp, targetWords[cursor - 2]))) continue;
 
+        // 3) Compound match (STT merged or split 2 words)
+        if (cursor + 1 < targetWords.length && wordMatch(sp, targetWords[cursor].norm + targetWords[cursor + 1].norm)) {
+          targetWords[cursor].status = 'correct'; targetWords[cursor + 1].status = 'correct';
+          cursor += 2; lastAutoHintedCursor = -1; rewindPos = -1;
+          consumed = ti + 1; changed = true; continue;
+        }
+        if (nextSp && matchObj(sp + nextSp, targetWords[cursor])) {
+          targetWords[cursor].status = 'correct';
+          cursor++; ti++; lastAutoHintedCursor = -1; rewindPos = -1;
+          consumed = ti + 1; changed = true; continue;
+        }
+
+        // 4) Detect user restarting the current/previous ayah from the beginning (ZERO penalty, ZERO jump!)
+        const backIdx = findBacktrackMatch(sp, nextSp);
+        if (backIdx >= 0) {
+          rewindPos = (backIdx + 1 < cursor) ? (backIdx + 1) : -1;
+          consumed = ti + 1;
+          updateSilenceCountdownUI();
+          continue;
+        }
+
+        // IMPORTANT: On unstable interim results, STOP here! Never jump ahead or flag errors before final!
+        if (!isFinal) break;
+
+        // 5) Strict Final-Only Lookahead (max 2 skipped words, MUST confirm with 2 consecutive words or exact final word!)
         let ahead = -1;
-        for (let k = 1; k <= 3 && cursor + k < targetWords.length; k++) {
+        for (let k = 1; k <= 2 && cursor + k < targetWords.length; k++) {
           if (matchObj(sp, targetWords[cursor + k])) {
-            if (targetWords[cursor + k].norm.length >= 3 || (ti + 1 < toks.length && cursor + k + 1 < targetWords.length && matchObj(normQ(toks[ti + 1]), targetWords[cursor + k + 1]))) {
-              ahead = k; break;
-            }
+            const hasPairConfirm = nextSp && (cursor + k + 1 < targetWords.length) && matchObj(nextSp, targetWords[cursor + k + 1]);
+            const isExactLastWord = (cursor + k === targetWords.length - 1) && targetWords[cursor + k].norm.length >= 4 && sp === targetWords[cursor + k].norm;
+            if (hasPairConfirm || isExactLastWord) { ahead = k; break; }
           }
         }
         if (ahead > 0) {
@@ -526,12 +591,15 @@
             mistakes.unshift({ type: 'missed', expected: mw.display, ayahNum: mw.ayahNum });
           }
           targetWords[cursor + ahead].status = 'correct';
-          cursor += ahead + 1; lastAutoHintedCursor = -1; changed = true;
+          cursor += ahead + 1; lastAutoHintedCursor = -1; rewindPos = -1;
+          consumed = ti + 1; changed = true;
           if (navigator.vibrate) navigator.vibrate(40);
           continue;
         }
-        // Only mark wrong on real clear words (length >= 3) on final transcript — patient with hesitation!
-        if (isFinal && sp.length >= 3) {
+
+        // 6) Genuine mistake on final transcript (only for substantive words >= 3 chars)
+        consumed = ti + 1;
+        if (sp.length >= 3) {
           const cw = targetWords[cursor];
           if (cw.status !== 'wrong' || cw.wrongTxt !== rawTok) {
             cw.status = 'wrong'; cw.wrongTxt = rawTok;
@@ -542,10 +610,12 @@
           }
         }
       }
+
       if (changed) {
         renderWords(); renderStats();
-        if (cursor >= targetWords.length) finishSession();
+        if (cursor >= targetWords.length) scheduleSafeFinish();
       }
+      return consumed;
     }
 
     function giveHint(isAuto) {
@@ -553,9 +623,7 @@
       targetWords[cursor].status = 'hint';
       renderWords();
       touchVoiceActivity();
-      if (!isAuto || document.getElementById('promptChk').checked) {
-        speakAr(targetWords[cursor].display);
-      }
+      if (!isAuto || document.getElementById('promptChk').checked) speakAr(targetWords[cursor].display);
     }
     function skipWord() {
       if (cursor >= targetWords.length) return;
@@ -563,9 +631,9 @@
       if (cw.status === 'pending' || cw.status === 'hint') {
         cw.status = 'missed'; mistakes.unshift({ type: 'missed', expected: cw.display, ayahNum: cw.ayahNum });
       }
-      cursor++; lastAutoHintedCursor = -1; touchVoiceActivity();
+      cursor++; lastAutoHintedCursor = -1; rewindPos = -1; touchVoiceActivity();
       renderWords(); renderStats();
-      if (cursor >= targetWords.length) finishSession();
+      if (cursor >= targetWords.length) scheduleSafeFinish();
     }
 
     function stopMic() {
@@ -597,8 +665,8 @@
       const startLoop = () => {
         if (!isListening) return;
         try {
-          let processedFinalIdx = -1;
-          let lastInterim = '';
+          // Track consumed token count per speech result index so NO word is ever fed twice!
+          const consumedMap = {};
           recog = new SR();
           recog.lang = document.getElementById('langSel').value || 'ar-SA';
           recog.continuous = true;
@@ -608,36 +676,38 @@
           recog.onstart = () => {
             const b = document.getElementById('micBtn');
             b.classList.add('btn-live'); b.textContent = '⏹️ إيقاف (أستمع بصبر الآن)';
-            document.getElementById('micStatus').textContent = '🔴 أستمع لتلاوتك بصبر... خذ وقتك في التذكّر بين الآيات.';
+            document.getElementById('micStatus').textContent = '🔴 أستمع لتلاوتك بصبر... يمكنك إعادة أي آية من أولها بحرية.';
           };
           recog.onspeechstart = () => { touchVoiceActivity(); };
           recog.onresult = ev => {
             if (Date.now() < speakingPromptLockUntil) return;
             touchVoiceActivity();
-            let fin = '', intr = '';
+            let latestHeard = '';
             for (let i = ev.resultIndex; i < ev.results.length; i++) {
               const r = ev.results[i];
-              const txt = (r[0] && r[0].transcript) || '';
-              if (r.isFinal) {
-                if (i <= processedFinalIdx) continue;
-                processedFinalIdx = i;
-                let best = txt;
-                if (cursor < targetWords.length && r.length > 1) {
-                  for (let a = 0; a < r.length; a++) {
-                    const at = (r[a] && r[a].transcript) || '';
-                    if (matchObj(normQ(at.trim().split(/\s+/)[0] || ''), targetWords[cursor])) { best = at; break; }
-                  }
+              let bestTxt = (r[0] && r[0].transcript) || '';
+              if (r.isFinal && cursor < targetWords.length && r.length > 1) {
+                for (let a = 0; a < r.length; a++) {
+                  const at = (r[a] && r[a].transcript) || '';
+                  const firstTok = normQ(at.trim().split(/\s+/)[0] || '');
+                  if (firstTok && matchObj(firstTok, targetWords[cursor])) { bestTxt = at; break; }
                 }
-                fin += ' ' + best;
+              }
+              latestHeard = bestTxt.trim();
+              const allToks = bestTxt.trim().split(/\s+/).filter(Boolean);
+              const prevConsumed = consumedMap[i] || 0;
+              if (allToks.length <= prevConsumed) continue;
+              const newSlice = allToks.slice(prevConsumed);
+              if (r.isFinal) {
+                consumedMap[i] = allToks.length;
+                feedTokens(newSlice, true);
               } else {
-                intr += ' ' + txt;
+                const used = feedTokens(newSlice, false);
+                consumedMap[i] = prevConsumed + used;
               }
             }
             const hl = document.getElementById('heardLine');
-            const disp = (fin || intr).trim();
-            if (disp) { hl.style.display = 'block'; hl.textContent = '🎙️ ما سمعه التطبيق: ' + disp; }
-            if (fin.trim()) { lastInterim = ''; feedSpoken(fin.trim(), true); }
-            else if (intr.trim() && intr.trim() !== lastInterim) { lastInterim = intr.trim(); feedSpoken(intr.trim(), false); }
+            if (latestHeard) { hl.style.display = 'block'; hl.textContent = '🎙️ ما سمعه التطبيق: ' + latestHeard; }
           };
           recog.onerror = ev => {
             const err = ev && ev.error;
@@ -645,15 +715,10 @@
               stopMic();
               document.getElementById('micStatus').textContent = '⚠️ اضغط «السماح» للميكروفون عند ظهور نافذة Chrome ثم أعد المحاولة.';
             }
-            // Note: ignore 'no-speech' errors so Chrome stays patient while user thinks!
           };
           recog.onend = () => {
-            // Silently restart recognition so silence while thinking NEVER shuts off the session!
-            if (isListening && cursor < targetWords.length) {
-              setTimeout(() => { if (isListening) startLoop(); }, 220);
-            } else {
-              stopMic();
-            }
+            if (isListening && cursor < targetWords.length) setTimeout(() => { if (isListening) startLoop(); }, 220);
+            else if (cursor < targetWords.length) stopMic();
           };
           recog.start();
         } catch (e) {
