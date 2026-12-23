@@ -56,7 +56,12 @@
       "fonts.googleapis.com",
       "fonts.gstatic.com",
       "images.unsplash.com",
-      "unsplash.com"
+      "unsplash.com",
+      "unpkg.com",
+      "server.arcgisonline.com",
+      "tile.openstreetmap.org",
+      "*.tile.openstreetmap.org",
+      "nominatim.openstreetmap.org"
     ]
   },
   "plugins": {
