@@ -4420,6 +4420,38 @@ let activeWpCatFilter = 'all';
 let cachedUserWallpaperDataUrl = '';
 let liveWpRafId = null;
 
+
+function ensureManarahFontsLoaded() {
+  if (document.getElementById('manarahExtraFontsLink')) return;
+  const lnk = document.createElement('link');
+  lnk.id = 'manarahExtraFontsLink';
+  lnk.rel = 'stylesheet';
+  lnk.href = 'https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;700&family=Almarai:wght@400;700;800&family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Rubik:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap';
+  document.head.appendChild(lnk);
+}
+
+function ensureWallpaperLayers() {
+  let wpLayer = document.getElementById('manarahWallpaperLayer');
+  let liveCv = document.getElementById('manarahLiveWpCanvas');
+  let overlay = document.getElementById('manarahWallpaperOverlay');
+  if (!wpLayer) {
+    wpLayer = document.createElement('div');
+    wpLayer.id = 'manarahWallpaperLayer';
+    document.body.prepend(wpLayer);
+  }
+  if (!liveCv) {
+    liveCv = document.createElement('canvas');
+    liveCv.id = 'manarahLiveWpCanvas';
+    wpLayer.after(liveCv);
+  }
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'manarahWallpaperOverlay';
+    liveCv.after(overlay);
+  }
+  return { wpLayer, liveCv, overlay };
+}
+
 function openWpDb() {
   return new Promise((res, rej) => {
     if (!window.indexedDB) return rej(new Error('no_idb'));
@@ -4465,13 +4497,13 @@ function stopLiveWallpaper() {
 function startLiveWallpaper(liveId) {
   stopLiveWallpaper();
   const cfg = MANARAH_LIVE_WALLPAPERS.find(x => x.id === liveId);
-  const cv = document.getElementById('manarahLiveWpCanvas');
+  const { liveCv: cv } = ensureWallpaperLayers();
   if (!cfg || !cv) return;
   document.body.classList.add('has-live-wp');
   cv.style.background = cfg.bg;
 
   const ctx = cv.getContext('2d');
-  const resize = () => { cv.width = window.innerWidth; cv.height = window.innerHeight; };
+  const resize = () => { cv.width = window.innerWidth || 360; cv.height = window.innerHeight || 740; };
   resize();
   window.onresize = resize;
 
@@ -4568,6 +4600,8 @@ function saveManarahDesign(cfg) {
 }
 
 window.applyManarahDesign = function(cfg) {
+  ensureManarahFontsLoaded();
+  const { wpLayer } = ensureWallpaperLayers();
   const d = cfg || getManarahDesign();
   const p = MANARAH_THEME_PRESETS.find(x => x.id === d.preset) || MANARAH_THEME_PRESETS[0];
 
@@ -4584,45 +4618,54 @@ window.applyManarahDesign = function(cfg) {
   const heroBg = d.customPrimary ? `linear-gradient(135deg, ${shadeHex(primary, -10)} 0%, ${primary} 55%, ${primaryLight} 100%)` : p.heroBg;
   const prayerBg = d.customPrimary ? `linear-gradient(135deg, ${shadeHex(primary, -7)} 0%, ${primary} 60%, ${shadeHex(primary, 16)} 100%)` : p.prayerBg;
 
-  const wpLayer = document.getElementById('manarahWallpaperLayer');
   let activeWpSrc = '';
+  let activeWpFallback = '';
   let hasLive = false;
+
   if (d.wpType === 'live' && d.wpLiveId) {
     hasLive = true;
     document.body.classList.remove('has-wallpaper');
-    if (wpLayer) wpLayer.style.backgroundImage = 'none';
+    if (wpLayer) { wpLayer.innerHTML = ''; wpLayer.style.background = 'none'; }
     startLiveWallpaper(d.wpLiveId);
   } else {
     stopLiveWallpaper();
-    if (d.wpType === 'user' && cachedUserWallpaperDataUrl) activeWpSrc = cachedUserWallpaperDataUrl;
-    else if ((d.wpType === 'world' || d.wpType === 'url') && d.wpUrl) activeWpSrc = d.wpUrl;
-    document.body.classList.toggle('has-wallpaper', !!activeWpSrc);
-    if (wpLayer) wpLayer.style.backgroundImage = activeWpSrc ? `url("${activeWpSrc.replace(/"/g, '%22')}")` : 'none';
+    if (d.wpType === 'user' && cachedUserWallpaperDataUrl) {
+      activeWpSrc = cachedUserWallpaperDataUrl;
+    } else if ((d.wpType === 'world' || d.wpType === 'url') && d.wpUrl) {
+      activeWpSrc = d.wpUrl;
+      const wpObj = MANARAH_WORLD_WALLPAPERS.find(w => w.url === d.wpUrl);
+      activeWpFallback = (wpObj && wpObj.fallback) || p.heroBg;
+    }
+    const hasImgWp = !!activeWpSrc;
+    document.body.classList.toggle('has-wallpaper', hasImgWp);
+    if (wpLayer) {
+      if (hasImgWp) {
+        wpLayer.style.background = activeWpFallback || p.heroBg;
+        const curImg = wpLayer.querySelector('img');
+        if (!curImg || curImg.dataset.srcUrl !== activeWpSrc) {
+          wpLayer.innerHTML = '';
+          const im = document.createElement('img');
+          im.referrerPolicy = 'no-referrer';
+          im.alt = '';
+          im.dataset.srcUrl = activeWpSrc;
+          im.onerror = () => { im.style.display = 'none'; };
+          im.src = activeWpSrc;
+          wpLayer.appendChild(im);
+        }
+      } else {
+        wpLayer.innerHTML = '';
+        wpLayer.style.background = 'none';
+      }
+    }
   }
 
   const hasAnyWp = !!activeWpSrc || hasLive;
-  const cardAlpha = hasAnyWp ? (d.cardAlpha !== undefined ? Number(d.cardAlpha) : 0.90) : 1;
+  document.documentElement.classList.toggle('has-any-wp', hasAnyWp);
+
+  const cardAlpha = hasAnyWp ? (d.cardAlpha !== undefined ? Number(d.cardAlpha) : 0.88) : 1;
   const cardCss = (cardAlpha < 1 && baseCardHex.startsWith('#')) ? hexToRgba(baseCardHex, cardAlpha) : baseCardHex;
 
-  const root = document.documentElement;
-  root.style.setProperty('--primary', primary);
-  root.style.setProperty('--primary-light', primaryLight);
-  root.style.setProperty('--gold', gold);
-  root.style.setProperty('--gold-soft', hexToRgba(gold, bgIsDark ? 0.18 : 0.14));
-  root.style.setProperty('--bg', bg);
-  root.style.setProperty('--card', cardCss);
-  root.style.setProperty('--text', text);
-  root.style.setProperty('--muted', muted);
-  root.style.setProperty('--border', border);
-  root.style.setProperty('--hero-bg', heroBg);
-  root.style.setProperty('--prayer-bg', prayerBg);
-  root.style.setProperty('--wp-dim', String(d.wpDim !== undefined ? d.wpDim : 0.45));
-  root.style.setProperty('--wp-blur', (d.wpBlur || 0) + 'px');
-
   const fontObj = MANARAH_FONT_OPTIONS.find(f => f.id === d.font) || MANARAH_FONT_OPTIONS[0];
-  root.style.setProperty('--app-font', fontObj.css);
-  root.style.setProperty('--ui-scale', String(d.scale || 1));
-
   const shapeMap = {
     sharp:       ['0px',  '0px',                 '0px'],
     soft:        ['8px',  '8px',                 '6px'],
@@ -4636,42 +4679,70 @@ window.applyManarahDesign = function(cfg) {
     ribbon:      ['16px', '4px 24px 24px 4px',   '4px 16px 16px 4px']
   };
   const sh = shapeMap[d.cornerShape || 'balanced'] || shapeMap.balanced;
-  root.style.setProperty('--radius', sh[0]);
-  root.style.setProperty('--card-radius-css', sh[1]);
-  root.style.setProperty('--btn-radius-css', sh[2]);
 
   const pat = d.patternStyle || 'dots';
+  let patOp = '0.08';
+  let patImg = `radial-gradient(circle at 20px 20px, ${gold} 1.5px, transparent 0)`;
+  let patSize = '32px 32px';
   if (pat === 'none') {
-    root.style.setProperty('--hero-pattern-op', '0');
+    patOp = '0';
   } else if (pat === 'stars') {
-    root.style.setProperty('--hero-pattern-op', '0.12');
-    root.style.setProperty('--hero-pattern-img', `radial-gradient(circle at 16px 16px, ${gold} 1.8px, transparent 0), radial-gradient(circle at 32px 32px, ${gold} 1.2px, transparent 0)`);
-    root.style.setProperty('--hero-pattern-size', '32px 32px');
+    patOp = '0.12';
+    patImg = `radial-gradient(circle at 16px 16px, ${gold} 1.8px, transparent 0), radial-gradient(circle at 32px 32px, ${gold} 1.2px, transparent 0)`;
   } else if (pat === 'arabesque') {
-    root.style.setProperty('--hero-pattern-op', '0.10');
-    root.style.setProperty('--hero-pattern-img', `linear-gradient(135deg, ${gold} 12%, transparent 12%), linear-gradient(225deg, ${gold} 12%, transparent 12%), linear-gradient(45deg, ${gold} 12%, transparent 12%), linear-gradient(315deg, ${gold} 12%, transparent 12%)`);
-    root.style.setProperty('--hero-pattern-size', '24px 24px');
+    patOp = '0.10';
+    patImg = `linear-gradient(135deg, ${gold} 12%, transparent 12%), linear-gradient(225deg, ${gold} 12%, transparent 12%), linear-gradient(45deg, ${gold} 12%, transparent 12%), linear-gradient(315deg, ${gold} 12%, transparent 12%)`;
+    patSize = '24px 24px';
   } else if (pat === 'grid') {
-    root.style.setProperty('--hero-pattern-op', '0.09');
-    root.style.setProperty('--hero-pattern-img', `linear-gradient(${gold} 1px, transparent 1px), linear-gradient(90deg, ${gold} 1px, transparent 1px)`);
-    root.style.setProperty('--hero-pattern-size', '22px 22px');
+    patOp = '0.09';
+    patImg = `linear-gradient(${gold} 1px, transparent 1px), linear-gradient(90deg, ${gold} 1px, transparent 1px)`;
+    patSize = '22px 22px';
   } else if (pat === 'checker') {
-    root.style.setProperty('--hero-pattern-op', '0.09');
-    root.style.setProperty('--hero-pattern-img', `repeating-conic-gradient(${gold} 0% 25%, transparent 0% 50%)`);
-    root.style.setProperty('--hero-pattern-size', '24px 24px');
+    patOp = '0.09';
+    patImg = `repeating-conic-gradient(${gold} 0% 25%, transparent 0% 50%)`;
+    patSize = '24px 24px';
   } else if (pat === 'rings') {
-    root.style.setProperty('--hero-pattern-op', '0.11');
-    root.style.setProperty('--hero-pattern-img', `radial-gradient(circle at center, transparent 8px, ${gold} 9px, transparent 10px)`);
-    root.style.setProperty('--hero-pattern-size', '28px 28px');
+    patOp = '0.11';
+    patImg = `radial-gradient(circle at center, transparent 8px, ${gold} 9px, transparent 10px)`;
+    patSize = '28px 28px';
   } else if (pat === 'waves') {
-    root.style.setProperty('--hero-pattern-op', '0.09');
-    root.style.setProperty('--hero-pattern-img', `repeating-linear-gradient(45deg, ${gold} 0, ${gold} 1px, transparent 0, transparent 14px)`);
-    root.style.setProperty('--hero-pattern-size', '20px 20px');
-  } else {
-    root.style.setProperty('--hero-pattern-op', '0.08');
-    root.style.setProperty('--hero-pattern-img', `radial-gradient(circle at 20px 20px, ${gold} 1.5px, transparent 0)`);
-    root.style.setProperty('--hero-pattern-size', '32px 32px');
+    patOp = '0.09';
+    patImg = `repeating-linear-gradient(45deg, ${gold} 0, ${gold} 1px, transparent 0, transparent 14px)`;
+    patSize = '20px 20px';
   }
+
+  const vars = {
+    '--primary': primary,
+    '--primary-light': primaryLight,
+    '--gold': gold,
+    '--gold-soft': hexToRgba(gold, bgIsDark ? 0.18 : 0.14),
+    '--bg': bg,
+    '--card': cardCss,
+    '--text': text,
+    '--muted': muted,
+    '--border': border,
+    '--hero-bg': heroBg,
+    '--prayer-bg': prayerBg,
+    '--wp-dim': String(d.wpDim !== undefined ? d.wpDim : 0.45),
+    '--wp-blur': (d.wpBlur || 0) + 'px',
+    '--app-font': fontObj.css,
+    '--ui-scale': String(d.scale || 1),
+    '--radius': sh[0],
+    '--card-radius-css': sh[1],
+    '--btn-radius-css': sh[2],
+    '--hero-pattern-op': patOp,
+    '--hero-pattern-img': patImg,
+    '--hero-pattern-size': patSize
+  };
+
+  const root = document.documentElement;
+  for (const [k, v] of Object.entries(vars)) {
+    root.style.setProperty(k, v);
+    document.body.style.setProperty(k, v);
+  }
+  document.body.style.background = hasAnyWp ? 'transparent' : bg;
+  document.body.style.color = text;
+  document.body.style.fontFamily = fontObj.css;
 
   document.body.classList.toggle('dark', bgIsDark);
   root.dataset.theme = bgIsDark ? 'dark' : 'light';
@@ -4723,7 +4794,8 @@ window.searchWorldWallpapersLive = async function() {
       return;
     }
     box.innerHTML = imgs.map(im => `
-      <div class="wp-card" style="background-image:url('${im.url.replace(/'/g, '%27')}');" onclick="applyDirectFoundWallpaper('${escapeJs(im.url)}')">
+      <div class="wp-card" style="background:linear-gradient(135deg,#0E3454,#164873);" onclick="applyDirectFoundWallpaper('${escapeJs(im.url)}')">
+        <img class="wp-thumb-img" src="${im.url.replace(/"/g, '&quot;')}" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.style.display='none'" />
         <div class="wp-card-label">${im.title.replace(/</g, '&lt;')}</div>
       </div>
     `).join('');
@@ -4878,8 +4950,9 @@ window.renderThemeStudioUI = function() {
         : MANARAH_WORLD_WALLPAPERS.filter(w => w.cat === activeWpCatFilter);
       cardsHtml += wpList.map(w => `
         <div class="wp-card ${d.wpType === 'world' && d.wpUrl === w.url ? 'active' : ''}"
-             style="background-image:url('${w.url}'), ${w.fallback};"
+             style="background:${w.fallback};"
              onclick="selectWorldWallpaper('${w.id}')">
+          <img class="wp-thumb-img" src="${w.url}" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.style.display='none'" />
           <div class="wp-card-label">${w.name}</div>
         </div>
       `).join('');

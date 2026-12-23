@@ -24,18 +24,7 @@
       --shadow: 0 6px 24px rgba(14, 52, 84, 0.08);
       --radius: 16px;
     }
-    body.dark {
-      --primary: #132A40;
-      --primary-light: #1C3D5C;
-      --gold: #DFB14B;
-      --gold-soft: rgba(223, 177, 75, 0.16);
-      --bg: #0B1520;
-      --card: #122030;
-      --text: #EEF2F6;
-      --muted: #9EB0C4;
-      --border: #20344A;
-      --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
-    }
+    body.dark { --shadow: 0 6px 24px rgba(0, 0, 0, 0.38); }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: 'Cairo', sans-serif;
@@ -740,7 +729,7 @@
     [data-theme="dark"] .tj-ghunnah { color: #4ADE80; }
     [data-theme="dark"] .tj-qalqalah { color: #38BDF8; }
     [data-theme="dark"] .tj-silent { color: #64748B; }
-    .card { border-radius: 18px; box-shadow: 0 4px 18px rgba(10,30,50,0.05); }
+    .card { box-shadow: 0 4px 18px rgba(10,30,50,0.05); }
     .ayah-box { border-radius: 14px; margin-bottom: 6px; padding: 14px 12px; }
 
     /* === MANARAH MEGA THEME, SHAPES, LIVE ANIMATED & WORLD WALLPAPER STUDIO === */
@@ -761,42 +750,59 @@
     }
     html { font-size: calc(16px * var(--ui-scale)); }
     body { font-family: var(--app-font); position: relative; }
-
+    #manarahAppRoot {
+      position: relative;
+      z-index: 2;
+      background: transparent;
+    }
     #manarahWallpaperLayer {
       position: fixed;
       inset: 0;
-      z-index: -3;
+      z-index: 0;
+      overflow: hidden;
       background-size: cover;
       background-position: center center;
       background-repeat: no-repeat;
       transform: scale(1.04);
       filter: blur(var(--wp-blur));
-      transition: background-image 0.35s ease, filter 0.25s ease;
+      transition: filter 0.25s ease;
       pointer-events: none;
       display: none;
+    }
+    #manarahWallpaperLayer img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
     #manarahLiveWpCanvas {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
-      z-index: -2;
+      z-index: 0;
       pointer-events: none;
       display: none;
     }
     #manarahWallpaperOverlay {
       position: fixed;
       inset: 0;
-      z-index: -1;
+      z-index: 1;
       background: rgba(10, 18, 28, var(--wp-dim));
       pointer-events: none;
       display: none;
     }
-    body.has-wallpaper { background: transparent !important; }
+    html.has-any-wp, body.has-wallpaper, body.has-live-wp { background: transparent !important; }
     body.has-wallpaper #manarahWallpaperLayer,
     body.has-wallpaper #manarahWallpaperOverlay { display: block; }
-    body.has-live-wp { background: transparent !important; }
     body.has-live-wp #manarahLiveWpCanvas { display: block; }
+    body.has-live-wp #manarahWallpaperOverlay { display: block; background: rgba(10, 18, 28, calc(var(--wp-dim) * 0.45)); }
+    #themeStudioModal { background: rgba(5, 14, 24, 0.42); }
+    .wp-card img.wp-thumb-img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none;
+    }
+    .wp-card .wp-card-label { position: relative; z-index: 1; }
+    .wp-card .wp-live-badge { z-index: 2; }
 
     .hero { background: var(--hero-bg); transition: border-radius 0.25s, margin 0.25s, padding 0.25s; }
     .hero::before {
