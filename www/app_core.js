@@ -7479,7 +7479,7 @@ window.openLiveChromeTasmee = function() {
   const gold = (cs.getPropertyValue('--gold') || '#C89B3C').trim();
 
   const silenceSec = getVtSilenceLimitSec();
-  const tasmeeBase = (window.MANARAH_TASMEE_HOST || 'https://coronavires75-ops.github.io/Manarah-App/').replace(/\/+$/, '') + '/';
+  const tasmeeBase = (window.MANARAH_TASMEE_HOST || 'https://manarah-quran.vercel.app/').replace(/\/+$/, '') + '/';
   const url = `${tasmeeBase}tasmee.html?surah=${sNum}&from=${from}&to=${to}&silence=${silenceSec}&lang=${encodeURIComponent(lang)}&hide=${hide}&prompt=${prompt}&dark=${isDark}&primary=${encodeURIComponent(primary)}&gold=${encodeURIComponent(gold)}`;
   const cap = window.Capacitor;
   if (cap && cap.Plugins && cap.Plugins.Browser) {

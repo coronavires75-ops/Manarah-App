@@ -61,7 +61,8 @@
       "server.arcgisonline.com",
       "tile.openstreetmap.org",
       "*.tile.openstreetmap.org",
-      "nominatim.openstreetmap.org"
+      "nominatim.openstreetmap.org",
+      "manarah-quran.vercel.app"
     ]
   },
   "plugins": {
