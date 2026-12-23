@@ -1366,21 +1366,117 @@ function updateQuranAudio() {
   document.getElementById('quranAudio').src = `https://cdn.islamic.network/quran/audio-surah/128/${reciter}/${currentSurahNum}.mp3`;
 }
 
+let quranTajweedOn = localStorage.getItem('manarah_quran_tajweed') !== '0';
+let quranMushafMode = localStorage.getItem('manarah_quran_mushaf') !== '0';
+
+function stripTajweedTags(raw) {
+  let txt = String(raw || '');
+  let prev = '';
+  for (let pass = 0; pass < 4 && prev !== txt; pass++) {
+    prev = txt;
+    txt = txt.replace(/\[[a-z]+(?::\d+)?\[([^\[\]]*)\]/gi, '$1');
+  }
+  return txt.replace(/\[[a-z]+(?::\d+)?\[|\]/gi, '');
+}
+
+function parseTajweedToHtml(raw) {
+  let txt = String(raw || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const clsMap = {
+    h: 'tj-silent', l: 'tj-silent', s: 'tj-silent', u: 'tj-silent',
+    q: 'tj-qalqalah',
+    g: 'tj-ghunnah', c: 'tj-ghunnah', f: 'tj-ghunnah', w: 'tj-ghunnah', a: 'tj-ghunnah', i: 'tj-ghunnah',
+    n: 'tj-madd-soft', p: 'tj-madd-soft',
+    m: 'tj-madd-strong', o: 'tj-madd-strong'
+  };
+  let prev = '';
+  for (let pass = 0; pass < 4 && prev !== txt; pass++) {
+    prev = txt;
+    txt = txt.replace(/\[([a-z]+)(?::\d+)?\[([^\[\]]*)\]/gi, (_, code, inner) => {
+      const cls = clsMap[code.toLowerCase()];
+      return cls ? `<span class="${cls}">${inner}</span>` : inner;
+    });
+  }
+  return txt.replace(/\[[a-z]+(?::\d+)?\[|\]/gi, '');
+}
+
+function updateQuranModeButtonsUI() {
+  const tb = document.getElementById('quranTajweedBtn');
+  const mb = document.getElementById('quranMushafModeBtn');
+  if (tb) {
+    tb.className = quranTajweedOn ? 'btn btn-sm btn-gold' : 'btn btn-sm btn-outline';
+    tb.textContent = quranTajweedOn ? '🎨 تجويد ملوّن ✓' : '🎨 تجويد ملوّن';
+  }
+  if (mb) {
+    mb.className = quranMushafMode ? 'btn btn-sm btn-gold' : 'btn btn-sm btn-outline';
+    mb.textContent = quranMushafMode ? '📖 وضع المصحف ✓' : '📋 آية بآية';
+  }
+}
+
+window.toggleQuranTajweed = function() {
+  quranTajweedOn = !quranTajweedOn;
+  localStorage.setItem('manarah_quran_tajweed', quranTajweedOn ? '1' : '0');
+  updateQuranModeButtonsUI();
+  if (currentSurahNum) reloadCurrentSurahTafsir();
+};
+
+window.toggleQuranMushafView = function() {
+  quranMushafMode = !quranMushafMode;
+  localStorage.setItem('manarah_quran_mushaf', quranMushafMode ? '1' : '0');
+  updateQuranModeButtonsUI();
+  renderCurrentSurahAyahs();
+};
+
+function renderCurrentSurahAyahs() {
+  const box = document.getElementById('surahAyahs');
+  if (!box || !currentSurahAyahs || !currentSurahAyahs.length) return;
+  const savedQFont = parseInt(localStorage.getItem('manarah_quran_font') || '26', 10);
+  const legendHtml = quranTajweedOn
+    ? `<div class="tajweed-legend">
+         <span class="tj-dot"><i style="background:#C0182E"></i>مد لازم/واجب</span>
+         <span class="tj-dot"><i style="background:#D46A00"></i>مد طبيعي/جائز</span>
+         <span class="tj-dot"><i style="background:#15803D"></i>غنة وإخفاء وإدغام</span>
+         <span class="tj-dot"><i style="background:#0284C7"></i>قلقلة</span>
+         <span class="tj-dot"><i style="background:#94A3B8"></i>لا يُنطق</span>
+       </div>`
+    : '';
+  const showBismillah = currentSurahNum !== 1 && currentSurahNum !== 9;
+  const bismillahHtml = showBismillah ? `<div class="mushaf-bismillah">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>` : '';
+
+  const formatAyah = (a, idx) => {
+    let raw = a.text || '';
+    if (showBismillah && idx === 0) {
+      raw = raw.replace(/^بِسْمِ\s+ٱللَّهِ\s+ٱلرَّحْمَٰنِ\s+ٱلرَّحِيمِ\s*/, '').replace(/^بِسۡمِ\s+ٱللَّهِ\s+ٱلرَّحۡمَـٰنِ\s+ٱلرَّحِیمِ\s*/, '');
+    }
+    return quranTajweedOn ? parseTajweedToHtml(raw) : raw;
+  };
+
+  if (quranMushafMode) {
+    box.innerHTML = `${legendHtml}<div class="mushaf-frame">${bismillahHtml}<div class="mushaf-continuous quran-text" style="font-size:${savedQFont}px;">` +
+      currentSurahAyahs.map((a, idx) =>
+        `<span class="mushaf-ayah-span" onclick="showAyahTafsir(${idx})">${formatAyah(a, idx)} <span class="ayah-num">${a.numberInSurah}</span> </span>`
+      ).join('') + `</div></div>`;
+  } else {
+    box.innerHTML = `${legendHtml}<div class="mushaf-frame">${bismillahHtml}` +
+      currentSurahAyahs.map((a, idx) => `
+        <div class="ayah-box" onclick="showAyahTafsir(${idx})">
+          <div class="quran-text" style="font-size:${savedQFont}px;">${formatAyah(a, idx)} <span class="ayah-num">${a.numberInSurah}</span></div>
+        </div>
+      `).join('') + `</div>`;
+  }
+}
+
 async function reloadCurrentSurahTafsir() {
+  updateQuranModeButtonsUI();
   const tafsirEd = document.getElementById('tafsirSelect').value;
+  const textEd = quranTajweedOn ? 'quran-tajweed' : 'quran-uthmani';
   try {
     const [rText, rTaf] = await Promise.all([
-      fetch(`https://api.alquran.cloud/v1/surah/${currentSurahNum}/quran-uthmani`).then(r => r.json()),
+      fetch(`https://api.alquran.cloud/v1/surah/${currentSurahNum}/${textEd}`).then(r => r.json()),
       fetch(`https://api.alquran.cloud/v1/surah/${currentSurahNum}/${tafsirEd}`).then(r => r.json())
     ]);
     currentSurahAyahs = rText.data.ayahs;
     currentSurahTafsir = rTaf.data.ayahs;
-    const savedQFont = parseInt(localStorage.getItem('manarah_quran_font') || '26', 10);
-    document.getElementById('surahAyahs').innerHTML = currentSurahAyahs.map((a, idx) => `
-      <div class="ayah-box" onclick="showAyahTafsir(${idx})">
-        <div class="quran-text" style="font-size:${savedQFont}px;">${a.text} <span class="ayah-num">${a.numberInSurah}</span></div>
-      </div>
-    `).join('');
+    renderCurrentSurahAyahs();
   } catch (e) {
     document.getElementById('surahAyahs').innerHTML = '<div class="loader">⚠️ تعذر تحميل السورة، تأكد من اتصال الإنترنت.</div>';
   }
@@ -1390,16 +1486,18 @@ function showAyahTafsir(idx) {
   const ayah = currentSurahAyahs[idx];
   const taf = currentSurahTafsir[idx];
   const surahName = SURAHS[currentSurahNum - 1] || '';
+  const cleanAyah = stripTajweedTags(ayah.text);
+  const displayAyah = quranTajweedOn ? parseTajweedToHtml(ayah.text) : cleanAyah;
   saveLastQuranRead(currentSurahNum, surahName, ayah.numberInSurah);
   document.getElementById('modalTitle').textContent = `سورة ${surahName} — الآية (${ayah.numberInSurah})`;
   document.getElementById('modalToolbar').style.display = 'none';
   document.getElementById('modalBody').innerHTML = `
-    <div class="quran-text" style="margin-bottom:14px;">${ayah.text}</div>
+    <div class="quran-text" style="margin-bottom:14px;">${displayAyah}</div>
     <div class="ai-output" style="margin-top:0;"><strong>التفسير الميسر / الجلالين:</strong>\n${taf.text}</div>
     <div class="card-actions" style="margin-top:12px;">
-      <button class="btn btn-sm btn-gold" onclick="saveItem('آية وتفسير', 'سورة ${surahName} (${ayah.numberInSurah})', '${escapeJs(ayah.text + '\\n' + taf.text)}')">🔖 حفظ</button>
-      <button class="btn btn-sm" onclick="aiCompareTafsir('${escapeJs(surahName)}', ${ayah.numberInSurah}, '${escapeJs(ayah.text)}')">📚 أمهات التفاسير (ابن كثير والسعدي والطبري والقرطبي)</button>
-      <button class="btn btn-sm btn-outline" onclick="closeModal('readerModal');openCardWithText('${escapeJs('﴿' + ayah.text + '﴾')}', '${escapeJs('سورة ' + surahName + ' — آية ' + ayah.numberInSurah)}')">🎨 تصميم بطاقة للآية</button>
+      <button class="btn btn-sm btn-gold" onclick="saveItem('آية وتفسير', 'سورة ${surahName} (${ayah.numberInSurah})', '${escapeJs(cleanAyah + '\\n' + taf.text)}')">🔖 حفظ</button>
+      <button class="btn btn-sm" onclick="aiCompareTafsir('${escapeJs(surahName)}', ${ayah.numberInSurah}, '${escapeJs(cleanAyah)}')">📚 أمهات التفاسير (ابن كثير والسعدي والطبري والقرطبي)</button>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('readerModal');openCardWithText('${escapeJs('﴿' + cleanAyah + '﴾')}', '${escapeJs('سورة ' + surahName + ' — آية ' + ayah.numberInSurah)}')">🎨 تصميم بطاقة للآية</button>
     </div>
     <div id="aiTafsirCompareBox"></div>
   `;
@@ -2358,25 +2456,74 @@ function countZikr(btn) {
     );
   };
 
-  // Pro Smart Tasbih (Presets + Target + Progress Ring + Haptic Vibration + Lifetime Total)
-  let tasState = JSON.parse(localStorage.getItem('manarah_pro_tasbih') || '{"idx":0,"count":0,"rounds":0,"total":0,"target":100}');
-  const tasPresets = (typeof TASBIH_PRESETS_DB !== 'undefined') ? TASBIH_PRESETS_DB : [{text:'سبحان الله',target:33}];
-  $('tasPresetSel').innerHTML = tasPresets.map((p, i) => `<option value="${i}">${p.text.slice(0, 48)}</option>`).join('');
-  $('tasPresetSel').value = String(tasState.idx || 0);
+  // Pro Smart Tasbih (Daily Auto-Reset + High Score + Custom Wird + Full Reset)
+  function tasTodayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  let tasState = JSON.parse(localStorage.getItem('manarah_pro_tasbih') || '{"idx":0,"count":0,"rounds":0,"total":0,"target":100,"today":0,"highScore":0,"date":""}');
+  if (!tasState.date) tasState.date = tasTodayKey();
+  if (typeof tasState.today !== 'number') tasState.today = tasState.count || 0;
+  if (typeof tasState.highScore !== 'number') tasState.highScore = tasState.today || 0;
+
+  function ensureTasbihDayFresh() {
+    const todayStr = tasTodayKey();
+    if (tasState.date !== todayStr) {
+      if ((tasState.today || 0) > (tasState.highScore || 0)) tasState.highScore = tasState.today;
+      tasState.today = 0;
+      tasState.count = 0;
+      tasState.rounds = 0;
+      tasState.date = todayStr;
+    }
+  }
+  ensureTasbihDayFresh();
+
+  const baseTasPresets = (typeof TASBIH_PRESETS_DB !== 'undefined') ? [...TASBIH_PRESETS_DB] : [{text:'سبحان الله',target:33}];
+  let customTasPresets = [];
+  try { customTasPresets = JSON.parse(localStorage.getItem('manarah_custom_wirds') || '[]'); } catch (e) {}
+  let tasPresets = [...customTasPresets, ...baseTasPresets];
+
+  function populateTasbihSelect() {
+    $('tasPresetSel').innerHTML = tasPresets.map((p, i) => `<option value="${i}">${p.custom ? '⭐ ' : ''}${p.text.slice(0, 48)}</option>`).join('');
+    if (tasState.idx >= tasPresets.length) tasState.idx = 0;
+    $('tasPresetSel').value = String(tasState.idx || 0);
+  }
+  populateTasbihSelect();
   $('tasTargetSel').value = String(tasState.target !== undefined ? tasState.target : 100);
 
+  window.addCustomTasbihWird = function() {
+    const inp = $('tasCustomInp');
+    const txt = (inp && inp.value || '').trim();
+    if (!txt) return;
+    const tgt = parseInt($('tasTargetSel').value || '100', 10) || 100;
+    customTasPresets.unshift({ text: txt, target: tgt, custom: true });
+    localStorage.setItem('manarah_custom_wirds', JSON.stringify(customTasPresets.slice(0, 40)));
+    tasPresets = [...customTasPresets, ...baseTasPresets];
+    tasState.idx = 0;
+    tasState.count = 0;
+    populateTasbihSelect();
+    if (inp) inp.value = '';
+    updateTasbihUI();
+  };
+
   window.updateTasbihUI = function() {
+    ensureTasbihDayFresh();
     const idx = parseInt($('tasPresetSel').value || '0', 10);
     const target = parseInt($('tasTargetSel').value || '0', 10);
     tasState.idx = idx;
     tasState.target = target;
+    if ((tasState.today || 0) > (tasState.highScore || 0)) tasState.highScore = tasState.today;
     $('tasActiveText').textContent = (tasPresets[idx] || tasPresets[0]).text;
     $('tas').textContent = tasState.count;
     const pct = target > 0 ? Math.min(100, Math.round((tasState.count / target) * 100)) : 100;
     $('tasProgressFill').style.width = pct + '%';
-    $('tasStatsLine').textContent = `الدورة: ${tasState.count}${target > 0 ? ' / ' + target : ''} • الجولات المكتملة: ${tasState.rounds} • الإجمالي الكلي: ${tasState.total}`;
+    if ($('tasTodayBadge')) $('tasTodayBadge').textContent = `📅 اليوم: ${tasState.today}`;
+    if ($('tasHighScoreBadge')) $('tasHighScoreBadge').textContent = `🏆 أعلى رقم يومي: ${tasState.highScore}`;
+    $('tasStatsLine').textContent = `الدورة: ${tasState.count}${target > 0 ? ' / ' + target : ''} • الجولات: ${tasState.rounds} • الإجمالي الكلي: ${tasState.total}`;
     localStorage.setItem('manarah_pro_tasbih', JSON.stringify(tasState));
   };
+
   window.onTasbihPresetChange = function() {
     const idx = parseInt($('tasPresetSel').value || '0', 10);
     tasState.count = 0;
@@ -2384,10 +2531,14 @@ function countZikr(btn) {
     $('tasTargetSel').value = String(defT);
     updateTasbihUI();
   };
+
   $('tas').onclick = () => {
+    ensureTasbihDayFresh();
     const target = parseInt($('tasTargetSel').value || '0', 10);
     tasState.count++;
+    tasState.today++;
     tasState.total++;
+    if (tasState.today > tasState.highScore) tasState.highScore = tasState.today;
     const vib = $('tasVibChk').checked && navigator.vibrate;
     if (target > 0 && tasState.count >= target) {
       tasState.rounds++;
@@ -2398,10 +2549,26 @@ function countZikr(btn) {
     }
     updateTasbihUI();
   };
-  $('tasR').onclick = () => {
-    tasState.count = 0;
-    updateTasbihUI();
-  };
+
+  $('tasR').onclick = () => { tasState.count = 0; updateTasbihUI(); };
+  if ($('tasResetDay')) {
+    $('tasResetDay').onclick = () => {
+      tasState.count = 0;
+      tasState.rounds = 0;
+      tasState.today = 0;
+      updateTasbihUI();
+    };
+  }
+  if ($('tasResetAll')) {
+    $('tasResetAll').onclick = () => {
+      if (!confirm('هل تريد تصفير عداد اليوم والإجمالي الكلي؟ (سيُحفظ أعلى رقم قياسي)')) return;
+      tasState.count = 0;
+      tasState.rounds = 0;
+      tasState.today = 0;
+      tasState.total = 0;
+      updateTasbihUI();
+    };
+  }
   updateTasbihUI();
 
   // Comprehensive Zakat Calculator (Cash + Gold 24/21/18 - Debts)
@@ -2938,6 +3105,16 @@ switchAzkarSub('sabah');
   const $ = id => document.getElementById(id);
 
   // ---- Navigation Helper to specific tool cards ----
+  window.jumpToCitySettings = function() {
+    switchTab('more');
+    setTimeout(() => {
+      const box = $('prayerCityBox') || ($('city') && $('city').closest('.tool-box'));
+      if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const inp = $('city');
+      if (inp) setTimeout(() => inp.focus(), 350);
+    }, 180);
+  };
+
   window.jumpToTool = function(cardId) {
     switchTab('more');
     setTimeout(() => {
@@ -3827,10 +4004,10 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
     await loadPdfJs();
     let pdf = null;
     if (preloadedBytes) {
-      pdf = await window.pdfjsLib.getDocument({ data: preloadedBytes }).promise;
+      pdf = await window.pdfjsLib.getDocument({ cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/', cMapPacked: true, standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/', useSystemFonts: true, data: preloadedBytes }).promise;
     } else {
       try {
-        pdf = await window.pdfjsLib.getDocument({ url, rangeChunkSize: 65536, disableAutoFetch: true, disableStream: false }).promise;
+        pdf = await window.pdfjsLib.getDocument({ cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/', cMapPacked: true, standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/', useSystemFonts: true, url, rangeChunkSize: 65536, disableAutoFetch: true, disableStream: false }).promise;
       } catch (streamErr) {
         let data;
         try {
@@ -3848,7 +4025,7 @@ async function openPdfReader(url, title, preloadedBytes, cacheKey, pdfVolumes, a
             for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
           } else data = new Uint8Array(r.data);
         }
-        pdf = await window.pdfjsLib.getDocument({ data }).promise;
+        pdf = await window.pdfjsLib.getDocument({ cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/', cMapPacked: true, standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/', useSystemFonts: true, data }).promise;
       }
     }
 
