@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;700&family=Almarai:wght@400;700;800&family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Rubik:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <style id="manarahStyles">
     :root {
       --primary: #0E3454;
@@ -744,7 +744,7 @@
     .card { border-radius: 18px; box-shadow: 0 4px 18px rgba(10,30,50,0.05); }
     .ayah-box { border-radius: 14px; margin-bottom: 6px; padding: 14px 12px; }
   
-    /* === MANARAH ULTIMATE THEME, SHAPES & WORLD WALLPAPER STUDIO === */
+    /* === MANARAH MEGA THEME, SHAPES, LIVE ANIMATED & WORLD WALLPAPER STUDIO === */
     :root {
       --hero-bg: linear-gradient(135deg, #092136 0%, #0E3454 55%, #154975 100%);
       --prayer-bg: linear-gradient(135deg, #0A253D 0%, #113D63 60%, #175280 100%);
@@ -763,17 +763,25 @@
     html { font-size: calc(16px * var(--ui-scale)); }
     body { font-family: var(--app-font); position: relative; }
 
-    /* Full-Screen Wallpaper Layer + Dim/Blur Overlay */
     #manarahWallpaperLayer {
       position: fixed;
       inset: 0;
-      z-index: -2;
+      z-index: -3;
       background-size: cover;
       background-position: center center;
       background-repeat: no-repeat;
       transform: scale(1.04);
       filter: blur(var(--wp-blur));
       transition: background-image 0.35s ease, filter 0.25s ease;
+      pointer-events: none;
+      display: none;
+    }
+    #manarahLiveWpCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -2;
       pointer-events: none;
       display: none;
     }
@@ -788,17 +796,20 @@
     body.has-wallpaper { background: transparent !important; }
     body.has-wallpaper #manarahWallpaperLayer,
     body.has-wallpaper #manarahWallpaperOverlay { display: block; }
+    body.has-live-wp { background: transparent !important; }
+    body.has-live-wp #manarahLiveWpCanvas { display: block; }
 
-    .hero { background: var(--hero-bg); transition: border-radius 0.25s, margin 0.25s; }
+    .hero { background: var(--hero-bg); transition: border-radius 0.25s, margin 0.25s, padding 0.25s; }
     .hero::before {
       opacity: var(--hero-pattern-op);
       background-image: var(--hero-pattern-img);
       background-size: var(--hero-pattern-size);
     }
-    /* Header Shapes */
-    body.hero-curved .hero { border-radius: 0 0 30px 30px; }
+    body.hero-curved .hero { border-radius: 0 0 32px 32px; }
     body.hero-floating .hero { margin: 10px 10px 4px; border-radius: 22px; border: 1.5px solid var(--gold); box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
-    body.hero-arch .hero { border-radius: 0 0 50% 50% / 0 0 22px 22px; }
+    body.hero-arch .hero { border-radius: 0 0 50% 50% / 0 0 24px 24px; }
+    body.hero-wave_slant .hero { border-radius: 0 0 48px 8px; }
+    body.hero-compact_bar .hero { padding: 10px 14px 12px; }
 
     .next-prayer-card { background: var(--prayer-bg); border-radius: var(--card-radius-css); }
     .card, .item-card, .tool-box, .fed-box, .fatwa-hit, .book-sec-card, .modal {
@@ -808,11 +819,15 @@
     .btn, .chip, .input, .tool-input, .icon-btn {
       border-radius: var(--btn-radius-css);
     }
+    body.btnshape-pill .btn, body.btnshape-pill .chip, body.btnshape-pill .icon-btn { border-radius: 999px !important; }
+    body.btnshape-square .btn, body.btnshape-square .chip, body.btnshape-square .icon-btn { border-radius: 3px !important; }
+    body.btnshape-leaf_btn .btn, body.btnshape-leaf_btn .chip, body.btnshape-leaf_btn .icon-btn { border-radius: 18px 4px 18px 4px !important; }
+    body.btnshape-outline_3d .btn { box-shadow: 0 4px 0 rgba(0,0,0,0.22); }
+    body.btnshape-outline_3d .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.22); }
 
-    /* Card Visual Shapes & Styles */
     body.style-flat .card, body.style-flat .item-card, body.style-flat .tool-box { box-shadow: none !important; }
     body.style-bordered .card, body.style-bordered .item-card, body.style-bordered .tool-box { box-shadow: none !important; border-width: 2px !important; }
-    body.style-elevated .card, body.style-elevated .item-card, body.style-elevated .tool-box { box-shadow: 0 12px 30px rgba(0,0,0,0.15) !important; }
+    body.style-elevated .card, body.style-elevated .item-card, body.style-elevated .tool-box { box-shadow: 0 12px 30px rgba(0,0,0,0.16) !important; }
     body.style-glass .card, body.style-glass .tool-box, body.style-glass .item-card {
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
@@ -824,18 +839,19 @@
     }
     body.style-neon_glow .card, body.style-neon_glow .tool-box {
       border: 1.5px solid var(--gold) !important;
-      box-shadow: 0 0 16px var(--gold-soft), 0 4px 16px rgba(0,0,0,0.12) !important;
+      box-shadow: 0 0 18px var(--gold-soft), 0 4px 16px rgba(0,0,0,0.14) !important;
     }
     body.style-neumorphic .card, body.style-neumorphic .tool-box {
       border: none !important;
-      box-shadow: 6px 6px 14px rgba(0,0,0,0.10), -4px -4px 12px rgba(255,255,255,0.06) !important;
+      box-shadow: 6px 6px 14px rgba(0,0,0,0.11), -4px -4px 12px rgba(255,255,255,0.06) !important;
     }
+    body.style-accent_side .card, body.style-accent_side .tool-box { border-right: 5px solid var(--gold) !important; }
+    body.style-accent_top .card, body.style-accent_top .tool-box { border-top: 4px solid var(--gold) !important; }
 
     body.ui-compact .card { padding: 12px; margin-bottom: 10px; }
     body.ui-compact .item-card, body.ui-compact .tool-box { padding: 10px; }
     body.ui-compact .hero { padding: 12px 14px 14px; }
 
-    /* Navigation Bar Shapes */
     body.nav-floating .mobile-nav {
       left: 12px; right: 12px; bottom: 10px;
       border-radius: 22px;
@@ -850,23 +866,31 @@
       box-shadow: 0 10px 28px rgba(0,0,0,0.22);
       padding: 5px 8px;
     }
+    body.nav-dock_glass .mobile-nav {
+      left: 10px; right: 10px; bottom: 8px;
+      border-radius: 20px;
+      background: rgba(15, 25, 38, 0.72) !important;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #fff;
+    }
     body.nav-minimal .mobile-nav button { font-size: 0; padding: 8px 2px; }
     body.nav-minimal .mobile-nav button .ico { font-size: 1.45rem; margin: 0; }
 
-    /* Theme & Wallpaper Studio Modal Grids */
-    .theme-preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin: 10px 0 14px; max-height: 280px; overflow-y: auto; padding: 2px; }
+    .theme-preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; margin: 8px 0 12px; max-height: 290px; overflow-y: auto; padding: 2px; }
     .theme-preset-card { border: 2px solid var(--border); border-radius: 13px; padding: 8px; cursor: pointer; background: var(--bg); transition: 0.16s; text-align: right; display: flex; flex-direction: column; gap: 5px; }
     .theme-preset-card.active { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); transform: translateY(-1px); }
-    .theme-preview-bar { height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; padding: 0 7px; border: 1px solid rgba(128,128,128,0.25); }
+    .theme-preview-bar { height: 26px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; padding: 0 7px; border: 1px solid rgba(128,128,128,0.25); }
     .theme-swatch-dots { display: flex; gap: 3px; }
-    .theme-swatch-dots span { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.8); display: inline-block; }
-    .theme-preset-name { font-weight: 800; font-size: 0.8rem; color: var(--text); }
-    .theme-preset-tag { font-size: 0.68rem; color: var(--muted); }
+    .theme-swatch-dots span { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.8); display: inline-block; }
+    .theme-preset-name { font-weight: 800; font-size: 0.78rem; color: var(--text); }
+    .theme-preset-tag { font-size: 0.66rem; color: var(--muted); }
 
-    .wp-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; margin: 8px 0 12px; max-height: 270px; overflow-y: auto; padding: 2px; }
+    .wp-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); gap: 8px; margin: 8px 0 10px; max-height: 265px; overflow-y: auto; padding: 2px; }
     .wp-card {
       position: relative;
-      height: 84px;
+      height: 82px;
       border-radius: 12px;
       overflow: hidden;
       cursor: pointer;
@@ -880,14 +904,18 @@
     .wp-card.active { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); transform: scale(0.98); }
     .wp-card-label {
       width: 100%;
-      padding: 4px 7px;
-      background: linear-gradient(to top, rgba(0,0,0,0.82), rgba(0,0,0,0.15));
+      padding: 4px 6px;
+      background: linear-gradient(to top, rgba(0,0,0,0.84), rgba(0,0,0,0.12));
       color: #fff;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
       line-height: 1.3;
     }
-
+    .wp-live-badge {
+      position: absolute; top: 5px; left: 5px;
+      background: rgba(0,0,0,0.65); color: #FDE047;
+      font-size: 0.62rem; font-weight: 800; padding: 2px 6px; border-radius: 999px;
+    }
     .color-row-wrap { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 8px 0 10px; }
     .color-pick-box { background: var(--bg); border: 1px solid var(--border); border-radius: 11px; padding: 7px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.78rem; font-weight: 700; }
     .color-pick-box input[type="color"] { width: 38px; height: 28px; border: none; background: transparent; cursor: pointer; padding: 0; }
@@ -898,6 +926,7 @@
 </head>
 <body>
   <div id="manarahWallpaperLayer"></div>
+  <canvas id="manarahLiveWpCanvas"></canvas>
   <div id="manarahWallpaperOverlay"></div>
   <!-- Auto-Update Notification Bar (OTA) -->
   <div id="otaUpdateBar">
@@ -1644,65 +1673,71 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
 
   <!-- Theme & Customizer Studio Modal -->
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
-    <div class="modal" style="max-width:610px;">
+    <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والأشكال والخلفيات</h3>
+        <h3>🎨 استوديو المظهر والخلفيات والأشكال الشامل</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">
-        <!-- 1. خلفيات العالم أو من جهازك -->
         <div class="fed-box" style="margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-            <strong style="color:var(--gold);font-size:0.94rem;">🌍 1. خلفيات العالم أو صورة من جهازك:</strong>
+            <strong style="color:var(--gold);font-size:0.94rem;">🌍 1. خلفيات العالم والمتحركة أو من جهازك:</strong>
             <button type="button" class="btn btn-sm btn-outline" onclick="clearManarahWallpaper()">🚫 بدون خلفية</button>
           </div>
-          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
             <label class="btn btn-sm btn-gold" style="cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-              🖼️ اختر صورة من جهازك
+              🖼️ صورة من جهازك
               <input type="file" id="customWallpaperInput" accept="image/*" style="display:none;" onchange="handleUserWallpaperUpload(this)" />
             </label>
-            <input type="url" id="customWallpaperUrlInp" class="input" style="flex:1;min-width:160px;padding:6px 10px;font-size:0.8rem;" placeholder="أو الصق رابط صورة مباشرة..." onkeydown="if(event.key==='Enter') applyWallpaperFromUrl()" />
+            <input type="url" id="customWallpaperUrlInp" class="input" style="flex:1;min-width:140px;padding:6px 10px;font-size:0.79rem;" placeholder="أو الصق رابط صورة..." onkeydown="if(event.key==='Enter') applyWallpaperFromUrl()" />
             <button type="button" class="btn btn-sm btn-outline" onclick="applyWallpaperFromUrl()">تطبيق</button>
           </div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input type="text" id="worldWpSearchInp" class="input" style="flex:1;padding:6px 10px;font-size:0.8rem;" placeholder="🔍 ابحث عن خلفية لأي مكان في العالم (مثال: مكة، إسطنبول، جبال، Maldives، Tokyo)..." onkeydown="if(event.key==='Enter') searchWorldWallpapersLive()" />
+            <button type="button" class="btn btn-sm btn-gold" onclick="searchWorldWallpapersLive()">🔍 بحث</button>
+          </div>
+          <div id="worldWpSearchResults" class="wp-gallery-grid" style="display:none;max-height:190px;margin-bottom:8px;border-bottom:1px dashed var(--border);padding-bottom:8px;"></div>
+
           <div class="chips" id="wpCatChips" style="margin-bottom:6px;">
-            <button type="button" class="chip active" data-wpcat="all" onclick="filterWorldWallpapers('all', this)">الكل (16)</button>
-            <button type="button" class="chip" data-wpcat="holy" onclick="filterWorldWallpapers('holy', this)">🕌 معالم إسلامية وعالمية</button>
-            <button type="button" class="chip" data-wpcat="nature" onclick="filterWorldWallpapers('nature', this)">🏔️ طبيعة وعجائب العالم</button>
+            <button type="button" class="chip active" data-wpcat="all" onclick="filterWorldWallpapers('all', this)">الكل (42)</button>
+            <button type="button" class="chip" data-wpcat="live" onclick="filterWorldWallpapers('live', this)">✨ متحركة حية (10)</button>
+            <button type="button" class="chip" data-wpcat="holy" onclick="filterWorldWallpapers('holy', this)">🕌 مساجد ومعالم إسلامية (10)</button>
+            <button type="button" class="chip" data-wpcat="world" onclick="filterWorldWallpapers('world', this)">🗼 عجائب ومعالم العالم (10)</button>
+            <button type="button" class="chip" data-wpcat="nature" onclick="filterWorldWallpapers('nature', this)">🏔️ طبيعة وبحار وسماء (12)</button>
           </div>
           <div id="worldWallpaperGrid" class="wp-gallery-grid"></div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
             <div>
-              <div class="meta" style="font-size:0.75rem;font-weight:700;">🌑 تعتيم الخلفية: <strong id="wpDimVal" style="color:var(--gold);">45%</strong></div>
+              <div class="meta" style="font-size:0.74rem;font-weight:700;">🌑 تعتيم الخلفية: <strong id="wpDimVal" style="color:var(--gold);">45%</strong></div>
               <input type="range" id="wpDimSlider" min="0" max="85" step="5" value="45" style="width:100%;accent-color:var(--gold);" oninput="updateWallpaperOpt('dim', Number(this.value)/100)" />
             </div>
             <div>
-              <div class="meta" style="font-size:0.75rem;font-weight:700;">🌫️ ضبابية الخلفية: <strong id="wpBlurVal" style="color:var(--gold);">0px</strong></div>
+              <div class="meta" style="font-size:0.74rem;font-weight:700;">🌫️ ضبابية الخلفية: <strong id="wpBlurVal" style="color:var(--gold);">0px</strong></div>
               <input type="range" id="wpBlurSlider" min="0" max="12" step="1" value="0" style="width:100%;accent-color:var(--gold);" oninput="updateWallpaperOpt('blur', Number(this.value))" />
             </div>
             <div>
-              <div class="meta" style="font-size:0.75rem;font-weight:700;">🪟 شفافية البطاقات: <strong id="wpCardOpVal" style="color:var(--gold);">92%</strong></div>
-              <input type="range" id="wpCardOpSlider" min="60" max="100" step="4" value="92" style="width:100%;accent-color:var(--gold);" oninput="updateWallpaperOpt('cardAlpha', Number(this.value)/100)" />
+              <div class="meta" style="font-size:0.74rem;font-weight:700;">🪟 شفافية البطاقات: <strong id="wpCardOpVal" style="color:var(--gold);">90%</strong></div>
+              <input type="range" id="wpCardOpSlider" min="55" max="100" step="5" value="90" style="width:100%;accent-color:var(--gold);" oninput="updateWallpaperOpt('cardAlpha', Number(this.value)/100)" />
             </div>
           </div>
         </div>
 
-        <!-- 2. الثيمات الجاهزة (26) -->
         <div style="margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-            <strong style="color:var(--gold);font-size:0.94rem;">✨ 2. الثيمات الجاهزة (26 تصميماً):</strong>
+            <strong style="color:var(--gold);font-size:0.94rem;">✨ 2. الثيمات الجاهزة (42 تصميماً):</strong>
             <button type="button" class="btn btn-sm btn-gold" onclick="randomizeManarahDesign()">🎲 فاجئني بتصميم</button>
           </div>
           <div class="chips" id="themeCatFilterChips" style="margin-bottom:6px;">
-            <button type="button" class="chip active" data-tcat="all" onclick="filterThemePresets('all', this)">الكل (26)</button>
+            <button type="button" class="chip active" data-tcat="all" onclick="filterThemePresets('all', this)">الكل (42)</button>
             <button type="button" class="chip" data-tcat="islamic" onclick="filterThemePresets('islamic', this)">🕌 إسلامي وتراثي</button>
             <button type="button" class="chip" data-tcat="light" onclick="filterThemePresets('light', this)">☀️ نهاري ومودرن</button>
-            <button type="button" class="chip" data-tcat="pastel" onclick="filterThemePresets('pastel', this)">🌸 ناعم وباستيل</button>
+            <button type="button" class="chip" data-tcat="pastel" onclick="filterThemePresets('pastel', this)">🌸 باستيل وناعم</button>
+            <button type="button" class="chip" data-tcat="vibrant" onclick="filterThemePresets('vibrant', this)">🌈 تدرجات عصرية</button>
             <button type="button" class="chip" data-tcat="dark" onclick="filterThemePresets('dark', this)">🌙 ليلي و OLED</button>
           </div>
           <div id="themePresetGrid" class="theme-preset-grid"></div>
         </div>
 
-        <!-- 3. ألوان مخصصة بحرية -->
         <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
           <strong style="color:var(--gold);font-size:0.92rem;display:block;margin-bottom:6px;">🎨 3. ألوان مخصصة بحرية:</strong>
           <div class="accent-quick-row" id="quickAccentRow"></div>
@@ -1714,9 +1749,8 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
           </div>
         </div>
 
-        <!-- 4. الخطوط وحجم الواجهة -->
         <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
-          <strong style="color:var(--gold);font-size:0.92rem;display:block;margin-bottom:8px;">✍️ 4. الخطوط وحجم الواجهة:</strong>
+          <strong style="color:var(--gold);font-size:0.92rem;display:block;margin-bottom:8px;">✍️ 4. الخطوط العربية (10 خطوط) وحجم الواجهة:</strong>
           <div class="chips" id="fontFamilyChips" style="margin-bottom:10px;"></div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <span class="meta" style="font-weight:700;">🔠 حجم خط التطبيق: <strong id="uiScaleVal" style="color:var(--gold);">100%</strong></span>
@@ -1724,19 +1758,22 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
           </div>
         </div>
 
-        <!-- 5. الأشكال الهندسية والزخارف والبطاقات -->
         <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
           <strong style="color:var(--gold);font-size:0.92rem;display:block;margin-bottom:8px;">🔷 5. الأشكال الهندسية والزخارف والبطاقات:</strong>
-          <div class="meta" style="margin-bottom:4px;">شكل الحواف والزوايا:</div>
+          <div class="meta" style="margin-bottom:4px;">شكل الحواف والزوايا (10 أشكال):</div>
           <div class="chips" id="radiusStyleChips" style="margin-bottom:9px;">
             <button type="button" class="chip" data-rad="sharp" onclick="updateCustomDesignField('cornerShape', 'sharp')">مربع حاد</button>
             <button type="button" class="chip" data-rad="soft" onclick="updateCustomDesignField('cornerShape', 'soft')">خفيف</button>
             <button type="button" class="chip" data-rad="balanced" onclick="updateCustomDesignField('cornerShape', 'balanced')">متوازن</button>
             <button type="button" class="chip" data-rad="round" onclick="updateCustomDesignField('cornerShape', 'round')">دائري ناعم</button>
-            <button type="button" class="chip" data-rad="leaf" onclick="updateCustomDesignField('cornerShape', 'leaf')">ورقة إسلامية 🍃</button>
+            <button type="button" class="chip" data-rad="ultra_round" onclick="updateCustomDesignField('cornerShape', 'ultra_round')">منحني جداً</button>
+            <button type="button" class="chip" data-rad="leaf" onclick="updateCustomDesignField('cornerShape', 'leaf')">ورقة يمين 🍃</button>
+            <button type="button" class="chip" data-rad="leaf_rev" onclick="updateCustomDesignField('cornerShape', 'leaf_rev')">ورقة يسار 🌿</button>
             <button type="button" class="chip" data-rad="arch" onclick="updateCustomDesignField('cornerShape', 'arch')">قوس محرابي 🕌</button>
+            <button type="button" class="chip" data-rad="petal" onclick="updateCustomDesignField('cornerShape', 'petal')">بتلة زهرة 🌸</button>
+            <button type="button" class="chip" data-rad="ribbon" onclick="updateCustomDesignField('cornerShape', 'ribbon')">شريط جانبي</button>
           </div>
-          <div class="meta" style="margin-bottom:4px;">شكل وتصميم البطاقات:</div>
+          <div class="meta" style="margin-bottom:4px;">نمط البطاقات (10 أنماط):</div>
           <div class="chips" id="cardStyleChips" style="margin-bottom:9px;">
             <button type="button" class="chip" data-cs="soft" onclick="updateCustomDesignField('cardStyle', 'soft')">ظل ناعم</button>
             <button type="button" class="chip" data-cs="bordered" onclick="updateCustomDesignField('cardStyle', 'bordered')">إطار واضح</button>
@@ -1745,34 +1782,58 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
             <button type="button" class="chip" data-cs="elevated" onclick="updateCustomDesignField('cardStyle', 'elevated')">بارز 3D</button>
             <button type="button" class="chip" data-cs="neon_glow" onclick="updateCustomDesignField('cardStyle', 'neon_glow')">إطار متوهج</button>
             <button type="button" class="chip" data-cs="neumorphic" onclick="updateCustomDesignField('cardStyle', 'neumorphic')">ناعم مجسّم</button>
+            <button type="button" class="chip" data-cs="accent_side" onclick="updateCustomDesignField('cardStyle', 'accent_side')">شريط جانبي ذهبي</button>
+            <button type="button" class="chip" data-cs="accent_top" onclick="updateCustomDesignField('cardStyle', 'accent_top')">شريط علوي ملون</button>
             <button type="button" class="chip" data-cs="flat" onclick="updateCustomDesignField('cardStyle', 'flat')">مسطّح</button>
           </div>
-          <div class="meta" style="margin-bottom:4px;">شكل الهيدر العلوي:</div>
+          <div class="meta" style="margin-bottom:4px;">شكل الأزرار (5 أشكال):</div>
+          <div class="chips" id="btnShapeChips" style="margin-bottom:9px;">
+            <button type="button" class="chip" data-bs="default" onclick="updateCustomDesignField('btnShape', 'default')">متناسق تلقائياً</button>
+            <button type="button" class="chip" data-bs="pill" onclick="updateCustomDesignField('btnShape', 'pill')">كبسولة دائرية</button>
+            <button type="button" class="chip" data-bs="square" onclick="updateCustomDesignField('btnShape', 'square')">مربع حاد</button>
+            <button type="button" class="chip" data-bs="leaf_btn" onclick="updateCustomDesignField('btnShape', 'leaf_btn')">ورقة ناعمة</button>
+            <button type="button" class="chip" data-bs="outline_3d" onclick="updateCustomDesignField('btnShape', 'outline_3d')">أزرار بارزة 3D</button>
+          </div>
+          <div class="meta" style="margin-bottom:4px;">شكل الهيدر العلوي (6 أشكال):</div>
           <div class="chips" id="heroShapeChips" style="margin-bottom:9px;">
             <button type="button" class="chip" data-hshape="classic" onclick="updateCustomDesignField('heroShape', 'classic')">مستقيم كلاسيك</button>
             <button type="button" class="chip" data-hshape="curved" onclick="updateCustomDesignField('heroShape', 'curved')">قوس سفلي</button>
             <button type="button" class="chip" data-hshape="arch" onclick="updateCustomDesignField('heroShape', 'arch')">قبة منحنية</button>
             <button type="button" class="chip" data-hshape="floating" onclick="updateCustomDesignField('heroShape', 'floating')">بطاقة عائمة</button>
+            <button type="button" class="chip" data-hshape="wave_slant" onclick="updateCustomDesignField('heroShape', 'wave_slant')">مائل عصري</button>
+            <button type="button" class="chip" data-hshape="compact_bar" onclick="updateCustomDesignField('heroShape', 'compact_bar')">شريط رفيع</button>
           </div>
-          <div class="meta" style="margin-bottom:4px;">زخرفة الهيدر الهندسية:</div>
+          <div class="meta" style="margin-bottom:4px;">زخرفة الهيدر الهندسية (8 زخارف):</div>
           <div class="chips" id="patternStyleChips" style="margin-bottom:9px;">
             <button type="button" class="chip" data-pat="dots" onclick="updateCustomDesignField('patternStyle', 'dots')">نقاط ذهبية</button>
             <button type="button" class="chip" data-pat="stars" onclick="updateCustomDesignField('patternStyle', 'stars')">نجوم هندسية</button>
             <button type="button" class="chip" data-pat="arabesque" onclick="updateCustomDesignField('patternStyle', 'arabesque')">معيّنات أرابيسك</button>
             <button type="button" class="chip" data-pat="grid" onclick="updateCustomDesignField('patternStyle', 'grid')">شبكة هندسية</button>
+            <button type="button" class="chip" data-pat="checker" onclick="updateCustomDesignField('patternStyle', 'checker')">فسيفساء</button>
+            <button type="button" class="chip" data-pat="rings" onclick="updateCustomDesignField('patternStyle', 'rings')">دوائر متداخلة</button>
             <button type="button" class="chip" data-pat="waves" onclick="updateCustomDesignField('patternStyle', 'waves')">تموجات</button>
             <button type="button" class="chip" data-pat="none" onclick="updateCustomDesignField('patternStyle', 'none')">صافي</button>
           </div>
-          <div class="meta" style="margin-bottom:4px;">شكل شريط التنقل السفلي:</div>
+          <div class="meta" style="margin-bottom:4px;">شكل شريط التنقل السفلي (5 أشكال):</div>
           <div class="chips" id="navStyleChips" style="margin-bottom:9px;">
             <button type="button" class="chip" data-nav="classic" onclick="updateCustomDesignField('navStyle', 'classic')">ثابت كلاسيك</button>
             <button type="button" class="chip" data-nav="floating" onclick="updateCustomDesignField('navStyle', 'floating')">عائم أنيق</button>
             <button type="button" class="chip" data-nav="pill" onclick="updateCustomDesignField('navStyle', 'pill')">كبسولة دائرية</button>
+            <button type="button" class="chip" data-nav="dock_glass" onclick="updateCustomDesignField('navStyle', 'dock_glass')">زجاجي عائم</button>
             <button type="button" class="chip" data-nav="minimal" onclick="updateCustomDesignField('navStyle', 'minimal')">أيقونات فقط</button>
           </div>
           <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;margin-top:6px;cursor:pointer;">
             <input type="checkbox" id="custCompactChk" onchange="updateCustomDesignField('compact', this.checked)" /> تفعيل الوضع المدمج (عرض محتوى أكثر في الشاشة)
           </label>
+        </div>
+
+        <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
+          <strong style="color:var(--gold);font-size:0.92rem;display:block;margin-bottom:6px;">💾 6. احفظ تصميمك الخاص للتبديل السريع:</strong>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input type="text" id="saveCustomDesignNameInp" class="input" style="flex:1;padding:6px 10px;font-size:0.8rem;" placeholder="سمّ تصميمك (مثال: تصميمي الليلي المفضل)..." />
+            <button type="button" class="btn btn-sm btn-gold" onclick="saveCurrentDesignSlot()">💾 حفظ</button>
+          </div>
+          <div id="savedDesignSlotsBox" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
         </div>
 
         <div class="card-actions" style="justify-content:space-between;">

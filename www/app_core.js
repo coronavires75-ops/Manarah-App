@@ -4284,24 +4284,53 @@ window.runEmbedSiteSearch = function() {
   tab.append(box);
 })();
 
-/* =================== MANARAH ULTIMATE THEME, SHAPES & WORLD WALLPAPER STUDIO ENGINE =================== */
+/* =================== MANARAH MEGA THEME, SHAPES, LIVE ANIMATED & WORLD WALLPAPER STUDIO ENGINE =================== */
+const MANARAH_LIVE_WALLPAPERS = [
+  { id: 'live_stars', cat: 'live', name: 'نجوم الليل المتلألئة', bg: 'linear-gradient(180deg,#030712,#0B1930,#112642)', pColor: '#FDE68A', mode: 'stars' },
+  { id: 'live_aurora', cat: 'live', name: 'الشفق القطبي المتحرك', bg: 'linear-gradient(135deg,#041418,#0A2E2A,#10213D)', pColor: '#34D399', mode: 'aurora' },
+  { id: 'live_gold_islamic', cat: 'live', name: 'بريق إسلامي ذهبي', bg: 'linear-gradient(135deg,#0A1B2E,#122D48,#0C1F33)', pColor: '#EAB308', mode: 'bokeh' },
+  { id: 'live_ramadan', cat: 'live', name: 'أضواء رمضانية دافئة', bg: 'linear-gradient(135deg,#1B0F08,#3A1F0D,#1E1109)', pColor: '#F59E0B', mode: 'lanterns' },
+  { id: 'live_emerald', cat: 'live', name: 'نسيم الروضة الزمردي', bg: 'linear-gradient(135deg,#041C14,#0D3B2A,#07261B)', pColor: '#6EE7B7', mode: 'float_up' },
+  { id: 'live_ocean', cat: 'live', name: 'أعماق المحيط الهادئ', bg: 'linear-gradient(180deg,#051923,#003554,#006494)', pColor: '#7DD3FC', mode: 'waves' },
+  { id: 'live_snow', cat: 'live', name: 'ثلوج هادئة متساقطة', bg: 'linear-gradient(180deg,#0F172A,#1E293B,#334155)', pColor: '#F8FAFC', mode: 'snow' },
+  { id: 'live_nebula', cat: 'live', name: 'مجرة بنفسجية متوهجة', bg: 'linear-gradient(135deg,#120824,#261147,#0E071B)', pColor: '#C084FC', mode: 'stars' },
+  { id: 'live_sunset', cat: 'live', name: 'شفق الغروب المضيء', bg: 'linear-gradient(180deg,#2B1028,#7C2D12,#B45309)', pColor: '#FDBA74', mode: 'bokeh' },
+  { id: 'live_desert', cat: 'live', name: 'رمال الصحراء الذهبية', bg: 'linear-gradient(135deg,#24150B,#4A2B16,#2C1A0E)', pColor: '#FCD34D', mode: 'float_up' }
+];
+
 const MANARAH_WORLD_WALLPAPERS = [
   { id: 'kaaba', cat: 'holy', name: 'الكعبة المشرفة — مكة', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Kaaba_Masjid_Haraam_Makkah.jpg/960px-Kaaba_Masjid_Haraam_Makkah.jpg', fallback: 'linear-gradient(135deg,#1A1610,#3B2F1D)' },
   { id: 'madinah', cat: 'holy', name: 'المسجد النبوي — المدينة', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Al-Masjid_AL-Nabawi_Door800x600x300.jpg/960px-Al-Masjid_AL-Nabawi_Door800x600x300.jpg', fallback: 'linear-gradient(135deg,#0B361C,#1D703E)' },
   { id: 'aqsa', cat: 'holy', name: 'قبة الصخرة — القدس', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Jerusalem-2013%282%29-Temple_Mount-Dome_of_the_Rock_%28SE_exposure%29.jpg/960px-Jerusalem-2013%282%29-Temple_Mount-Dome_of_the_Rock_%28SE_exposure%29.jpg', fallback: 'linear-gradient(135deg,#132640,#2B5285)' },
-  { id: 'zayed', cat: 'holy', name: 'جامع الشيخ زايد', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Sheikh_Zayed_Mosque_view.jpg/960px-Sheikh_Zayed_Mosque_view.jpg', fallback: 'linear-gradient(135deg,#1E3A8A,#38BDF8)' },
-  { id: 'ayasofya', cat: 'holy', name: 'مسجد آيا صوفيا — إسطنبول', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Hagia_Sophia_Mars_2013.jpg/960px-Hagia_Sophia_Mars_2013.jpg', fallback: 'linear-gradient(135deg,#5B3E22,#9E6240)' },
+  { id: 'zayed', cat: 'holy', name: 'جامع الشيخ زايد — أبوظبي', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Sheikh_Zayed_Mosque_view.jpg/960px-Sheikh_Zayed_Mosque_view.jpg', fallback: 'linear-gradient(135deg,#1E3A8A,#38BDF8)' },
+  { id: 'ayasofya', cat: 'holy', name: 'آيا صوفيا — إسطنبول', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Hagia_Sophia_Mars_2013.jpg/960px-Hagia_Sophia_Mars_2013.jpg', fallback: 'linear-gradient(135deg,#5B3E22,#9E6240)' },
   { id: 'alhambra', cat: 'holy', name: 'قصر الحمراء — الأندلس', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg/960px-Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg', fallback: 'linear-gradient(135deg,#4C1A09,#A33B17)' },
   { id: 'azhar', cat: 'holy', name: 'الجامع الأزهر — القاهرة', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Al-Azhar_Mosque%2C_Cairo.jpg/960px-Al-Azhar_Mosque%2C_Cairo.jpg', fallback: 'linear-gradient(135deg,#3D2814,#7B5530)' },
-  { id: 'tajmahal', cat: 'holy', name: 'تاج محل — الهند', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Taj_Mahal_%28Edited%29.jpeg/960px-Taj_Mahal_%28Edited%29.jpeg', fallback: 'linear-gradient(135deg,#0F4C5C,#186E85)' },
-  { id: 'milkyway', cat: 'nature', name: 'مجرة درب التبانة والنجوم', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/The_Milky_Way_over_the_Pinnacles%2C_Western_Australia.jpg/960px-The_Milky_Way_over_the_Pinnacles%2C_Western_Australia.jpg', fallback: 'linear-gradient(135deg,#050B18,#193A57)' },
+  { id: 'hassan2', cat: 'holy', name: 'مسجد الحسن الثاني — المغرب', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Casablanca_Hassan_II_Mosque_2019.jpg/960px-Casablanca_Hassan_II_Mosque_2019.jpg', fallback: 'linear-gradient(135deg,#0F4C5C,#16697A)' },
+  { id: 'cordoba', cat: 'holy', name: 'مسجد قرطبة — الأندلس', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/03/Mosque_Cordoba.jpg/960px-Mosque_Cordoba.jpg', fallback: 'linear-gradient(135deg,#7C2D12,#D97706)' },
+  { id: 'blue_mosque', cat: 'holy', name: 'المسجد الأزرق — إسطنبول', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/03/Blue_Mosque_Courtyard_Dusk_Wikimedia_Commons.jpg/960px-Blue_Mosque_Courtyard_Dusk_Wikimedia_Commons.jpg', fallback: 'linear-gradient(135deg,#132A40,#284D7D)' },
+  { id: 'pyramids', cat: 'world', name: 'أهرامات الجيزة — مصر', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e3/Kheops-Pyramid.jpg/960px-Kheops-Pyramid.jpg', fallback: 'linear-gradient(135deg,#5B341E,#C78A3B)' },
+  { id: 'tajmahal', cat: 'world', name: 'تاج محل — الهند', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Taj_Mahal_%28Edited%29.jpeg/960px-Taj_Mahal_%28Edited%29.jpeg', fallback: 'linear-gradient(135deg,#0F4C5C,#186E85)' },
+  { id: 'petra', cat: 'world', name: 'البتراء — الأردن', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/Treasury_petra_crop.jpeg/960px-Treasury_petra_crop.jpeg', fallback: 'linear-gradient(135deg,#7C2D12,#B45309)' },
+  { id: 'burj_khalifa', cat: 'world', name: 'برج خليفة — دبي', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Burj_Khalifa.jpg/800px-Burj_Khalifa.jpg', fallback: 'linear-gradient(135deg,#0F172A,#2563EB)' },
+  { id: 'fuji', cat: 'world', name: 'جبل فوجي — اليابان', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/080103_hakkai_fuji.jpg/960px-080103_hakkai_fuji.jpg', fallback: 'linear-gradient(135deg,#1E3A5F,#38BDF8)' },
+  { id: 'santorini', cat: 'world', name: 'سانتوريني — اليونان', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Oia%2C_Santorini_HDR_sunset.jpg/960px-Oia%2C_Santorini_HDR_sunset.jpg', fallback: 'linear-gradient(135deg,#0369A1,#38BDF8)' },
+  { id: 'venice', cat: 'world', name: 'البندقية — إيطاليا', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Santa_Maria_della_Salute_%2850428075772%29.jpg/960px-Santa_Maria_della_Salute_%2850428075772%29.jpg', fallback: 'linear-gradient(135deg,#1E3A8A,#C89B3C)' },
+  { id: 'eiffel', cat: 'world', name: 'برج إيفل — باريس', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Tour_Eiffel_Wikimedia_Commons_%28cropped%29.jpg/800px-Tour_Eiffel_Wikimedia_Commons_%28cropped%29.jpg', fallback: 'linear-gradient(135deg,#1E293B,#64748B)' },
+  { id: 'great_wall', cat: 'world', name: 'سور الصين العظيم', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/The_Great_Wall_of_China_at_Jinshanling-edit.jpg/960px-The_Great_Wall_of_China_at_Jinshanling-edit.jpg', fallback: 'linear-gradient(135deg,#3F6212,#84CC16)' },
+  { id: 'machu_picchu', cat: 'world', name: 'ماتشو بيتشو — بيرو', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Machu_Picchu%2C_Peru.jpg/960px-Machu_Picchu%2C_Peru.jpg', fallback: 'linear-gradient(135deg,#065F46,#10B981)' },
+  { id: 'milkyway', cat: 'nature', name: 'مجرة درب التبانة', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/The_Milky_Way_over_the_Pinnacles%2C_Western_Australia.jpg/960px-The_Milky_Way_over_the_Pinnacles%2C_Western_Australia.jpg', fallback: 'linear-gradient(135deg,#050B18,#193A57)' },
   { id: 'aurora', cat: 'nature', name: 'الشفق القطبي — النرويج', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Polarlicht_2.jpg/960px-Polarlicht_2.jpg', fallback: 'linear-gradient(135deg,#061C15,#174E3D)' },
-  { id: 'alps', cat: 'nature', name: 'جبال الألب السويسرية', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Everest_North_Face_toward_Base_Camp_Tibet_Luca_Galuzzi_2006.jpg/960px-Everest_North_Face_toward_Base_Camp_Tibet_Luca_Galuzzi_2006.jpg', fallback: 'linear-gradient(135deg,#0F172A,#2563EB)' },
+  { id: 'alps', cat: 'nature', name: 'جبال الهيمالايا والألب', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Everest_North_Face_toward_Base_Camp_Tibet_Luca_Galuzzi_2006.jpg/960px-Everest_North_Face_toward_Base_Camp_Tibet_Luca_Galuzzi_2006.jpg', fallback: 'linear-gradient(135deg,#0F172A,#2563EB)' },
   { id: 'wadirum', cat: 'nature', name: 'صحراء وادي رم — الأردن', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c0/Wadi_Rum_desert.jpg/960px-Wadi_Rum_desert.jpg', fallback: 'linear-gradient(135deg,#4F2C19,#9E6240)' },
-  { id: 'waterfall', cat: 'nature', name: 'شلالات الطبيعة الخضراء', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Plitvice_Lakes_National_Park_%282%29.jpg/960px-Plitvice_Lakes_National_Park_%282%29.jpg', fallback: 'linear-gradient(135deg,#082E23,#196B52)' },
+  { id: 'waterfall', cat: 'nature', name: 'شلالات بليتفيتش الخضراء', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Plitvice_Lakes_National_Park_%282%29.jpg/960px-Plitvice_Lakes_National_Park_%282%29.jpg', fallback: 'linear-gradient(135deg,#082E23,#196B52)' },
   { id: 'ocean_sunset', cat: 'nature', name: 'غروب المحيط الهادئ', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Sunset_2007-1.jpg/960px-Sunset_2007-1.jpg', fallback: 'linear-gradient(135deg,#5C2607,#D97706)' },
   { id: 'mist_forest', cat: 'nature', name: 'غابة الضباب الصباحي', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/A_misty_morning_in_the_forest.jpg/960px-A_misty_morning_in_the_forest.jpg', fallback: 'linear-gradient(135deg,#043D2D,#059669)' },
-  { id: 'golden_dunes', cat: 'nature', name: 'الكثبان الذهبية', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Rub_al_Khali_002.JPG/960px-Rub_al_Khali_002.JPG', fallback: 'linear-gradient(135deg,#6E2E09,#D97706)' }
+  { id: 'golden_dunes', cat: 'nature', name: 'كثبان الربع الخالي', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Rub_al_Khali_002.JPG/960px-Rub_al_Khali_002.JPG', fallback: 'linear-gradient(135deg,#6E2E09,#D97706)' },
+  { id: 'maldives', cat: 'nature', name: 'شواطئ جزر المالديف', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Maldives_Beach.jpg/960px-Maldives_Beach.jpg', fallback: 'linear-gradient(135deg,#0369A1,#2DD4BF)' },
+  { id: 'moraine_lake', cat: 'nature', name: 'بحيرة مورين — كندا', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Moraine_Lake_17092005.jpg/960px-Moraine_Lake_17092005.jpg', fallback: 'linear-gradient(135deg,#0E3442,#0284C7)' },
+  { id: 'sakura', cat: 'nature', name: 'أزهار الكرز — اليابان', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0a/Sakura_in_Tokyo.jpg/960px-Sakura_in_Tokyo.jpg', fallback: 'linear-gradient(135deg,#831843,#F472B6)' },
+  { id: 'full_moon', cat: 'nature', name: 'القمر المكتمل والسماء', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/FullMoon2010.jpg/960px-FullMoon2010.jpg', fallback: 'linear-gradient(135deg,#05070E,#1E293B)' }
 ];
 
 const MANARAH_THEME_PRESETS = [
@@ -4313,32 +4342,51 @@ const MANARAH_THEME_PRESETS = [
   { id: 'aqsa_stone', cat: 'islamic', name: 'قبة الصخرة', tag: 'تراثي • لازوردي وذهبي', dark: false, primary: '#1E3A5F', primaryLight: '#284D7D', gold: '#DDA32B', bg: '#F9F6EE', card: '#FFFFFF', text: '#1F2933', muted: '#616E7C', border: '#E4DEC9', heroBg: 'linear-gradient(135deg, #132640 0%, #1E3A5F 55%, #2B5285 100%)', prayerBg: 'linear-gradient(135deg, #162C4A 0%, #23446E 60%, #305C94 100%)' },
   { id: 'parchment', cat: 'islamic', name: 'ورقي مصحفي', tag: 'تراثي • مريح للقراءة', dark: false, primary: '#5B3E22', primaryLight: '#7A5430', gold: '#B68328', bg: '#F6EFE0', card: '#FBF7EC', text: '#2B2116', muted: '#6F5D48', border: '#DFD2B8', heroBg: 'linear-gradient(135deg, #3D2814 0%, #5B3E22 55%, #7B5530 100%)', prayerBg: 'linear-gradient(135deg, #432C16 0%, #634325 60%, #805934 100%)' },
   { id: 'ottoman_blue', cat: 'islamic', name: 'خزف إزنيق', tag: 'تراثي • فيروزي ونيلي', dark: false, primary: '#0F4C5C', primaryLight: '#16697A', gold: '#E09F3E', bg: '#F2F8F9', card: '#FFFFFF', text: '#132A30', muted: '#4F6D75', border: '#CFE3E8', heroBg: 'linear-gradient(135deg, #08303B 0%, #0F4C5C 55%, #186E85 100%)', prayerBg: 'linear-gradient(135deg, #0B3945 0%, #135B6E 60%, #1C7A94 100%)' },
+  { id: 'ramadan_gold', cat: 'islamic', name: 'فانوس رمضان', tag: 'رمضاني • ليلي دافئ', dark: true, primary: '#2B1B0E', primaryLight: '#452B15', gold: '#F59E0B', bg: '#120A05', card: '#1F1209', text: '#FEF3C7', muted: '#D6B88C', border: '#3D2614', heroBg: 'linear-gradient(135deg, #170C05 0%, #361F0D 55%, #543114 100%)', prayerBg: 'linear-gradient(135deg, #1F1107 0%, #422610 60%, #613918 100%)' },
+  { id: 'moroccan_zellige', cat: 'islamic', name: 'زليج مغربي', tag: 'تراثي • أزرق فاسي', dark: false, primary: '#1D4ED8', primaryLight: '#2563EB', gold: '#D97706', bg: '#F4F7FB', card: '#FFFFFF', text: '#172554', muted: '#475569', border: '#DBEAFE', heroBg: 'linear-gradient(135deg, #172554 0%, #1D4ED8 55%, #3B82F6 100%)', prayerBg: 'linear-gradient(135deg, #1E3A8A 0%, #1D4ED8 60%, #2563EB 100%)' },
   { id: 'pure_modern', cat: 'light', name: 'أبيض مودرن', tag: 'نهاري • أزرق نقي', dark: false, primary: '#1E40AF', primaryLight: '#2563EB', gold: '#0284C7', bg: '#F8FAFC', card: '#FFFFFF', text: '#0F172A', muted: '#64748B', border: '#E2E8F0', heroBg: 'linear-gradient(135deg, #0F172A 0%, #1E3A8A 55%, #2563EB 100%)', prayerBg: 'linear-gradient(135deg, #1E293B 0%, #1E40AF 60%, #0284C7 100%)' },
   { id: 'nordic_slate', cat: 'light', name: 'رمادي احترافي', tag: 'نهاري • هادئ وبسيط', dark: false, primary: '#334155', primaryLight: '#475569', gold: '#D97706', bg: '#F1F5F9', card: '#FFFFFF', text: '#0F172A', muted: '#64748B', border: '#CBD5E1', heroBg: 'linear-gradient(135deg, #1E293B 0%, #334155 55%, #475569 100%)', prayerBg: 'linear-gradient(135deg, #1E293B 0%, #334155 60%, #64748B 100%)' },
   { id: 'teal_breeze', cat: 'light', name: 'نسيم الفيروز', tag: 'نهاري • تركواز منعش', dark: false, primary: '#115E59', primaryLight: '#0F766E', gold: '#14B8A6', bg: '#F0FDFA', card: '#FFFFFF', text: '#134E4A', muted: '#4D7C78', border: '#CCFBF1', heroBg: 'linear-gradient(135deg, #093B38 0%, #115E59 55%, #0D9488 100%)', prayerBg: 'linear-gradient(135deg, #0D4A46 0%, #115E59 60%, #14B8A6 100%)' },
   { id: 'sunset_amber', cat: 'light', name: 'شفق العنبر', tag: 'نهاري • دافئ ومشرق', dark: false, primary: '#92400E', primaryLight: '#B45309', gold: '#F59E0B', bg: '#FFFBEB', card: '#FFFFFF', text: '#291D0E', muted: '#786144', border: '#FDE68A', heroBg: 'linear-gradient(135deg, #5C2607 0%, #92400E 55%, #D97706 100%)', prayerBg: 'linear-gradient(135deg, #6E2E09 0%, #B45309 60%, #D97706 100%)' },
   { id: 'desert', cat: 'light', name: 'صحراوي دافئ', tag: 'نهاري • ترابي رملي', dark: false, primary: '#7C4A2D', primaryLight: '#9A5F3D', gold: '#C78A3B', bg: '#FAF4EE', card: '#FFFFFF', text: '#2E1F16', muted: '#796254', border: '#E8D9CB', heroBg: 'linear-gradient(135deg, #4F2C19 0%, #7C4A2D 55%, #9E6240 100%)', prayerBg: 'linear-gradient(135deg, #5B341E 0%, #865132 60%, #A96B47 100%)' },
   { id: 'forest_sage', cat: 'light', name: 'مريمية الطبيعة', tag: 'نهاري • زيتوني هادي', dark: false, primary: '#3F6212', primaryLight: '#4D7C0F', gold: '#84CC16', bg: '#F7FEE7', card: '#FFFFFF', text: '#1A2E05', muted: '#576B3E', border: '#D9F99D', heroBg: 'linear-gradient(135deg, #273D0B 0%, #3F6212 55%, #65A30D 100%)', prayerBg: 'linear-gradient(135deg, #2F4A0D 0%, #4D7C0F 60%, #65A30D 100%)' },
+  { id: 'apple_snow', cat: 'light', name: 'ثلجي ناصع', tag: 'نهاري • أبيض وأسود', dark: false, primary: '#18181B', primaryLight: '#27272A', gold: '#0EA5E9', bg: '#FAFAFA', card: '#FFFFFF', text: '#09090B', muted: '#71717A', border: '#E4E4E7', heroBg: 'linear-gradient(135deg, #09090B 0%, #18181B 55%, #3F3F46 100%)', prayerBg: 'linear-gradient(135deg, #18181B 0%, #27272A 60%, #3F3F46 100%)' },
+  { id: 'coffee_cream', cat: 'light', name: 'قهوة وكريم', tag: 'نهاري • كافيه هادئ', dark: false, primary: '#4A2C2A', primaryLight: '#6B3E3B', gold: '#C68B59', bg: '#F9F5F0', card: '#FFFFFF', text: '#2D1E1D', muted: '#7A6361', border: '#E6D8CC', heroBg: 'linear-gradient(135deg, #2E1918 0%, #4A2C2A 55%, #734440 100%)', prayerBg: 'linear-gradient(135deg, #3B2220 0%, #5C3734 60%, #804E4A 100%)' },
   { id: 'rose_calm', cat: 'pastel', name: 'وردي ولافندر', tag: 'ناعم • وردي هادي', dark: false, primary: '#831843', primaryLight: '#9D174D', gold: '#DB2777', bg: '#FDF2F8', card: '#FFFFFF', text: '#3B0D22', muted: '#835268', border: '#FBCFE8', heroBg: 'linear-gradient(135deg, #500D28 0%, #831843 55%, #BE185D 100%)', prayerBg: 'linear-gradient(135deg, #611031 0%, #9D174D 60%, #DB2777 100%)' },
   { id: 'sky_pastel', cat: 'pastel', name: 'سحابة سماوية', tag: 'ناعم • أزرق باستيل', dark: false, primary: '#0369A1', primaryLight: '#0284C7', gold: '#38BDF8', bg: '#F0F9FF', card: '#FFFFFF', text: '#0C2D48', muted: '#4E6E88', border: '#BAE6FD', heroBg: 'linear-gradient(135deg, #074469 0%, #0369A1 55%, #0284C7 100%)', prayerBg: 'linear-gradient(135deg, #094F7A 0%, #0284C7 60%, #38BDF8 100%)' },
   { id: 'mint_soft', cat: 'pastel', name: 'نعناع هادي', tag: 'ناعم • أخضر لطيف', dark: false, primary: '#065F46', primaryLight: '#047857', gold: '#34D399', bg: '#ECFDF5', card: '#FFFFFF', text: '#063729', muted: '#4A7366', border: '#A7F3D0', heroBg: 'linear-gradient(135deg, #043D2D 0%, #065F46 55%, #059669 100%)', prayerBg: 'linear-gradient(135deg, #054A36 0%, #047857 60%, #10B981 100%)' },
   { id: 'lavender_mist', cat: 'pastel', name: 'ضباب اللافندر', tag: 'ناعم • بنفسجي فاتح', dark: false, primary: '#5B21B6', primaryLight: '#6D28D9', gold: '#A78BFA', bg: '#F5F3FF', card: '#FFFFFF', text: '#261447', muted: '#68588A', border: '#DDD6FE', heroBg: 'linear-gradient(135deg, #381373 0%, #5B21B6 55%, #7C3AED 100%)', prayerBg: 'linear-gradient(135deg, #44188A 0%, #6D28D9 60%, #8B5CF6 100%)' },
+  { id: 'peach_blossom', cat: 'pastel', name: 'زهر الخوخ', tag: 'ناعم • مشمشي دافئ', dark: false, primary: '#9A3412', primaryLight: '#C2410C', gold: '#FB923C', bg: '#FFF7ED', card: '#FFFFFF', text: '#431407', muted: '#8C5B4A', border: '#FED7AA', heroBg: 'linear-gradient(135deg, #7C2D12 0%, #C2410C 55%, #EA580C 100%)', prayerBg: 'linear-gradient(135deg, #9A3412 0%, #EA580C 60%, #FB923C 100%)' },
+  { id: 'sakura_pink', cat: 'pastel', name: 'ساكورا اليابان', tag: 'ناعم • وردي كرزي', dark: false, primary: '#9F1239', primaryLight: '#BE123C', gold: '#FB7185', bg: '#FFF1F2', card: '#FFFFFF', text: '#4C0519', muted: '#884B5B', border: '#FECDD3', heroBg: 'linear-gradient(135deg, #881337 0%, #BE123C 55%, #E11D48 100%)', prayerBg: 'linear-gradient(135deg, #9F1239 0%, #E11D48 60%, #F43F5E 100%)' },
+  { id: 'butter_cream', cat: 'pastel', name: 'أصفر كريمي', tag: 'ناعم • دافئ ومبهج', dark: false, primary: '#854D0E', primaryLight: '#A16207', gold: '#EAB308', bg: '#FEFCE8', card: '#FFFFFF', text: '#422006', muted: '#7D6744', border: '#FEF08A', heroBg: 'linear-gradient(135deg, #713F12 0%, #A16207 55%, #CA8A04 100%)', prayerBg: 'linear-gradient(135deg, #854D0E 0%, #CA8A04 60%, #EAB308 100%)' },
+  { id: 'lilac_pearl', cat: 'pastel', name: 'لؤلؤي ناعم', tag: 'ناعم • رمادي لؤلؤي', dark: false, primary: '#4C1D95', primaryLight: '#6D28D9', gold: '#EC4899', bg: '#FAF5FF', card: '#FFFFFF', text: '#2E1065', muted: '#715B91', border: '#E9D5FF', heroBg: 'linear-gradient(135deg, #3B0764 0%, #6D28D9 55%, #A855F7 100%)', prayerBg: 'linear-gradient(135deg, #4C1D95 0%, #7E22CE 60%, #C084FC 100%)' },
+  { id: 'aurora_grad', cat: 'vibrant', name: 'شفق قطبي', tag: 'تدرج • زمردي وبنفسجي', dark: true, primary: '#0F3D3E', primaryLight: '#166062', gold: '#2DD4BF', bg: '#071319', card: '#0F222B', text: '#ECFEFF', muted: '#8BB3C4', border: '#1B3A47', heroBg: 'linear-gradient(135deg, #0F172A 0%, #0D9488 55%, #6366F1 100%)', prayerBg: 'linear-gradient(135deg, #115E59 0%, #0284C7 60%, #4F46E5 100%)' },
+  { id: 'sunset_grad', cat: 'vibrant', name: 'غروب استوائي', tag: 'تدرج • برتقالي وبنفسجي', dark: false, primary: '#9D174D', primaryLight: '#BE185D', gold: '#F59E0B', bg: '#FFF7F5', card: '#FFFFFF', text: '#2D142C', muted: '#7A546D', border: '#F5D0C5', heroBg: 'linear-gradient(135deg, #4C1D95 0%, #DB2777 55%, #F59E0B 100%)', prayerBg: 'linear-gradient(135deg, #701A75 0%, #E11D48 60%, #F97316 100%)' },
+  { id: 'ocean_grad', cat: 'vibrant', name: 'أعماق المحيط', tag: 'تدرج • أزرق وفيروزي', dark: false, primary: '#0C4A6E', primaryLight: '#0369A1', gold: '#06B6D4', bg: '#F0F9FF', card: '#FFFFFF', text: '#082F49', muted: '#4A708B', border: '#BAE6FD', heroBg: 'linear-gradient(135deg, #082F49 0%, #0284C7 55%, #06B6D4 100%)', prayerBg: 'linear-gradient(135deg, #0C4A6E 0%, #0369A1 60%, #22D3EE 100%)' },
+  { id: 'royal_purple', cat: 'vibrant', name: 'بنفسجي ملكي', tag: 'تدرج • نيلي ووردي', dark: true, primary: '#3B0764', primaryLight: '#581C87', gold: '#F472B6', bg: '#11071C', card: '#1E0E30', text: '#FAF5FF', muted: '#B89BD4', border: '#381B57', heroBg: 'linear-gradient(135deg, #1E1B4B 0%, #6D28D9 55%, #DB2777 100%)', prayerBg: 'linear-gradient(135deg, #312E81 0%, #7C3AED 60%, #EC4899 100%)' },
+  { id: 'emerald_gold_grad', cat: 'vibrant', name: 'زمرد وذهب', tag: 'تدرج • أخضر مضيء', dark: true, primary: '#064E3B', primaryLight: '#065F46', gold: '#FACC15', bg: '#051A14', card: '#0B2B21', text: '#ECFDF5', muted: '#86B8A8', border: '#144536', heroBg: 'linear-gradient(135deg, #022C22 0%, #059669 55%, #D97706 100%)', prayerBg: 'linear-gradient(135deg, #064E3B 0%, #10B981 60%, #EAB308 100%)' },
+  { id: 'cyber_night', cat: 'vibrant', name: 'نيون ليلي', tag: 'تدرج • سماوي وفوشيا', dark: true, primary: '#1E1B4B', primaryLight: '#312E81', gold: '#22D3EE', bg: '#09091A', card: '#12122E', text: '#EEF2FF', muted: '#94A3B8', border: '#262657', heroBg: 'linear-gradient(135deg, #0F172A 0%, #4338CA 55%, #06B6D4 100%)', prayerBg: 'linear-gradient(135deg, #1E1B4B 0%, #6366F1 60%, #22D3EE 100%)' },
   { id: 'night_navy', cat: 'dark', name: 'ليلي كحلي', tag: 'ليلي • مريح للعين', dark: true, primary: '#132A40', primaryLight: '#1C3D5C', gold: '#DFB14B', bg: '#0B1520', card: '#122030', text: '#EEF2F6', muted: '#9EB0C4', border: '#20344A', heroBg: 'linear-gradient(135deg, #07121D 0%, #0F2438 55%, #193A57 100%)', prayerBg: 'linear-gradient(135deg, #091826 0%, #122E47 60%, #1B4263 100%)' },
   { id: 'night_emerald', cat: 'dark', name: 'ليلي الروضة', tag: 'ليلي • أخضر زمردي', dark: true, primary: '#113B2E', primaryLight: '#195442', gold: '#E0B85A', bg: '#091713', card: '#10241D', text: '#EAF4F0', muted: '#94B3A8', border: '#1E3D32', heroBg: 'linear-gradient(135deg, #061C15 0%, #0E3328 55%, #174E3D 100%)', prayerBg: 'linear-gradient(135deg, #08231B 0%, #123F31 60%, #1B5A46 100%)' },
   { id: 'oled_black', cat: 'dark', name: 'أسود OLED', tag: 'ليلي • توفير بطارية', dark: true, primary: '#18181B', primaryLight: '#27272A', gold: '#EAB308', bg: '#000000', card: '#0D0D10', text: '#F4F4F5', muted: '#A1A1AA', border: '#242429', heroBg: 'linear-gradient(135deg, #000000 0%, #121216 55%, #1E1E24 100%)', prayerBg: 'linear-gradient(135deg, #09090B 0%, #18181B 60%, #27272A 100%)' },
+  { id: 'oled_emerald', cat: 'dark', name: 'OLED زمردي', tag: 'ليلي • أسود وأخضر', dark: true, primary: '#091F18', primaryLight: '#113328', gold: '#10B981', bg: '#000000', card: '#08120E', text: '#ECFDF5', muted: '#86B5A3', border: '#153328', heroBg: 'linear-gradient(135deg, #000000 0%, #072118 55%, #0F3B2C 100%)', prayerBg: 'linear-gradient(135deg, #030D0A 0%, #0B2E22 60%, #134A37 100%)' },
   { id: 'night_violet', cat: 'dark', name: 'ليلي ليلكي', tag: 'ليلي • عصري وهادي', dark: true, primary: '#2E1F47', primaryLight: '#422D66', gold: '#C084FC', bg: '#0F0B1A', card: '#19132B', text: '#F3EFFA', muted: '#A99BC2', border: '#2E244A', heroBg: 'linear-gradient(135deg, #120B21 0%, #261842 55%, #3B2563 100%)', prayerBg: 'linear-gradient(135deg, #170F29 0%, #2F1F4E 60%, #442C6E 100%)' },
   { id: 'night_burgundy', cat: 'dark', name: 'ليلي عنابي', tag: 'ليلي • دافئ وفخم', dark: true, primary: '#3F1622', primaryLight: '#591F30', gold: '#FBBF24', bg: '#14080C', card: '#210E14', text: '#F9EEF1', muted: '#C49BA7', border: '#3B1B24', heroBg: 'linear-gradient(135deg, #1A090E 0%, #38131E 55%, #541D2D 100%)', prayerBg: 'linear-gradient(135deg, #210B12 0%, #451825 60%, #632235 100%)' },
   { id: 'night_sepia', cat: 'dark', name: 'ليلي دافئ', tag: 'ليلي • بني بلا إجهاد', dark: true, primary: '#36271A', primaryLight: '#4D3826', gold: '#E5A94C', bg: '#140F0A', card: '#211911', text: '#F5EDE4', muted: '#B8A693', border: '#382B1E', heroBg: 'linear-gradient(135deg, #17110B 0%, #302216 55%, #473321 100%)', prayerBg: 'linear-gradient(135deg, #1F160E 0%, #3B2A1B 60%, #523B26 100%)' },
   { id: 'midnight_cyan', cat: 'dark', name: 'منتصف الليل', tag: 'ليلي • سماوي هادي', dark: true, primary: '#0E3442', primaryLight: '#154B5E', gold: '#38BDF8', bg: '#071318', card: '#0E2028', text: '#EBF6FA', muted: '#8EB3C2', border: '#193744', heroBg: 'linear-gradient(135deg, #051014 0%, #0C2C38 55%, #134457 100%)', prayerBg: 'linear-gradient(135deg, #07171E 0%, #103645 60%, #184E63 100%)' },
-  { id: 'charcoal_gold', cat: 'dark', name: 'فحمي وذهبي', tag: 'ليلي • تباين مريح', dark: true, primary: '#262626', primaryLight: '#363636', gold: '#F59E0B', bg: '#121212', card: '#1C1C1C', text: '#F5F5F5', muted: '#A3A3A3', border: '#2E2E2E', heroBg: 'linear-gradient(135deg, #0A0A0A 0%, #1F1F1F 55%, #303030 100%)', prayerBg: 'linear-gradient(135deg, #121212 0%, #262626 60%, #383838 100%)' }
+  { id: 'charcoal_gold', cat: 'dark', name: 'فحمي وذهبي', tag: 'ليلي • تباين مريح', dark: true, primary: '#262626', primaryLight: '#363636', gold: '#F59E0B', bg: '#121212', card: '#1C1C1C', text: '#F5F5F5', muted: '#A3A3A3', border: '#2E2E2E', heroBg: 'linear-gradient(135deg, #0A0A0A 0%, #1F1F1F 55%, #303030 100%)', prayerBg: 'linear-gradient(135deg, #121212 0%, #262626 60%, #383838 100%)' },
+  { id: 'nord_dark', cat: 'dark', name: 'نورد ثلجي', tag: 'ليلي • أزرق رمادي', dark: true, primary: '#2E3440', primaryLight: '#3B4252', gold: '#88C0D0', bg: '#1E222A', card: '#262B35', text: '#ECEFF4', muted: '#A5B1C2', border: '#3B4252', heroBg: 'linear-gradient(135deg, #1A1E26 0%, #2E3440 55%, #434C5E 100%)', prayerBg: 'linear-gradient(135deg, #242933 0%, #2E3440 60%, #4C566A 100%)' }
 ];
 
 const MANARAH_FONT_OPTIONS = [
   { id: 'Cairo', label: 'كايرو (عصري)', css: "'Cairo', sans-serif" },
   { id: 'Tajawal', label: 'تجوّل (ناعم)', css: "'Tajawal', sans-serif" },
   { id: 'Readex Pro', label: 'ريدكس (أنيق)', css: "'Readex Pro', sans-serif" },
+  { id: 'Alexandria', label: 'إسكندرية (حديث)', css: "'Alexandria', sans-serif" },
   { id: 'Almarai', label: 'المراعي (واضح)', css: "'Almarai', sans-serif" },
   { id: 'IBM Plex Sans Arabic', label: 'IBM (احترافي)', css: "'IBM Plex Sans Arabic', sans-serif" },
+  { id: 'Rubik', label: 'روبيك (متوازن)', css: "'Rubik', sans-serif" },
+  { id: 'Changa', label: 'شانجا (عريض)', css: "'Changa', sans-serif" },
   { id: 'Noto Naskh Arabic', label: 'نسخ (مريح للقراءة)', css: "'Noto Naskh Arabic', serif" },
   { id: 'Amiri', label: 'أميري (تراثي)', css: "'Amiri', serif" }
 ];
@@ -4355,12 +4403,15 @@ const MANARAH_QUICK_ACCENTS = [
   { name: 'بني مصحفي', p: '#5B3E22', g: '#D97706' },
   { name: 'رمادي فحمي', p: '#1F2937', g: '#EAB308' },
   { name: 'نيلي', p: '#312E81', g: '#818CF8' },
-  { name: 'كاكاو', p: '#4A2C2A', g: '#E09F3E' }
+  { name: 'كاكاو', p: '#4A2C2A', g: '#E09F3E' },
+  { name: 'مرجاني', p: '#9F1239', g: '#FB7185' },
+  { name: 'كهرماني', p: '#78350F', g: '#FBBF24' }
 ];
 
 let activeThemeCatFilter = 'all';
 let activeWpCatFilter = 'all';
 let cachedUserWallpaperDataUrl = '';
+let liveWpRafId = null;
 
 function openWpDb() {
   return new Promise((res, rej) => {
@@ -4399,6 +4450,76 @@ async function loadUserWallpaperIdb() {
   } catch (e) { return ''; }
 }
 
+function stopLiveWallpaper() {
+  if (liveWpRafId) { cancelAnimationFrame(liveWpRafId); liveWpRafId = null; }
+  document.body.classList.remove('has-live-wp');
+}
+
+function startLiveWallpaper(liveId) {
+  stopLiveWallpaper();
+  const cfg = MANARAH_LIVE_WALLPAPERS.find(x => x.id === liveId);
+  const cv = document.getElementById('manarahLiveWpCanvas');
+  if (!cfg || !cv) return;
+  document.body.classList.add('has-live-wp');
+  cv.style.background = cfg.bg;
+
+  const ctx = cv.getContext('2d');
+  const resize = () => { cv.width = window.innerWidth; cv.height = window.innerHeight; };
+  resize();
+  window.onresize = resize;
+
+  const count = cfg.mode === 'stars' ? 75 : cfg.mode === 'snow' ? 60 : 32;
+  const pts = Array.from({ length: count }, () => ({
+    x: Math.random() * cv.width,
+    y: Math.random() * cv.height,
+    r: cfg.mode === 'bokeh' || cfg.mode === 'lanterns' ? (6 + Math.random() * 18) : (1.2 + Math.random() * 2.8),
+    vx: (Math.random() - 0.5) * 0.4,
+    vy: cfg.mode === 'snow' ? (0.4 + Math.random() * 1.0) : cfg.mode === 'float_up' || cfg.mode === 'lanterns' ? -(0.25 + Math.random() * 0.65) : (Math.random() - 0.5) * 0.25,
+    ph: Math.random() * Math.PI * 2
+  }));
+
+  let t = 0;
+  function frame() {
+    t += 0.018;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+
+    if (cfg.mode === 'aurora' || cfg.mode === 'waves') {
+      for (let b = 0; b < 3; b++) {
+        ctx.beginPath();
+        const baseY = cv.height * (0.28 + b * 0.22);
+        ctx.moveTo(0, cv.height);
+        for (let x = 0; x <= cv.width; x += 24) {
+          const y = baseY + Math.sin(x * 0.008 + t * (1 + b * 0.35) + b) * 34;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(cv.width, cv.height);
+        ctx.closePath();
+        ctx.fillStyle = hexToRgba(cfg.pColor, 0.08 + b * 0.03);
+        ctx.fill();
+      }
+    }
+
+    for (const p of pts) {
+      p.x += p.vx + (cfg.mode === 'snow' ? Math.sin(t + p.ph) * 0.35 : 0);
+      p.y += p.vy;
+      if (p.x < -30) p.x = cv.width + 30;
+      if (p.x > cv.width + 30) p.x = -30;
+      if (p.y < -30) p.y = cv.height + 30;
+      if (p.y > cv.height + 30) p.y = -30;
+
+      const alpha = cfg.mode === 'stars'
+        ? (0.25 + 0.7 * Math.abs(Math.sin(t * 1.4 + p.ph)))
+        : (cfg.mode === 'bokeh' || cfg.mode === 'lanterns' ? 0.16 + 0.12 * Math.sin(t + p.ph) : 0.45);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = hexToRgba(cfg.pColor, alpha);
+      ctx.fill();
+    }
+    liveWpRafId = requestAnimationFrame(frame);
+  }
+  frame();
+}
+
 function hexToRgba(hex, alpha) {
   const c = String(hex || '#C89B3C').replace('#', '');
   if (c.length !== 6) return `rgba(200,155,60,${alpha})`;
@@ -4425,9 +4546,9 @@ function getManarahDesign() {
   const def = {
     preset: localStorage.getItem('manarah_theme') === 'dark' ? 'night_navy' : 'royal',
     customPrimary: '', customGold: '', customBg: '', customCard: '',
-    font: 'Cairo', scale: 1, cornerShape: 'balanced', cardStyle: 'soft',
+    font: 'Cairo', scale: 1, cornerShape: 'balanced', cardStyle: 'soft', btnShape: 'default',
     heroShape: 'classic', patternStyle: 'dots', navStyle: 'classic', compact: false,
-    wpType: 'none', wpUrl: '', wpDim: 0.45, wpBlur: 0, cardAlpha: 0.92
+    wpType: 'none', wpUrl: '', wpLiveId: '', wpDim: 0.45, wpBlur: 0, cardAlpha: 0.90
   };
   try {
     const saved = JSON.parse(localStorage.getItem('manarah_custom_design') || 'null');
@@ -4458,18 +4579,22 @@ window.applyManarahDesign = function(cfg) {
 
   const wpLayer = document.getElementById('manarahWallpaperLayer');
   let activeWpSrc = '';
-  if (d.wpType === 'user' && cachedUserWallpaperDataUrl) {
-    activeWpSrc = cachedUserWallpaperDataUrl;
-  } else if ((d.wpType === 'world' || d.wpType === 'url') && d.wpUrl) {
-    activeWpSrc = d.wpUrl;
-  }
-  const hasWp = !!activeWpSrc;
-  document.body.classList.toggle('has-wallpaper', hasWp);
-  if (wpLayer) {
-    wpLayer.style.backgroundImage = hasWp ? `url("${activeWpSrc.replace(/"/g, '%22')}")` : 'none';
+  let hasLive = false;
+  if (d.wpType === 'live' && d.wpLiveId) {
+    hasLive = true;
+    document.body.classList.remove('has-wallpaper');
+    if (wpLayer) wpLayer.style.backgroundImage = 'none';
+    startLiveWallpaper(d.wpLiveId);
+  } else {
+    stopLiveWallpaper();
+    if (d.wpType === 'user' && cachedUserWallpaperDataUrl) activeWpSrc = cachedUserWallpaperDataUrl;
+    else if ((d.wpType === 'world' || d.wpType === 'url') && d.wpUrl) activeWpSrc = d.wpUrl;
+    document.body.classList.toggle('has-wallpaper', !!activeWpSrc);
+    if (wpLayer) wpLayer.style.backgroundImage = activeWpSrc ? `url("${activeWpSrc.replace(/"/g, '%22')}")` : 'none';
   }
 
-  const cardAlpha = hasWp ? (d.cardAlpha !== undefined ? Number(d.cardAlpha) : 0.92) : 1;
+  const hasAnyWp = !!activeWpSrc || hasLive;
+  const cardAlpha = hasAnyWp ? (d.cardAlpha !== undefined ? Number(d.cardAlpha) : 0.90) : 1;
   const cardCss = (cardAlpha < 1 && baseCardHex.startsWith('#')) ? hexToRgba(baseCardHex, cardAlpha) : baseCardHex;
 
   const root = document.documentElement;
@@ -4491,32 +4616,22 @@ window.applyManarahDesign = function(cfg) {
   root.style.setProperty('--app-font', fontObj.css);
   root.style.setProperty('--ui-scale', String(d.scale || 1));
 
-  const cs = d.cornerShape || 'balanced';
-  if (cs === 'sharp') {
-    root.style.setProperty('--radius', '0px');
-    root.style.setProperty('--card-radius-css', '0px');
-    root.style.setProperty('--btn-radius-css', '0px');
-  } else if (cs === 'soft') {
-    root.style.setProperty('--radius', '8px');
-    root.style.setProperty('--card-radius-css', '8px');
-    root.style.setProperty('--btn-radius-css', '6px');
-  } else if (cs === 'round') {
-    root.style.setProperty('--radius', '26px');
-    root.style.setProperty('--card-radius-css', '26px');
-    root.style.setProperty('--btn-radius-css', '20px');
-  } else if (cs === 'leaf') {
-    root.style.setProperty('--radius', '18px');
-    root.style.setProperty('--card-radius-css', '28px 6px 28px 6px');
-    root.style.setProperty('--btn-radius-css', '16px 4px 16px 4px');
-  } else if (cs === 'arch') {
-    root.style.setProperty('--radius', '18px');
-    root.style.setProperty('--card-radius-css', '26px 26px 8px 8px');
-    root.style.setProperty('--btn-radius-css', '16px 16px 6px 6px');
-  } else {
-    root.style.setProperty('--radius', '16px');
-    root.style.setProperty('--card-radius-css', '16px');
-    root.style.setProperty('--btn-radius-css', '12px');
-  }
+  const shapeMap = {
+    sharp:       ['0px',  '0px',                 '0px'],
+    soft:        ['8px',  '8px',                 '6px'],
+    balanced:    ['16px', '16px',                '12px'],
+    round:       ['26px', '26px',                '20px'],
+    ultra_round: ['34px', '34px',                '26px'],
+    leaf:        ['18px', '28px 6px 28px 6px',   '16px 4px 16px 4px'],
+    leaf_rev:    ['18px', '6px 28px 6px 28px',   '4px 16px 4px 16px'],
+    arch:        ['18px', '28px 28px 6px 6px',   '18px 18px 6px 6px'],
+    petal:       ['18px', '28px 28px 28px 4px',  '18px 18px 18px 4px'],
+    ribbon:      ['16px', '4px 24px 24px 4px',   '4px 16px 16px 4px']
+  };
+  const sh = shapeMap[d.cornerShape || 'balanced'] || shapeMap.balanced;
+  root.style.setProperty('--radius', sh[0]);
+  root.style.setProperty('--card-radius-css', sh[1]);
+  root.style.setProperty('--btn-radius-css', sh[2]);
 
   const pat = d.patternStyle || 'dots';
   if (pat === 'none') {
@@ -4533,6 +4648,14 @@ window.applyManarahDesign = function(cfg) {
     root.style.setProperty('--hero-pattern-op', '0.09');
     root.style.setProperty('--hero-pattern-img', `linear-gradient(${gold} 1px, transparent 1px), linear-gradient(90deg, ${gold} 1px, transparent 1px)`);
     root.style.setProperty('--hero-pattern-size', '22px 22px');
+  } else if (pat === 'checker') {
+    root.style.setProperty('--hero-pattern-op', '0.09');
+    root.style.setProperty('--hero-pattern-img', `repeating-conic-gradient(${gold} 0% 25%, transparent 0% 50%)`);
+    root.style.setProperty('--hero-pattern-size', '24px 24px');
+  } else if (pat === 'rings') {
+    root.style.setProperty('--hero-pattern-op', '0.11');
+    root.style.setProperty('--hero-pattern-img', `radial-gradient(circle at center, transparent 8px, ${gold} 9px, transparent 10px)`);
+    root.style.setProperty('--hero-pattern-size', '28px 28px');
   } else if (pat === 'waves') {
     root.style.setProperty('--hero-pattern-op', '0.09');
     root.style.setProperty('--hero-pattern-img', `repeating-linear-gradient(45deg, ${gold} 0, ${gold} 1px, transparent 0, transparent 14px)`);
@@ -4546,13 +4669,16 @@ window.applyManarahDesign = function(cfg) {
   document.body.classList.toggle('dark', bgIsDark);
   root.dataset.theme = bgIsDark ? 'dark' : 'light';
 
-  document.body.classList.remove('style-soft', 'style-bordered', 'style-islamic_arch', 'style-glass', 'style-elevated', 'style-neon_glow', 'style-neumorphic', 'style-flat');
-  document.body.classList.add('style-' + (d.cardStyle || (hasWp ? 'glass' : 'soft')));
+  document.body.classList.remove('style-soft','style-bordered','style-islamic_arch','style-glass','style-elevated','style-neon_glow','style-neumorphic','style-accent_side','style-accent_top','style-flat');
+  document.body.classList.add('style-' + (d.cardStyle || (hasAnyWp ? 'glass' : 'soft')));
 
-  document.body.classList.remove('hero-classic', 'hero-curved', 'hero-arch', 'hero-floating');
+  document.body.classList.remove('btnshape-default','btnshape-pill','btnshape-square','btnshape-leaf_btn','btnshape-outline_3d');
+  document.body.classList.add('btnshape-' + (d.btnShape || 'default'));
+
+  document.body.classList.remove('hero-classic','hero-curved','hero-arch','hero-floating','hero-wave_slant','hero-compact_bar');
   document.body.classList.add('hero-' + (d.heroShape || 'classic'));
 
-  document.body.classList.remove('nav-classic', 'nav-floating', 'nav-pill', 'nav-minimal');
+  document.body.classList.remove('nav-classic','nav-floating','nav-pill','nav-dock_glass','nav-minimal');
   document.body.classList.add('nav-' + (d.navStyle || 'classic'));
 
   document.body.classList.toggle('ui-compact', !!d.compact);
@@ -4564,6 +4690,50 @@ window.applyManarahDesign = function(cfg) {
   localStorage.setItem('manarah_theme', bgIsDark ? 'dark' : 'light');
 };
 
+window.searchWorldWallpapersLive = async function() {
+  const inp = document.getElementById('worldWpSearchInp');
+  const box = document.getElementById('worldWpSearchResults');
+  const q = (inp && inp.value || '').trim();
+  if (!q || !box) return;
+  box.style.display = 'grid';
+  box.innerHTML = '<div class="loader" style="grid-column:1/-1;padding:10px;">⏳ جاري البحث عن صور عالية الدقة من العالم...</div>';
+  try {
+    const u = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q + ' filetype:bitmap')}&gsrlimit=12&prop=imageinfo&iiprop=url&iiurlwidth=960&format=json&origin=*`;
+    const r = await fetch(u);
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    const pages = d && d.query && d.query.pages ? Object.values(d.query.pages) : [];
+    const imgs = pages
+      .map(pg => {
+        const info = pg.imageinfo && pg.imageinfo[0];
+        const url = info && (info.thumburl || info.url);
+        const title = (pg.title || '').replace(/^File:/i, '').replace(/\.[^.]+$/, '').slice(0, 32);
+        return url && /\.(jpe?g|png|webp)/i.test(url) ? { url, title } : null;
+      })
+      .filter(Boolean);
+    if (!imgs.length) {
+      box.innerHTML = '<div class="meta" style="grid-column:1/-1;text-align:center;">لم يُعثر على صور — جرّب كلمة أخرى (مثال: Mecca، Mosque، Alps، Ocean).</div>';
+      return;
+    }
+    box.innerHTML = imgs.map(im => `
+      <div class="wp-card" style="background-image:url('${im.url.replace(/'/g, '%27')}');" onclick="applyDirectFoundWallpaper('${escapeJs(im.url)}')">
+        <div class="wp-card-label">${im.title.replace(/</g, '&lt;')}</div>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = '<div class="meta" style="grid-column:1/-1;text-align:center;">⚠️ تعذر البحث الآن — تأكد من اتصال الإنترنت.</div>';
+  }
+};
+
+window.applyDirectFoundWallpaper = function(url) {
+  const d = getManarahDesign();
+  d.wpType = 'url'; d.wpUrl = url; d.wpLiveId = '';
+  if (!d.cardStyle || d.cardStyle === 'soft') d.cardStyle = 'glass';
+  saveManarahDesign(d);
+  applyManarahDesign(d);
+  renderThemeStudioUI();
+};
+
 window.filterWorldWallpapers = function(cat, btn) {
   activeWpCatFilter = cat || 'all';
   document.querySelectorAll('#wpCatChips .chip').forEach(c => c.classList.remove('active'));
@@ -4571,12 +4741,20 @@ window.filterWorldWallpapers = function(cat, btn) {
   renderThemeStudioUI();
 };
 
+window.selectLiveWallpaper = function(liveId) {
+  const d = getManarahDesign();
+  d.wpType = 'live'; d.wpLiveId = liveId; d.wpUrl = '';
+  if (!d.cardStyle || d.cardStyle === 'soft') d.cardStyle = 'glass';
+  saveManarahDesign(d);
+  applyManarahDesign(d);
+  renderThemeStudioUI();
+};
+
 window.selectWorldWallpaper = function(wpId) {
   const wp = MANARAH_WORLD_WALLPAPERS.find(w => w.id === wpId);
   if (!wp) return;
   const d = getManarahDesign();
-  d.wpType = 'world';
-  d.wpUrl = wp.url;
+  d.wpType = 'world'; d.wpUrl = wp.url; d.wpLiveId = '';
   if (!d.cardStyle || d.cardStyle === 'soft') d.cardStyle = 'glass';
   saveManarahDesign(d);
   applyManarahDesign(d);
@@ -4587,13 +4765,7 @@ window.applyWallpaperFromUrl = function() {
   const inp = document.getElementById('customWallpaperUrlInp');
   const u = (inp && inp.value || '').trim();
   if (!/^https?:\/\//i.test(u)) return;
-  const d = getManarahDesign();
-  d.wpType = 'url';
-  d.wpUrl = u;
-  if (!d.cardStyle || d.cardStyle === 'soft') d.cardStyle = 'glass';
-  saveManarahDesign(d);
-  applyManarahDesign(d);
-  renderThemeStudioUI();
+  applyDirectFoundWallpaper(u);
 };
 
 window.handleUserWallpaperUpload = function(inputEl) {
@@ -4615,8 +4787,7 @@ window.handleUserWallpaperUpload = function(inputEl) {
       const dataUrl = cv.toDataURL('image/jpeg', 0.84);
       await saveUserWallpaperIdb(dataUrl);
       const d = getManarahDesign();
-      d.wpType = 'user';
-      d.wpUrl = '';
+      d.wpType = 'user'; d.wpUrl = ''; d.wpLiveId = '';
       if (!d.cardStyle || d.cardStyle === 'soft') d.cardStyle = 'glass';
       saveManarahDesign(d);
       applyManarahDesign(d);
@@ -4629,8 +4800,7 @@ window.handleUserWallpaperUpload = function(inputEl) {
 
 window.clearManarahWallpaper = async function() {
   const d = getManarahDesign();
-  d.wpType = 'none';
-  d.wpUrl = '';
+  d.wpType = 'none'; d.wpUrl = ''; d.wpLiveId = '';
   saveManarahDesign(d);
   applyManarahDesign(d);
   renderThemeStudioUI();
@@ -4653,38 +4823,74 @@ window.filterThemePresets = function(cat, btn) {
   renderThemeStudioUI();
 };
 
+function getSavedDesignSlots() {
+  try { return JSON.parse(localStorage.getItem('manarah_saved_designs') || '[]'); } catch (e) { return []; }
+}
+window.saveCurrentDesignSlot = function() {
+  const inp = document.getElementById('saveCustomDesignNameInp');
+  const name = (inp && inp.value || '').trim() || ('تصميمي ' + (getSavedDesignSlots().length + 1));
+  const list = getSavedDesignSlots();
+  list.unshift({ id: Date.now(), name: name.slice(0, 30), cfg: getManarahDesign() });
+  localStorage.setItem('manarah_saved_designs', JSON.stringify(list.slice(0, 12)));
+  if (inp) inp.value = '';
+  renderThemeStudioUI();
+};
+window.applySavedDesignSlot = function(slotId) {
+  const item = getSavedDesignSlots().find(x => x.id === slotId);
+  if (!item || !item.cfg) return;
+  saveManarahDesign(item.cfg);
+  applyManarahDesign(item.cfg);
+  renderThemeStudioUI();
+};
+window.deleteSavedDesignSlot = function(slotId) {
+  const list = getSavedDesignSlots().filter(x => x.id !== slotId);
+  localStorage.setItem('manarah_saved_designs', JSON.stringify(list));
+  renderThemeStudioUI();
+};
+
 window.renderThemeStudioUI = function() {
   const d = getManarahDesign();
   const activePreset = MANARAH_THEME_PRESETS.find(x => x.id === d.preset) || MANARAH_THEME_PRESETS[0];
 
   const wpGrid = document.getElementById('worldWallpaperGrid');
   if (wpGrid) {
-    const wpList = activeWpCatFilter === 'all'
-      ? MANARAH_WORLD_WALLPAPERS
-      : MANARAH_WORLD_WALLPAPERS.filter(w => w.cat === activeWpCatFilter);
-    wpGrid.innerHTML = wpList.map(w => `
-      <div class="wp-card ${d.wpType === 'world' && d.wpUrl === w.url ? 'active' : ''}"
-           style="background-image:url('${w.url}'), ${w.fallback};"
-           onclick="selectWorldWallpaper('${w.id}')">
-        <div class="wp-card-label">${w.name}</div>
-      </div>
-    `).join('');
+    let cardsHtml = '';
+    if (activeWpCatFilter === 'all' || activeWpCatFilter === 'live') {
+      cardsHtml += MANARAH_LIVE_WALLPAPERS.map(lw => `
+        <div class="wp-card ${d.wpType === 'live' && d.wpLiveId === lw.id ? 'active' : ''}"
+             style="background:${lw.bg};"
+             onclick="selectLiveWallpaper('${lw.id}')">
+          <span class="wp-live-badge">✨ حيّ</span>
+          <div class="wp-card-label">${lw.name}</div>
+        </div>
+      `).join('');
+    }
+    if (activeWpCatFilter !== 'live') {
+      const wpList = activeWpCatFilter === 'all'
+        ? MANARAH_WORLD_WALLPAPERS
+        : MANARAH_WORLD_WALLPAPERS.filter(w => w.cat === activeWpCatFilter);
+      cardsHtml += wpList.map(w => `
+        <div class="wp-card ${d.wpType === 'world' && d.wpUrl === w.url ? 'active' : ''}"
+             style="background-image:url('${w.url}'), ${w.fallback};"
+             onclick="selectWorldWallpaper('${w.id}')">
+          <div class="wp-card-label">${w.name}</div>
+        </div>
+      `).join('');
+    }
+    wpGrid.innerHTML = cardsHtml;
   }
 
-  const dimSl = document.getElementById('wpDimSlider');
-  const dimVl = document.getElementById('wpDimVal');
+  const dimSl = document.getElementById('wpDimSlider'), dimVl = document.getElementById('wpDimVal');
   const dimPct = Math.round((d.wpDim !== undefined ? d.wpDim : 0.45) * 100);
   if (dimSl) dimSl.value = String(dimPct);
   if (dimVl) dimVl.textContent = dimPct + '%';
 
-  const blSl = document.getElementById('wpBlurSlider');
-  const blVl = document.getElementById('wpBlurVal');
+  const blSl = document.getElementById('wpBlurSlider'), blVl = document.getElementById('wpBlurVal');
   if (blSl) blSl.value = String(d.wpBlur || 0);
   if (blVl) blVl.textContent = (d.wpBlur || 0) + 'px';
 
-  const caSl = document.getElementById('wpCardOpSlider');
-  const caVl = document.getElementById('wpCardOpVal');
-  const caPct = Math.round((d.cardAlpha !== undefined ? d.cardAlpha : 0.92) * 100);
+  const caSl = document.getElementById('wpCardOpSlider'), caVl = document.getElementById('wpCardOpVal');
+  const caPct = Math.round((d.cardAlpha !== undefined ? d.cardAlpha : 0.90) * 100);
   if (caSl) caSl.value = String(caPct);
   if (caVl) caVl.textContent = caPct + '%';
 
@@ -4715,11 +4921,8 @@ window.renderThemeStudioUI = function() {
       `<button type="button" class="accent-dot-btn" title="${a.name}" style="background:linear-gradient(135deg,${a.p} 50%,${a.g} 50%);" onclick="applyQuickAccent('${a.p}','${a.g}')"></button>`
     ).join('');
   }
-
-  const cp = document.getElementById('custPrimaryColor');
-  const cg = document.getElementById('custGoldColor');
-  const cb = document.getElementById('custBgColor');
-  const cc = document.getElementById('custCardColor');
+  const cp = document.getElementById('custPrimaryColor'), cg = document.getElementById('custGoldColor');
+  const cb = document.getElementById('custBgColor'), cc = document.getElementById('custCardColor');
   if (cp) cp.value = d.customPrimary || activePreset.primary;
   if (cg) cg.value = d.customGold || activePreset.gold;
   if (cb) cb.value = d.customBg || activePreset.bg;
@@ -4731,19 +4934,31 @@ window.renderThemeStudioUI = function() {
       `<button type="button" class="chip ${d.font === f.id ? 'active' : ''}" style="font-family:${f.css};" onclick="updateCustomDesignField('font','${f.id}')">${f.label}</button>`
     ).join('');
   }
-  const sl = document.getElementById('uiScaleSlider');
-  const sv = document.getElementById('uiScaleVal');
+  const sl = document.getElementById('uiScaleSlider'), sv = document.getElementById('uiScaleVal');
   const pct = Math.round((d.scale || 1) * 100);
   if (sl) sl.value = String(pct);
   if (sv) sv.textContent = pct + '%';
 
   document.querySelectorAll('#radiusStyleChips .chip').forEach(c => c.classList.toggle('active', c.dataset.rad === (d.cornerShape || 'balanced')));
   document.querySelectorAll('#cardStyleChips .chip').forEach(c => c.classList.toggle('active', c.dataset.cs === (d.cardStyle || 'soft')));
+  document.querySelectorAll('#btnShapeChips .chip').forEach(c => c.classList.toggle('active', c.dataset.bs === (d.btnShape || 'default')));
   document.querySelectorAll('#heroShapeChips .chip').forEach(c => c.classList.toggle('active', c.dataset.hshape === (d.heroShape || 'classic')));
   document.querySelectorAll('#patternStyleChips .chip').forEach(c => c.classList.toggle('active', c.dataset.pat === (d.patternStyle || 'dots')));
   document.querySelectorAll('#navStyleChips .chip').forEach(c => c.classList.toggle('active', c.dataset.nav === (d.navStyle || 'classic')));
   const cChk = document.getElementById('custCompactChk');
   if (cChk) cChk.checked = !!d.compact;
+
+  const slotsBox = document.getElementById('savedDesignSlotsBox');
+  if (slotsBox) {
+    const slots = getSavedDesignSlots();
+    slotsBox.innerHTML = slots.length
+      ? slots.map(sl => `
+          <span class="chip" style="display:inline-flex;align-items:center;gap:6px;">
+            <span onclick="applySavedDesignSlot(${sl.id})">⭐ ${sl.name.replace(/</g, '&lt;')}</span>
+            <span style="opacity:0.7;cursor:pointer;" onclick="event.stopPropagation();deleteSavedDesignSlot(${sl.id})">✕</span>
+          </span>`).join('')
+      : '<span class="meta" style="font-size:0.78rem;">احفظ تشكيلتك المفضلة هنا للعودة إليها بضغطة واحدة.</span>';
+  }
 };
 
 window.openThemeStudio = function() {
@@ -4789,25 +5004,32 @@ window.updateCustomDesignField = function(key, val) {
 window.randomizeManarahDesign = function() {
   const rp = MANARAH_THEME_PRESETS[Math.floor(Math.random() * MANARAH_THEME_PRESETS.length)];
   const rf = MANARAH_FONT_OPTIONS[Math.floor(Math.random() * MANARAH_FONT_OPTIONS.length)];
-  const corners = ['sharp', 'soft', 'balanced', 'round', 'leaf', 'arch'];
-  const cards = ['soft', 'bordered', 'islamic_arch', 'glass', 'elevated', 'neon_glow', 'neumorphic', 'flat'];
-  const heroes = ['classic', 'curved', 'arch', 'floating'];
-  const pats = ['dots', 'stars', 'arabesque', 'grid', 'waves', 'none'];
-  const navs = ['classic', 'floating', 'pill'];
-  const useWp = Math.random() > 0.45;
-  const rw = MANARAH_WORLD_WALLPAPERS[Math.floor(Math.random() * MANARAH_WORLD_WALLPAPERS.length)];
+  const corners = ['sharp','soft','balanced','round','ultra_round','leaf','leaf_rev','arch','petal','ribbon'];
+  const cards = ['soft','bordered','islamic_arch','glass','elevated','neon_glow','neumorphic','accent_side','accent_top','flat'];
+  const btns = ['default','pill','square','leaf_btn','outline_3d'];
+  const heroes = ['classic','curved','arch','floating','wave_slant','compact_bar'];
+  const pats = ['dots','stars','arabesque','grid','checker','rings','waves','none'];
+  const navs = ['classic','floating','pill','dock_glass'];
+  const roll = Math.random();
+  let wpType = 'none', wpUrl = '', wpLiveId = '';
+  if (roll < 0.35) {
+    wpType = 'live';
+    wpLiveId = MANARAH_LIVE_WALLPAPERS[Math.floor(Math.random() * MANARAH_LIVE_WALLPAPERS.length)].id;
+  } else if (roll < 0.72) {
+    wpType = 'world';
+    wpUrl = MANARAH_WORLD_WALLPAPERS[Math.floor(Math.random() * MANARAH_WORLD_WALLPAPERS.length)].url;
+  }
   const d = {
     preset: rp.id, customPrimary: '', customGold: '', customBg: '', customCard: '',
     font: rf.id, scale: 1,
     cornerShape: corners[Math.floor(Math.random() * corners.length)],
-    cardStyle: useWp ? 'glass' : cards[Math.floor(Math.random() * cards.length)],
+    cardStyle: wpType !== 'none' ? 'glass' : cards[Math.floor(Math.random() * cards.length)],
+    btnShape: btns[Math.floor(Math.random() * btns.length)],
     heroShape: heroes[Math.floor(Math.random() * heroes.length)],
     patternStyle: pats[Math.floor(Math.random() * pats.length)],
     navStyle: navs[Math.floor(Math.random() * navs.length)],
     compact: false,
-    wpType: useWp ? 'world' : 'none',
-    wpUrl: useWp ? rw.url : '',
-    wpDim: 0.45, wpBlur: 0, cardAlpha: 0.90
+    wpType, wpUrl, wpLiveId, wpDim: 0.45, wpBlur: 0, cardAlpha: 0.90
   };
   saveManarahDesign(d);
   applyManarahDesign(d);
@@ -4818,6 +5040,7 @@ window.resetManarahDesign = async function() {
   localStorage.removeItem('manarah_custom_design');
   localStorage.setItem('manarah_theme', 'light');
   await saveUserWallpaperIdb('');
+  stopLiveWallpaper();
   const def = getManarahDesign();
   def.preset = 'royal';
   saveManarahDesign(def);
