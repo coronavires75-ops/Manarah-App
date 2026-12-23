@@ -3673,6 +3673,8 @@ switchAzkarSub('sabah');
       if (settingsModal && settingsModal.classList.contains('open')) { closeModal('settingsModal'); return; }
       const themeModal = document.getElementById('themeStudioModal');
       if (themeModal && themeModal.classList.contains('open')) { closeModal('themeStudioModal'); return; }
+      const msModal = document.getElementById('mushafStyleModal');
+      if (msModal && msModal.classList.contains('open')) { closeModal('mushafStyleModal'); return; }
       const vtModal = document.getElementById('voiceTasmeeModal');
       if (vtModal && vtModal.classList.contains('open')) { closeVoiceTasmeeModal(); return; }
       const layoutModal = document.getElementById('layoutStudioModal');
@@ -8047,18 +8049,9 @@ function initMushafJumpSelectors() {
 }
 
 function applyMushafPageStyle() {
-  const sheet = document.getElementById('mushafPageSheet');
-  const body = document.getElementById('mpPageBody');
-  const tBtn = document.getElementById('mpThemeToggleBtn');
+  if (typeof window.applyMushafStylePrefs === 'function') window.applyMushafStylePrefs();
   const tjBtn = document.getElementById('mpTajweedBtn');
   const strip = document.getElementById('mpTajweedStrip');
-  if (body) body.style.fontSize = mushafPageFont + 'px';
-  if (sheet) {
-    sheet.classList.remove('mp-night', 'mp-white');
-    if (mushafPageTheme === 'night') sheet.classList.add('mp-night');
-    else if (mushafPageTheme === 'white') sheet.classList.add('mp-white');
-  }
-  if (tBtn) tBtn.textContent = mushafPageTheme === 'paper' ? '📜 ورقي' : (mushafPageTheme === 'white' ? '⬜ أبيض' : '🌙 ليلي');
   if (tjBtn) {
     tjBtn.className = mushafPageTajweed ? 'btn btn-sm btn-gold' : 'btn btn-sm btn-outline';
     tjBtn.textContent = mushafPageTajweed ? '🎨 تجويد ✓' : '🎨 تجويد';
@@ -8139,7 +8132,7 @@ function renderMushafAyahsList(ayahs, customStatusLabel) {
       txt = txt.replace(/^بِسْمِ\s+ٱللَّهِ\s+ٱلرَّحْمَٰنِ\s+ٱلرَّحِيمِ\s*/, '').replace(/^بِسۡمِ\s+ٱللَّهِ\s+ٱلرَّحۡمَـٰنِ\s+ٱلرَّحِیمِ\s*/, '');
     }
     const rendered = mushafPageTajweed ? parseTajweedToHtml(txt) : txt;
-    html += `<span class="mp-ayah-inline" id="mpAy_${idx}" onclick="inspectMushafPageAyah(${idx})">${rendered}<span class="mp-ayah-end">﴿${toArabicIndicDigits(a.numberInSurah)}﴾</span></span> `;
+    html += `<span class="mp-ayah-inline" id="mpAy_${idx}" onclick="inspectMushafPageAyah(${idx})">${rendered}${formatMushafAyahEndBadge(a.numberInSurah)}</span> `;
   });
   body.innerHTML = html;
   applyMushafPageStyle();
@@ -8186,9 +8179,11 @@ window.flipMushafPage = function(delta) {
 window.jumpMushafToSurah = function(sNum) { loadMushafPage(SURAH_START_PAGES[(sNum || 1) - 1] || 1); };
 window.jumpMushafToJuz = function(jNum) { loadMushafPage(JUZ_START_PAGES[(jNum || 1) - 1] || 1); };
 window.changeMushafPageFont = function(d) {
-  mushafPageFont = Math.max(18, Math.min(38, mushafPageFont + d));
-  localStorage.setItem('manarah_mushaf_page_font', String(mushafPageFont));
-  applyMushafPageStyle();
+  const st = getMushafStylePrefs();
+  st.fontSize = Math.max(18, Math.min(42, (Number(st.fontSize) || 25) + d));
+  mushafPageFont = st.fontSize;
+  saveMushafStylePrefs(st);
+  applyMushafStylePrefs(st);
 };
 window.toggleMushafPageTajweed = function() {
   mushafPageTajweed = !mushafPageTajweed;
@@ -8196,9 +8191,12 @@ window.toggleMushafPageTajweed = function() {
   loadMushafPage(currentMushafPage);
 };
 window.toggleMushafPagePaperTheme = function() {
-  mushafPageTheme = mushafPageTheme === 'paper' ? 'white' : (mushafPageTheme === 'white' ? 'night' : 'paper');
-  localStorage.setItem('manarah_mushaf_page_theme', mushafPageTheme);
-  applyMushafPageStyle();
+  const st = getMushafStylePrefs();
+  const cycle = ['madinah_classic', 'tajweed_dar', 'shammarly_vintage', 'rawda_emerald', 'sepia_warm', 'night_navy', 'oled_gold'];
+  const idx = cycle.indexOf(st.theme);
+  st.theme = cycle[(idx + 1) % cycle.length];
+  saveMushafStylePrefs(st);
+  applyMushafStylePrefs(st);
 };
 window.saveMushafPageBookmark = function() {
   localStorage.setItem('manarah_mushaf_last_page', String(currentMushafPage));
@@ -8390,3 +8388,263 @@ window.renderQuranVirtuesScreen = function() {
     </div>
   `;
 };
+
+/* =================== V9.2.2 MUSHAF STYLES, FRAMES & QURANIC CALLIGRAPHY FONTS STUDIO ENGINE =================== */
+const MANARAH_MUSHAF_THEMES = [
+  { id: 'madinah_classic', name: 'مصحف المدينة الكلاسيكي', tag: 'كريمي × ذهبي', bg: '#FCF6E7', text: '#1A1814', border: '#C89B3C', accent: '#9A6F18', barBg: 'linear-gradient(90deg,rgba(200,155,60,0.16),rgba(14,52,84,0.10),rgba(200,155,60,0.16))', lineCol: 'rgba(180,145,75,0.22)', dark: false },
+  { id: 'tajweed_dar', name: 'مصحف التجويد الملون', tag: 'أبيض × عنابي مذهب', bg: '#FFFDFB', text: '#141414', border: '#B9466E', accent: '#A62D57', barBg: 'linear-gradient(90deg,rgba(185,70,110,0.16),rgba(200,155,60,0.16),rgba(185,70,110,0.16))', lineCol: 'rgba(185,70,110,0.16)', dark: false },
+  { id: 'shammarly_vintage', name: 'مصحف الشمرلي المصري', tag: 'عاجي × أخضر تراثي', bg: '#F7F1D8', text: '#1C221B', border: '#2E6F4E', accent: '#1F5C3D', barBg: 'linear-gradient(90deg,rgba(46,111,78,0.18),rgba(200,155,60,0.16),rgba(46,111,78,0.18))', lineCol: 'rgba(46,111,78,0.18)', dark: false },
+  { id: 'royal_navy', name: 'المصحف الملكي الكحلي', tag: 'لؤلؤي × كحلي وذهب', bg: '#F8F9FC', text: '#0F1C2E', border: '#143A5E', accent: '#C89B3C', barBg: 'linear-gradient(90deg,rgba(20,58,94,0.15),rgba(200,155,60,0.18),rgba(20,58,94,0.15))', lineCol: 'rgba(20,58,94,0.15)', dark: false },
+  { id: 'rawda_emerald', name: 'مصحف الروضة الزمردي', tag: 'أخضر هادئ للعين', bg: '#EEF7F2', text: '#0F261D', border: '#147A57', accent: '#0F6B4B', barBg: 'linear-gradient(90deg,rgba(20,122,87,0.16),rgba(200,155,60,0.14),rgba(20,122,87,0.16))', lineCol: 'rgba(20,122,87,0.18)', dark: false },
+  { id: 'andalusi_antique', name: 'المصحف الأندلسي التراثي', tag: 'بردي معتّق × نحاسي', bg: '#F2E5CE', text: '#2E1E12', border: '#9E582C', accent: '#8C461B', barBg: 'linear-gradient(90deg,rgba(158,88,44,0.18),rgba(200,155,60,0.18),rgba(158,88,44,0.18))', lineCol: 'rgba(158,88,44,0.20)', dark: false },
+  { id: 'pure_white', name: 'المصحف الأبيض الحديث', tag: 'ناصع وواضح نهاراً', bg: '#FFFFFF', text: '#111827', border: '#CBD5E1', accent: '#0E3454', barBg: 'linear-gradient(90deg,rgba(14,52,84,0.08),rgba(200,155,60,0.12),rgba(14,52,84,0.08))', lineCol: 'rgba(100,116,139,0.16)', dark: false },
+  { id: 'sepia_warm', name: 'مصحف راحة العين الدافئ', tag: 'رملي مانع للإجهاد', bg: '#EFE3CA', text: '#352718', border: '#B38951', accent: '#8F642B', barBg: 'linear-gradient(90deg,rgba(179,137,81,0.18),rgba(143,100,43,0.10),rgba(179,137,81,0.18))', lineCol: 'rgba(143,100,43,0.20)', dark: false },
+  { id: 'night_navy', name: 'المصحف الليلي الهادئ', tag: 'كحلي ليلي مريح', bg: '#101B29', text: '#EFF4FA', border: '#D4A843', accent: '#F2C96B', barBg: 'linear-gradient(90deg,rgba(212,168,67,0.16),rgba(30,58,95,0.35),rgba(212,168,67,0.16))', lineCol: 'rgba(212,168,67,0.16)', dark: true },
+  { id: 'oled_gold', name: 'المصحف الأسود الفاخر', tag: 'أسود OLED × ذهب', bg: '#050608', text: '#F5EFE0', border: '#DFB14B', accent: '#F6D365', barBg: 'linear-gradient(90deg,rgba(223,177,75,0.18),rgba(255,255,255,0.06),rgba(223,177,75,0.18))', lineCol: 'rgba(223,177,75,0.15)', dark: true }
+];
+
+const MANARAH_QURAN_FONTS = [
+  { id: 'Amiri Quran', label: 'أميري قرآن (المصحف العثماني)', css: "'Amiri Quran', 'Amiri', serif" },
+  { id: 'Scheherazade New', label: 'شهرزاد (نسخ قرآني واضح)', css: "'Scheherazade New', 'Amiri', serif" },
+  { id: 'Amiri', label: 'أميري الكلاسيكي (المطبعة الأميرية)', css: "'Amiri', serif" },
+  { id: 'Lateef', label: 'لطيف (نسخ ناعم ومريح)', css: "'Lateef', 'Amiri', serif" },
+  { id: 'Harmattan', label: 'هرمتان (واضح للقراءة السريعة)', css: "'Harmattan', 'Amiri', serif" },
+  { id: 'Noto Naskh Arabic', label: 'نوتو نسخ (متوازن وحديث)', css: "'Noto Naskh Arabic', serif" },
+  { id: 'Markazi Text', label: 'مركزي (خط مطبعي فخم)', css: "'Markazi Text', 'Amiri', serif" },
+  { id: 'Aref Ruqaa', label: 'عارف رقعة (فني تراثي)', css: "'Aref Ruqaa', 'Amiri', serif" },
+  { id: 'Reem Kufi', label: 'ريم كوفي (هندسي مزخرف)', css: "'Reem Kufi', 'Cairo', sans-serif" },
+  { id: 'Cairo', label: 'القاهرة (بسيط وواضح للجميع)', css: "'Cairo', sans-serif" }
+];
+
+function ensureMushafFontsLoaded() {
+  if (document.getElementById('manarahQuranFontsLink')) return;
+  const lnk = document.createElement('link');
+  lnk.id = 'manarahQuranFontsLink';
+  lnk.rel = 'stylesheet';
+  lnk.href = 'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Aref+Ruqaa:wght@400;700&family=Harmattan:wght@400;600;700&family=Lateef:wght@400;600;700&family=Markazi+Text:wght@400;600;700&family=Reem+Kufi:wght@400;600;700&family=Scheherazade+New:wght@400;600;700&display=swap';
+  document.head.appendChild(lnk);
+}
+
+function getMushafStylePrefs() {
+  const def = {
+    theme: 'madinah_classic',
+    font: 'Amiri Quran',
+    frame: 'ornate_double',
+    ayahBadge: 'rosette_classic',
+    fontSize: Number(localStorage.getItem('manarah_mushaf_page_font') || '25') || 25,
+    lineHeight: 2.3,
+    fontWeight: 400,
+    align: 'justify',
+    ruledLines: false
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem('manarah_mushaf_style_v1') || 'null');
+    return saved ? { ...def, ...saved } : def;
+  } catch (e) { return def; }
+}
+
+function saveMushafStylePrefs(st) {
+  try {
+    localStorage.setItem('manarah_mushaf_style_v1', JSON.stringify(st));
+    localStorage.setItem('manarah_mushaf_page_font', String(st.fontSize || 25));
+  } catch (e) {}
+}
+
+function showMushafStyleToast(msg) {
+  const el = document.getElementById('mushafStyleToast');
+  if (!el) return;
+  el.textContent = '✅ تم التعديل: ' + msg;
+  el.style.display = 'block';
+  clearTimeout(window.__msToastTimer);
+  window.__msToastTimer = setTimeout(() => { el.style.display = 'none'; }, 2000);
+}
+
+function formatMushafAyahEndBadge(num) {
+  const st = getMushafStylePrefs();
+  const b = st.ayahBadge || 'rosette_classic';
+  const arN = toArabicIndicDigits(num);
+  if (b === 'western_digits') return `<span class="mp-ayah-end badge-western_digits">(${num})</span>`;
+  if (b === 'octagram') return `<span class="mp-ayah-end badge-octagram">۞${arN}</span>`;
+  if (b === 'plain_brackets') return `<span class="mp-ayah-end badge-plain_brackets">﴿${arN}﴾</span>`;
+  if (b === 'medallion_gold') return `<span class="mp-ayah-end badge-medallion_gold">${arN}</span>`;
+  return `<span class="mp-ayah-end">﴿${arN}﴾</span>`;
+}
+
+window.applyMushafStylePrefs = function(cfg) {
+  ensureMushafFontsLoaded();
+  const st = cfg || getMushafStylePrefs();
+  const th = MANARAH_MUSHAF_THEMES.find(x => x.id === st.theme) || MANARAH_MUSHAF_THEMES[0];
+  const fn = MANARAH_QURAN_FONTS.find(x => x.id === st.font) || MANARAH_QURAN_FONTS[0];
+  const fSize = Math.max(18, Math.min(42, Number(st.fontSize) || 25));
+  const lHeight = Math.max(1.7, Math.min(3.1, Number(st.lineHeight) || 2.3));
+  const fWeight = Number(st.fontWeight) || 400;
+  const align = st.align || 'justify';
+  const alignLast = align === 'justify' ? 'center' : align;
+  const linePx = Math.round(fSize * lHeight);
+
+  const ruledBg = st.ruledLines
+    ? `repeating-linear-gradient(to bottom, transparent 0, transparent ${linePx - 1}px, ${th.lineCol} ${linePx - 1}px, ${th.lineCol} ${linePx}px)`
+    : 'none';
+
+  let dyn = document.getElementById('manarahMushafCustomCSS');
+  if (!dyn) {
+    dyn = document.createElement('style');
+    dyn.id = 'manarahMushafCustomCSS';
+  }
+  document.head.appendChild(dyn);
+  dyn.textContent = `
+    .mushaf-ornate-sheet, #msLivePreviewSheet {
+      background: ${th.bg} !important;
+      color: ${th.text} !important;
+      border-color: ${th.border} !important;
+      outline-color: ${th.border} !important;
+    }
+    .mushaf-ornate-sheet .mp-corner { color: ${th.border} !important; }
+    .mushaf-ornate-sheet .mushaf-page-meta-bar, #msLivePreviewSheet .mushaf-page-meta-bar {
+      background: ${th.barBg} !important;
+      border-color: ${th.border} !important;
+      color: ${th.text} !important;
+    }
+    .mushaf-ornate-sheet .mp-page-num-pill, #msLivePreviewSheet .mp-page-num-pill {
+      background: ${th.border} !important;
+      color: ${th.dark ? '#101820' : '#FFFFFF'} !important;
+    }
+    .mushaf-ornate-sheet .mushaf-surah-cartouche {
+      background: ${th.barBg} !important;
+      border-color: ${th.border} !important;
+      color: ${th.text} !important;
+      font-family: ${fn.css} !important;
+    }
+    .mushaf-page-body, #msLivePreviewBody {
+      font-family: ${fn.css} !important;
+      font-size: ${fSize}px !important;
+      line-height: ${lHeight} !important;
+      font-weight: ${fWeight} !important;
+      text-align: ${align} !important;
+      text-align-last: ${alignLast} !important;
+      color: ${th.text} !important;
+      background-image: ${ruledBg} !important;
+      background-size: 100% ${linePx}px !important;
+    }
+    .mushaf-ornate-sheet .mp-ayah-end, #msLivePreviewSheet .mp-ayah-end {
+      color: ${th.accent} !important;
+      border-color: ${th.border} !important;
+    }
+    /* Also apply chosen Quranic font & Mushaf paper style to the Surah Reader (.mushaf-frame & #surahAyahs .quran-text) */
+    #surahAyahs .mushaf-frame {
+      background: ${th.bg} !important;
+      color: ${th.text} !important;
+      border-color: ${th.border} !important;
+    }
+    #surahAyahs .quran-text, #vtWordsBox.quran-text {
+      font-family: ${fn.css} !important;
+      line-height: ${lHeight} !important;
+      font-weight: ${fWeight} !important;
+    }
+    #surahAyahs .quran-text { color: ${th.text} !important; }
+  `;
+
+  ['mushafPageSheet', 'msLivePreviewSheet'].forEach(sid => {
+    const sh = document.getElementById(sid);
+    if (!sh) return;
+    sh.classList.remove('frame-ornate_double', 'frame-islamic_corners', 'frame-tajweed_ribbon', 'frame-minimal_line', 'frame-borderless');
+    sh.classList.add('frame-' + (st.frame || 'ornate_double'));
+  });
+
+  const tBtn = document.getElementById('mpThemeToggleBtn');
+  if (tBtn) tBtn.textContent = th.dark ? '🌙 ليلي' : '📜 ' + th.name.split(' ').slice(1, 2).join('') || 'ورقي';
+};
+
+window.renderMushafStyleStudioUI = function() {
+  const st = getMushafStylePrefs();
+
+  const thGrid = document.getElementById('msThemeGrid');
+  if (thGrid) {
+    thGrid.innerHTML = MANARAH_MUSHAF_THEMES.map(th => `
+      <div class="ms-theme-card ${st.theme === th.id ? 'active' : ''}" onclick="updateMushafStyleField('theme', '${th.id}')">
+        <div class="ms-theme-swatch" style="background:${th.bg};color:${th.text};border:2.5px double ${th.border};">بِسْمِ اللَّهِ</div>
+        <div class="ms-theme-name">${th.name}</div>
+        <div class="ms-theme-tag">${th.tag}</div>
+      </div>
+    `).join('');
+  }
+
+  const fnGrid = document.getElementById('msFontGrid');
+  if (fnGrid) {
+    fnGrid.innerHTML = MANARAH_QURAN_FONTS.map(fn => `
+      <div class="ms-font-card ${st.font === fn.id ? 'active' : ''}" onclick="updateMushafStyleField('font', '${fn.id}')">
+        <div class="ms-font-sample" style="font-family:${fn.css};">بِسْمِ اللَّهِ الرَّحْمَٰنِ</div>
+        <div class="ms-font-label">${fn.label}</div>
+      </div>
+    `).join('');
+  }
+
+  document.querySelectorAll('#msFrameChips .chip').forEach(c => c.classList.toggle('active', c.dataset.msframe === (st.frame || 'ornate_double')));
+  document.querySelectorAll('#msBadgeChips .chip').forEach(c => c.classList.toggle('active', c.dataset.msbadge === (st.ayahBadge || 'rosette_classic')));
+  document.querySelectorAll('#msWeightChips .chip').forEach(c => c.classList.toggle('active', Number(c.dataset.msw) === Number(st.fontWeight || 400)));
+  document.querySelectorAll('#msAlignChips .chip').forEach(c => c.classList.toggle('active', c.dataset.msa === (st.align || 'justify')));
+
+  const fsSl = document.getElementById('msFontSizeSlider'), fsVl = document.getElementById('msFontSizeVal');
+  if (fsSl) fsSl.value = String(st.fontSize || 25);
+  if (fsVl) fsVl.textContent = (st.fontSize || 25) + 'px';
+
+  const lhSl = document.getElementById('msLineHeightSlider'), lhVl = document.getElementById('msLineHeightVal');
+  if (lhSl) lhSl.value = String(st.lineHeight || 2.3);
+  if (lhVl) lhVl.textContent = Number(st.lineHeight || 2.3).toFixed(2);
+
+  const rlChk = document.getElementById('msRuledLinesChk');
+  if (rlChk) rlChk.checked = !!st.ruledLines;
+  const tjChk = document.getElementById('msTajweedChk');
+  if (tjChk) tjChk.checked = !!mushafPageTajweed;
+
+  // Update Live Preview Sample Verse
+  const pv = document.getElementById('msLivePreviewBody');
+  if (pv) {
+    pv.innerHTML = `بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ${formatMushafAyahEndBadge(1)} الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ ${formatMushafAyahEndBadge(2)} الرَّحْمَٰنِ الرَّحِيمِ ${formatMushafAyahEndBadge(3)}`;
+  }
+  applyMushafStylePrefs(st);
+};
+
+window.openMushafStyleStudio = function() {
+  ensureMushafFontsLoaded();
+  renderMushafStyleStudioUI();
+  openModal('mushafStyleModal');
+};
+
+window.updateMushafStyleField = function(key, val) {
+  const st = getMushafStylePrefs();
+  st[key] = val;
+  saveMushafStylePrefs(st);
+  applyMushafStylePrefs(st);
+  renderMushafStyleStudioUI();
+  if (key === 'ayahBadge' && currentMushafPageAyahs && currentMushafPageAyahs.length) {
+    renderMushafAyahsList(currentMushafPageAyahs);
+  }
+  const labels = {
+    theme: 'شكل ولون المصحف', font: 'الخط القرآني', frame: 'إطار المصحف',
+    ayahBadge: 'شكل أرقام الآيات', fontSize: 'حجم الخط', lineHeight: 'تباعد الأسطر',
+    fontWeight: 'سُمك الخط', align: 'المحاذاة', ruledLines: 'سطور المصحف'
+  };
+  showMushafStyleToast(labels[key] || 'تم التحديث');
+};
+
+window.toggleMushafTajweedFromStudio = function(checked) {
+  mushafPageTajweed = !!checked;
+  localStorage.setItem('manarah_mushaf_page_tajweed', mushafPageTajweed ? '1' : '0');
+  localStorage.setItem('manarah_quran_tajweed', mushafPageTajweed ? '1' : '0');
+  if (typeof quranTajweedOn !== 'undefined') quranTajweedOn = mushafPageTajweed;
+  if (window.__activeQuranSubScreen === 'mushaf') loadMushafPage(currentMushafPage);
+  if (typeof renderCurrentSurahAyahs === 'function') renderCurrentSurahAyahs();
+  applyMushafPageStyle();
+  showMushafStyleToast(mushafPageTajweed ? 'تفعيل ألوان التجويد' : 'إيقاف ألوان التجويد');
+};
+
+window.resetMushafStylePrefs = function() {
+  localStorage.removeItem('manarah_mushaf_style_v1');
+  applyMushafStylePrefs();
+  renderMushafStyleStudioUI();
+  if (currentMushafPageAyahs && currentMushafPageAyahs.length) renderMushafAyahsList(currentMushafPageAyahs);
+  showMushafStyleToast('استعادة الشكل الافتراضي');
+};
+
+applyMushafStylePrefs();

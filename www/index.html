@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;700&family=Almarai:wght@400;700;800&family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Rubik:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link id="manarahQuranFontsLink" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Aref+Ruqaa:wght@400;700&family=Harmattan:wght@400;600;700&family=Lateef:wght@400;600;700&family=Markazi+Text:wght@400;600;700&family=Reem+Kufi:wght@400;600;700&family=Scheherazade+New:wght@400;600;700&display=swap" rel="stylesheet">
   <style id="manarahStyles">
     :root {
       --primary: #0E3454;
@@ -1539,6 +1540,137 @@
       font-size: 0.8rem;
     }
 
+  
+    /* === V9.2.2 MUSHAF STYLES, FRAMES & QURANIC CALLIGRAPHY STUDIO === */
+    .ms-theme-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+      gap: 8px;
+    }
+    .ms-theme-card {
+      border: 2px solid var(--border);
+      border-radius: 13px;
+      padding: 8px;
+      cursor: pointer;
+      background: var(--bg);
+      text-align: center;
+      transition: 0.16s;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .ms-theme-card:hover { border-color: var(--gold); }
+    .ms-theme-card.active {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px var(--gold-soft);
+      transform: translateY(-1px);
+    }
+    .ms-theme-swatch {
+      height: 36px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Amiri', serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+    .ms-theme-name { font-size: 0.77rem; font-weight: 800; color: var(--text); line-height: 1.25; }
+    .ms-theme-tag { font-size: 0.66rem; color: var(--muted); }
+
+    .ms-font-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 7px;
+    }
+    .ms-font-card {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      cursor: pointer;
+      background: var(--bg);
+      text-align: center;
+      transition: 0.15s;
+    }
+    .ms-font-card:hover { border-color: var(--gold); }
+    .ms-font-card.active {
+      border-color: var(--gold);
+      background: var(--gold-soft);
+      box-shadow: 0 0 0 2px var(--gold-soft);
+    }
+    .ms-font-sample { font-size: 1.25rem; line-height: 1.65; color: var(--text); }
+    .ms-font-label { font-size: 0.72rem; font-weight: 800; color: var(--muted); margin-top: 2px; }
+
+    /* Decorative Corner Stars (shown in islamic_corners frame mode) */
+    .mp-corner {
+      display: none;
+      position: absolute;
+      font-size: 1.05rem;
+      line-height: 1;
+      pointer-events: none;
+      opacity: 0.85;
+    }
+    .mp-c-tr { top: 8px; right: 10px; }
+    .mp-c-tl { top: 8px; left: 10px; }
+    .mp-c-br { bottom: 8px; right: 10px; }
+    .mp-c-bl { bottom: 8px; left: 10px; }
+
+    .mushaf-ornate-sheet.frame-islamic_corners .mp-corner { display: block; }
+    .mushaf-ornate-sheet.frame-islamic_corners {
+      border-style: solid !important;
+      border-width: 3px !important;
+      outline-style: dashed !important;
+      outline-width: 1.5px !important;
+      outline-offset: -8px !important;
+    }
+    .mushaf-ornate-sheet.frame-tajweed_ribbon {
+      border-style: solid !important;
+      border-width: 6px !important;
+      outline-style: double !important;
+      outline-width: 4px !important;
+      outline-offset: -11px !important;
+      border-radius: 20px !important;
+    }
+    .mushaf-ornate-sheet.frame-minimal_line {
+      border-style: solid !important;
+      border-width: 1.5px !important;
+      outline: none !important;
+      border-radius: 14px !important;
+    }
+    .mushaf-ornate-sheet.frame-borderless {
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+      border-radius: 10px !important;
+      padding-left: 8px !important;
+      padding-right: 8px !important;
+    }
+
+    /* Ayah Badge Rosette Variants */
+    .mp-ayah-end.badge-medallion_gold {
+      background: linear-gradient(135deg, #DFB14B, #A87C22) !important;
+      color: #101820 !important;
+      border: 1.5px solid #FDE68A !important;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+    .mp-ayah-end.badge-octagram {
+      background: transparent !important;
+      border: none !important;
+      font-size: 0.78em !important;
+      padding: 0 3px !important;
+    }
+    .mp-ayah-end.badge-plain_brackets {
+      background: transparent !important;
+      border: none !important;
+      font-family: 'Amiri', serif !important;
+      font-size: 0.85em !important;
+      padding: 0 2px !important;
+    }
+    .mp-ayah-end.badge-western_digits {
+      font-family: 'Cairo', sans-serif !important;
+      border-radius: 7px !important;
+    }
+
   </style>
 </head>
 <body>
@@ -1862,6 +1994,7 @@
             <h2 class="section-title" style="margin:0;">📖 بوابة القرآن الكريم</h2>
             <div style="display:flex;gap:6px;align-items:center;">
               <button type="button" class="btn btn-sm btn-gold" onclick="openMushafPageScreen()">📖 المصحف (604)</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="openMushafStyleStudio()">🎨 شكل وخطوط المصحف</button>
               <button type="button" class="btn btn-sm btn-outline" onclick="openLayoutStudio()">⊞ العرض</button>
             </div>
           </div>
@@ -1923,6 +2056,7 @@
               <button type="button" class="btn btn-sm btn-outline" id="mpTajweedBtn" onclick="toggleMushafPageTajweed()">🎨 تجويد</button>
               <button type="button" class="btn btn-sm btn-outline" onclick="changeMushafPageFont(2)">أ+</button>
               <button type="button" class="btn btn-sm btn-outline" onclick="changeMushafPageFont(-2)">أ-</button>
+              <button type="button" class="btn btn-sm btn-gold" onclick="openMushafStyleStudio()">🎨 شكل وخطوط المصحف</button>
               <button type="button" class="btn btn-sm btn-outline" id="mpThemeToggleBtn" onclick="toggleMushafPagePaperTheme()">📜 ورقي</button>
               <button type="button" class="btn btn-sm btn-outline" onclick="saveMushafPageBookmark()" title="حفظ علامة">🔖 فاصل</button>
             </div>
@@ -1945,6 +2079,10 @@
 
         <!-- Authentic Ornate Framed Mushaf Page Canvas (Swipe Left/Right to flip pages!) -->
         <div id="mushafPageSheet" class="mushaf-ornate-sheet">
+          <span class="mp-corner mp-c-tr" aria-hidden="true">✦</span>
+          <span class="mp-corner mp-c-tl" aria-hidden="true">✦</span>
+          <span class="mp-corner mp-c-br" aria-hidden="true">✦</span>
+          <span class="mp-corner mp-c-bl" aria-hidden="true">✦</span>
           <div class="mushaf-page-meta-bar">
             <span id="mpMetaJuz">الجزء الأول</span>
             <span class="mp-page-num-pill" id="mpMetaPageNum">١</span>
@@ -2116,6 +2254,7 @@
                 <button class="btn btn-sm btn-gold" onclick="openVoiceTasmeeModal(currentSurahNum)">🎤 سمّع بصوتك</button>
                 <button class="btn btn-sm btn-outline" id="quranTestHideBtn" onclick="toggleQuranTestMode()">🙈 إخفاء للتسميع</button>
                 <button class="btn btn-sm btn-outline" id="quranLoopBtn" onclick="toggleQuranAyahLoopPanel()">🔁 تكرار للحفظ</button>
+                <button type="button" class="btn btn-sm btn-gold" onclick="openMushafStyleStudio()">🎨 خط وشكل المصحف</button>
                 <button class="btn btn-sm btn-outline" onclick="toggleQuranSepia()">📜 ورقي</button>
                 <select id="audioSpeedSelect" class="input" style="padding:6px 8px;min-width:85px;" onchange="document.getElementById('quranAudio').playbackRate=Number(this.value)">
                   <option value="0.75">0.75x</option>
@@ -2794,6 +2933,111 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
     </aside>
   </div>
 
+  <!-- Mushaf Styles, Frames & Quranic Calligraphy Fonts Studio Modal (v9.2.2) -->
+  <div id="mushafStyleModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('mushafStyleModal')">
+    <div class="modal" style="max-width:650px;">
+      <div class="modal-header">
+        <h3>📖 استوديو أشكال المصحف والخطوط القرآنية (v9.2.2)</h3>
+        <button class="icon-btn" onclick="closeModal('mushafStyleModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="mushafStyleToast" style="display:none;background:var(--gold);color:#101820;font-weight:800;font-size:0.84rem;padding:7px 12px;border-radius:10px;margin-bottom:10px;text-align:center;"></div>
+
+        <!-- Live Interactive Mushaf Preview Box -->
+        <div id="msLivePreviewSheet" class="mushaf-ornate-sheet" style="margin-bottom:13px;padding:12px 14px;">
+          <div class="mushaf-page-meta-bar" style="margin-bottom:6px;">
+            <span>الجزء الأول</span>
+            <span class="mp-page-num-pill">١</span>
+            <span>سورة الفاتحة</span>
+          </div>
+          <div id="msLivePreviewBody" class="mushaf-page-body" style="min-height:0;padding:4px 2px;"></div>
+        </div>
+
+        <!-- 1. 10 Authentic Mushaf Paper & Color Editions -->
+        <div class="fed-box" style="margin-bottom:12px;">
+          <strong style="color:var(--gold);font-size:0.93rem;display:block;margin-bottom:8px;">📜 1. أشكال وطبعات المصحف (10 تصاميم فاخرة):</strong>
+          <div id="msThemeGrid" class="ms-theme-grid"></div>
+        </div>
+
+        <!-- 2. 10 Authentic Quranic & Arabic Calligraphy Fonts -->
+        <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
+          <strong style="color:var(--gold);font-size:0.93rem;display:block;margin-bottom:8px;">✍️ 2. الخطوط القرآنية والعربية (10 خطوط متنوعة):</strong>
+          <div id="msFontGrid" class="ms-font-grid"></div>
+        </div>
+
+        <!-- 3. 5 Mushaf Frame & Decoration Styles -->
+        <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
+          <strong style="color:var(--gold);font-size:0.93rem;display:block;margin-bottom:7px;">🖼️ 3. شكل إطار وزخرفة صفحة المصحف:</strong>
+          <div class="chips" id="msFrameChips">
+            <button type="button" class="chip" data-msframe="ornate_double" onclick="updateMushafStyleField('frame', 'ornate_double')">🏛️ إطار المدينة المزدوج</button>
+            <button type="button" class="chip" data-msframe="islamic_corners" onclick="updateMushafStyleField('frame', 'islamic_corners')">✦ زوايا إسلامية مزخرفة</button>
+            <button type="button" class="chip" data-msframe="tajweed_ribbon" onclick="updateMushafStyleField('frame', 'tajweed_ribbon')">🎀 إطار مصحف التجويد</button>
+            <button type="button" class="chip" data-msframe="minimal_line" onclick="updateMushafStyleField('frame', 'minimal_line')">▫️ إطار ناعم بسيط</button>
+            <button type="button" class="chip" data-msframe="borderless" onclick="updateMushafStyleField('frame', 'borderless')">📱 بلا إطار (تركيز كامل)</button>
+          </div>
+        </div>
+
+        <!-- 4. 5 Ayah Number Rosette Styles -->
+        <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
+          <strong style="color:var(--gold);font-size:0.93rem;display:block;margin-bottom:7px;">🔢 4. شكل أرقام وفواصل الآيات:</strong>
+          <div class="chips" id="msBadgeChips">
+            <button type="button" class="chip" data-msbadge="rosette_classic" onclick="updateMushafStyleField('ayahBadge', 'rosette_classic')">﴿١﴾ زخرفة دائرية</button>
+            <button type="button" class="chip" data-msbadge="medallion_gold" onclick="updateMushafStyleField('ayahBadge', 'medallion_gold')">🏅 ميدالية ذهبية</button>
+            <button type="button" class="chip" data-msbadge="octagram" onclick="updateMushafStyleField('ayahBadge', 'octagram')">۞ نجمة إسلامية</button>
+            <button type="button" class="chip" data-msbadge="plain_brackets" onclick="updateMushafStyleField('ayahBadge', 'plain_brackets')">﴿١﴾ أقواس قرآنية</button>
+            <button type="button" class="chip" data-msbadge="western_digits" onclick="updateMushafStyleField('ayahBadge', 'western_digits')">(1) أرقام حديثة</button>
+          </div>
+        </div>
+
+        <!-- 5. Fine Typography Controls (Size, Line Height, Weight, Align, Ruled Lines) -->
+        <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
+          <strong style="color:var(--gold);font-size:0.93rem;display:block;margin-bottom:8px;">🎚️ 5. ضبط حجم الخط والأسطر والمحاذاة:</strong>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:10px;">
+            <div>
+              <div class="meta" style="font-size:0.78rem;font-weight:700;margin-bottom:3px;">🔠 حجم الخط: <strong id="msFontSizeVal" style="color:var(--gold);">25px</strong></div>
+              <input type="range" id="msFontSizeSlider" min="18" max="42" step="1" value="25" style="width:100%;accent-color:var(--gold);" oninput="updateMushafStyleField('fontSize', Number(this.value))" />
+            </div>
+            <div>
+              <div class="meta" style="font-size:0.78rem;font-weight:700;margin-bottom:3px;">↕️ تباعد الأسطر: <strong id="msLineHeightVal" style="color:var(--gold);">2.25</strong></div>
+              <input type="range" id="msLineHeightSlider" min="1.7" max="3.1" step="0.05" value="2.25" style="width:100%;accent-color:var(--gold);" oninput="updateMushafStyleField('lineHeight', Number(this.value))" />
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+            <span class="meta" style="font-size:0.78rem;font-weight:700;">سُمك الخط:</span>
+            <div class="chips" id="msWeightChips" style="margin:0;">
+              <button type="button" class="chip" data-msw="400" onclick="updateMushafStyleField('fontWeight', 400)">عادي</button>
+              <button type="button" class="chip" data-msw="600" onclick="updateMushafStyleField('fontWeight', 600)">متوسط</button>
+              <button type="button" class="chip" data-msw="700" onclick="updateMushafStyleField('fontWeight', 700)">عريض واضح</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+            <span class="meta" style="font-size:0.78rem;font-weight:700;">المحاذاة:</span>
+            <div class="chips" id="msAlignChips" style="margin:0;">
+              <button type="button" class="chip" data-msa="justify" onclick="updateMushafStyleField('align', 'justify')">📖 ضبط المصحف</button>
+              <button type="button" class="chip" data-msa="center" onclick="updateMushafStyleField('align', 'center')">↔️ توسيط</button>
+              <button type="button" class="chip" data-msa="right" onclick="updateMushafStyleField('align', 'right')">➡️ محاذاة يمين</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:0.84rem;">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="msRuledLinesChk" onchange="updateMushafStyleField('ruledLines', this.checked)" />
+              📏 إظهار سطور المصحف الخفيفة (ممتاز للحفظ)
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="msTajweedChk" onchange="toggleMushafTajweedFromStudio(this.checked)" />
+              🎨 تلوين أحكام التجويد
+            </label>
+          </div>
+        </div>
+
+        <div class="card-actions" style="justify-content:space-between;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="resetMushafStylePrefs()">♻️ الشكل الافتراضي</button>
+          <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('mushafStyleModal')">✅ اعتماد شكل المصحف</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Smart Voice Quran Recitation Checker Modal (المُسمِّع الصوتي الذكي) -->
   <div id="voiceTasmeeModal" class="modal-backdrop" onclick="if(event.target===this) closeVoiceTasmeeModal()">
     <div class="modal" style="max-width:650px;">
@@ -2897,7 +3141,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="layoutStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layoutStudioModal')">
     <div class="modal" style="max-width:590px;">
       <div class="modal-header">
-        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.1)</h3>
+        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.2)</h3>
         <button class="icon-btn" onclick="closeModal('layoutStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -3012,7 +3256,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والخلفيات (v9.2.1)</h3>
+        <h3>🎨 استوديو المظهر والخلفيات (v9.2.2)</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">
