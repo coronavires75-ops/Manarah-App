@@ -4382,16 +4382,16 @@ window.runEmbedSiteSearch = function() {
 
 /* =================== MANARAH MEGA THEME, SHAPES, LIVE ANIMATED & WORLD WALLPAPER STUDIO ENGINE =================== */
 const MANARAH_LIVE_WALLPAPERS = [
-  { id: 'live_stars', cat: 'live', name: 'نجوم الليل المتلألئة', bg: 'linear-gradient(180deg,#030712,#0B1930,#112642)', pColor: '#FDE68A', mode: 'stars' },
-  { id: 'live_aurora', cat: 'live', name: 'الشفق القطبي المتحرك', bg: 'linear-gradient(135deg,#041418,#0A2E2A,#10213D)', pColor: '#34D399', mode: 'aurora' },
-  { id: 'live_gold_islamic', cat: 'live', name: 'بريق إسلامي ذهبي', bg: 'linear-gradient(135deg,#0A1B2E,#122D48,#0C1F33)', pColor: '#EAB308', mode: 'bokeh' },
-  { id: 'live_ramadan', cat: 'live', name: 'أضواء رمضانية دافئة', bg: 'linear-gradient(135deg,#1B0F08,#3A1F0D,#1E1109)', pColor: '#F59E0B', mode: 'lanterns' },
-  { id: 'live_emerald', cat: 'live', name: 'نسيم الروضة الزمردي', bg: 'linear-gradient(135deg,#041C14,#0D3B2A,#07261B)', pColor: '#6EE7B7', mode: 'float_up' },
-  { id: 'live_ocean', cat: 'live', name: 'أعماق المحيط الهادئ', bg: 'linear-gradient(180deg,#051923,#003554,#006494)', pColor: '#7DD3FC', mode: 'waves' },
-  { id: 'live_snow', cat: 'live', name: 'ثلوج هادئة متساقطة', bg: 'linear-gradient(180deg,#0F172A,#1E293B,#334155)', pColor: '#F8FAFC', mode: 'snow' },
-  { id: 'live_nebula', cat: 'live', name: 'مجرة بنفسجية متوهجة', bg: 'linear-gradient(135deg,#120824,#261147,#0E071B)', pColor: '#C084FC', mode: 'stars' },
-  { id: 'live_sunset', cat: 'live', name: 'شفق الغروب المضيء', bg: 'linear-gradient(180deg,#2B1028,#7C2D12,#B45309)', pColor: '#FDBA74', mode: 'bokeh' },
-  { id: 'live_desert', cat: 'live', name: 'رمال الصحراء الذهبية', bg: 'linear-gradient(135deg,#24150B,#4A2B16,#2C1A0E)', pColor: '#FCD34D', mode: 'float_up' }
+  { id: 'live_stars', cat: 'live', name: 'نجوم الليل المتلألئة', bg: 'linear-gradient(180deg,#030712,#0B1930,#112642)', g1: '#030712', g2: '#0B1930', g3: '#153154', pColor: '#FDE68A', mode: 'stars' },
+  { id: 'live_aurora', cat: 'live', name: 'الشفق القطبي المتحرك', bg: 'linear-gradient(135deg,#041418,#0A2E2A,#10213D)', g1: '#041418', g2: '#0B3A35', g3: '#16284F', pColor: '#34D399', mode: 'aurora' },
+  { id: 'live_gold_islamic', cat: 'live', name: 'بريق إسلامي ذهبي', bg: 'linear-gradient(135deg,#0A1B2E,#122D48,#0C1F33)', g1: '#071424', g2: '#133152', g3: '#1D466E', pColor: '#FACC15', mode: 'bokeh' },
+  { id: 'live_ramadan', cat: 'live', name: 'أضواء رمضانية دافئة', bg: 'linear-gradient(135deg,#1B0F08,#3A1F0D,#1E1109)', g1: '#1A0D06', g2: '#47230C', g3: '#6B3410', pColor: '#FBBF24', mode: 'lanterns' },
+  { id: 'live_emerald', cat: 'live', name: 'نسيم الروضة الزمردي', bg: 'linear-gradient(135deg,#041C14,#0D3B2A,#07261B)', g1: '#041C14', g2: '#0E4531', g3: '#166649', pColor: '#6EE7B7', mode: 'float_up' },
+  { id: 'live_ocean', cat: 'live', name: 'أعماق المحيط الهادئ', bg: 'linear-gradient(180deg,#051923,#003554,#006494)', g1: '#041724', g2: '#003B5C', g3: '#0070A6', pColor: '#7DD3FC', mode: 'waves' },
+  { id: 'live_snow', cat: 'live', name: 'ثلوج هادئة متساقطة', bg: 'linear-gradient(180deg,#0F172A,#1E293B,#334155)', g1: '#0F172A', g2: '#1E293B', g3: '#3B4D6B', pColor: '#F8FAFC', mode: 'snow' },
+  { id: 'live_nebula', cat: 'live', name: 'مجرة بنفسجية متوهجة', bg: 'linear-gradient(135deg,#120824,#261147,#0E071B)', g1: '#120824', g2: '#2F1459', g3: '#4C1D95', pColor: '#D8B4FE', mode: 'stars' },
+  { id: 'live_sunset', cat: 'live', name: 'شفق الغروب المضيء', bg: 'linear-gradient(180deg,#2B1028,#7C2D12,#B45309)', g1: '#2B1028', g2: '#882914', g3: '#D97706', pColor: '#FDE68A', mode: 'bokeh' },
+  { id: 'live_desert', cat: 'live', name: 'رمال الصحراء الذهبية', bg: 'linear-gradient(135deg,#24150B,#4A2B16,#2C1A0E)', g1: '#24150B', g2: '#5C3419', g3: '#8C5228', pColor: '#FCD34D', mode: 'float_up' }
 ];
 
 const MANARAH_WORLD_WALLPAPERS = [
@@ -4581,40 +4581,60 @@ function startLiveWallpaper(liveId) {
   const { liveCv: cv } = ensureWallpaperLayers();
   if (!cfg || !cv) return;
   document.body.classList.add('has-live-wp');
-  cv.style.background = cfg.bg;
+  cv.style.display = 'block';
+
   const ctx = cv.getContext('2d');
-  const resize = () => { cv.width = window.innerWidth || 360; cv.height = window.innerHeight || 740; };
+  const resize = () => {
+    cv.width = window.innerWidth || document.documentElement.clientWidth || 360;
+    cv.height = window.innerHeight || document.documentElement.clientHeight || 740;
+  };
   resize();
   window.addEventListener('resize', resize);
-  const count = cfg.mode === 'stars' ? 85 : cfg.mode === 'snow' ? 65 : 36;
+
+  const count = cfg.mode === 'stars' ? 90 : cfg.mode === 'snow' ? 70 : 40;
   const pts = Array.from({ length: count }, () => ({
     x: Math.random() * cv.width, y: Math.random() * cv.height,
-    r: cfg.mode === 'bokeh' || cfg.mode === 'lanterns' ? (8 + Math.random() * 20) : (1.5 + Math.random() * 3.2),
-    vx: (Math.random() - 0.5) * 0.45,
-    vy: cfg.mode === 'snow' ? (0.45 + Math.random() * 1.1) : cfg.mode === 'float_up' || cfg.mode === 'lanterns' ? -(0.3 + Math.random() * 0.7) : (Math.random() - 0.5) * 0.3,
+    r: cfg.mode === 'bokeh' || cfg.mode === 'lanterns' ? (10 + Math.random() * 24) : (1.8 + Math.random() * 3.5),
+    vx: (Math.random() - 0.5) * 0.5,
+    vy: cfg.mode === 'snow' ? (0.5 + Math.random() * 1.2) : cfg.mode === 'float_up' || cfg.mode === 'lanterns' ? -(0.35 + Math.random() * 0.75) : (Math.random() - 0.5) * 0.35,
     ph: Math.random() * Math.PI * 2
   }));
+
   let t = 0;
   function frame() {
-    t += 0.02;
-    ctx.clearRect(0, 0, cv.width, cv.height);
+    t += 0.022;
+    // Paint rich gradient background directly inside canvas so it NEVER disappears!
+    const grd = ctx.createLinearGradient(0, 0, cv.width * 0.6, cv.height);
+    grd.addColorStop(0, cfg.g1 || '#0A1B2E');
+    grd.addColorStop(0.55, cfg.g2 || '#133152');
+    grd.addColorStop(1, cfg.g3 || '#1D466E');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+
     if (cfg.mode === 'aurora' || cfg.mode === 'waves') {
       for (let b = 0; b < 3; b++) {
         ctx.beginPath();
-        const baseY = cv.height * (0.25 + b * 0.22);
+        const baseY = cv.height * (0.24 + b * 0.22);
         ctx.moveTo(0, cv.height);
-        for (let x = 0; x <= cv.width; x += 22) ctx.lineTo(x, baseY + Math.sin(x * 0.008 + t * (1 + b * 0.35) + b) * 38);
+        for (let x = 0; x <= cv.width; x += 22) ctx.lineTo(x, baseY + Math.sin(x * 0.008 + t * (1 + b * 0.35) + b) * 42);
         ctx.lineTo(cv.width, cv.height); ctx.closePath();
-        ctx.fillStyle = hexToRgba(cfg.pColor, 0.14 + b * 0.04); ctx.fill();
+        ctx.fillStyle = hexToRgba(cfg.pColor, 0.16 + b * 0.05); ctx.fill();
       }
     }
     for (const p of pts) {
-      p.x += p.vx + (cfg.mode === 'snow' ? Math.sin(t + p.ph) * 0.4 : 0); p.y += p.vy;
-      if (p.x < -30) p.x = cv.width + 30; if (p.x > cv.width + 30) p.x = -30;
-      if (p.y < -30) p.y = cv.height + 30; if (p.y > cv.height + 30) p.y = -30;
-      const alpha = cfg.mode === 'stars' ? (0.3 + 0.7 * Math.abs(Math.sin(t * 1.5 + p.ph))) : (cfg.mode === 'bokeh' || cfg.mode === 'lanterns' ? 0.22 + 0.15 * Math.sin(t + p.ph) : 0.6);
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = hexToRgba(cfg.pColor, alpha); ctx.fill();
+      p.x += p.vx + (cfg.mode === 'snow' ? Math.sin(t + p.ph) * 0.45 : 0);
+      p.y += p.vy;
+      if (p.x < -30) p.x = cv.width + 30;
+      if (p.x > cv.width + 30) p.x = -30;
+      if (p.y < -30) p.y = cv.height + 30;
+      if (p.y > cv.height + 30) p.y = -30;
+      const alpha = cfg.mode === 'stars'
+        ? (0.35 + 0.65 * Math.abs(Math.sin(t * 1.6 + p.ph)))
+        : (cfg.mode === 'bokeh' || cfg.mode === 'lanterns' ? 0.25 + 0.18 * Math.sin(t + p.ph) : 0.68);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = hexToRgba(cfg.pColor, alpha);
+      ctx.fill();
     }
     liveWpRafId = requestAnimationFrame(frame);
   }
@@ -4643,7 +4663,7 @@ function getManarahDesign() {
     customPrimary: '', customGold: '', customBg: '', customCard: '',
     font: 'Cairo', scale: 1, cornerShape: 'balanced', cardStyle: 'soft', btnShape: 'default',
     heroShape: 'classic', patternStyle: 'dots', navStyle: 'classic', compact: false,
-    wpType: 'none', wpUrl: '', wpLiveId: '', wpDim: 0.35, wpBlur: 0, cardAlpha: 0.86
+    wpType: 'none', wpUrl: '', wpLiveId: '', wpDim: 0.30, wpBlur: 0, cardAlpha: 0.85
   };
   try { const saved = JSON.parse(localStorage.getItem('manarah_custom_design') || 'null'); return saved ? { ...def, ...saved } : def; } catch (e) { return def; }
 }
@@ -4705,10 +4725,11 @@ window.applyManarahDesign = function(cfg) {
   }
 
   const hasAnyWp = !!activeWpSrc || hasLive;
-  const wpDim = d.wpDim !== undefined ? Number(d.wpDim) : 0.35;
+  const wpDim = d.wpDim !== undefined ? Number(d.wpDim) : 0.30;
   const wpBlur = Number(d.wpBlur || 0);
-  const cardAlpha = hasAnyWp ? (d.cardAlpha !== undefined ? Number(d.cardAlpha) : 0.86) : 1;
+  const cardAlpha = hasAnyWp ? (d.cardAlpha !== undefined ? Number(d.cardAlpha) : 0.85) : 1;
   const cardCss = (cardAlpha < 1 && baseCardHex.startsWith('#')) ? hexToRgba(baseCardHex, cardAlpha) : baseCardHex;
+  const solidSurface = baseCardHex;
   const goldSoft = hexToRgba(gold, bgIsDark ? 0.18 : 0.14);
   const fontObj = MANARAH_FONT_OPTIONS.find(f => f.id === d.font) || MANARAH_FONT_OPTIONS[0];
   const uiScale = Number(d.scale || 1);
@@ -4747,19 +4768,21 @@ window.applyManarahDesign = function(cfg) {
       --app-font: ${fontObj.css} !important; --ui-scale: ${uiScale} !important;
       --radius: ${sh[0]} !important; --card-radius-css: ${sh[1]} !important; --btn-radius-css: ${sh[2]} !important;
     }
-    html { font-size: ${Math.round(16 * uiScale * 10) / 10}px !important; background: ${hasAnyWp ? 'transparent' : bg} !important; }
+    html { font-size: ${Math.round(16 * uiScale * 10) / 10}px !important; background: ${hasAnyWp ? '#070E17' : bg} !important; }
     body, body.dark { font-family: ${fontObj.css} !important; background: ${hasAnyWp ? 'transparent' : bg} !important; color: ${text} !important; }
     #manarahAppRoot { position: relative !important; z-index: 2 !important; background: transparent !important; }
     #manarahWallpaperLayer { position: fixed !important; inset: 0 !important; z-index: 0 !important; overflow: hidden !important; pointer-events: none !important; filter: blur(${wpBlur}px) !important; transform: scale(1.04) !important; }
     #manarahLiveWpCanvas { position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 0 !important; pointer-events: none !important; }
-    #manarahWallpaperOverlay { position: fixed !important; inset: 0 !important; z-index: 1 !important; pointer-events: none !important; background: rgba(10, 18, 28, ${hasLive ? (wpDim * 0.4) : wpDim}) !important; }
+    #manarahWallpaperOverlay { position: fixed !important; inset: 0 !important; z-index: 1 !important; pointer-events: none !important; background: rgba(10, 18, 28, ${hasLive ? (wpDim * 0.25) : wpDim}) !important; }
     .hero { background: ${heroBg} !important; border-bottom-color: ${gold} !important; }
     .hero::before { opacity: ${patOp} !important; background-image: ${patImg} !important; background-size: ${patSize} !important; }
     .next-prayer-card { background: ${prayerBg} !important; border-radius: ${sh[1]} !important; }
-    .card, .item-card, .tool-box, .fed-box, .fatwa-hit, .book-sec-card, .modal, .lib-card-rich {
+    .card, .item-card, .tool-box, .fed-box, .fatwa-hit, .book-sec-card, .lib-card-rich {
       background: ${cardCss} !important; color: ${text} !important; border-color: ${border} !important; border-radius: ${sh[1]} !important;
     }
-    .mobile-nav { background: ${cardCss} !important; border-color: ${border} !important; }
+    /* Keep bottom nav and modal dialogs crisp & solid so text never bleeds through */
+    .mobile-nav { background: ${solidSurface} !important; border-color: ${border} !important; }
+    .modal { background: ${solidSurface} !important; color: ${text} !important; border-color: ${border} !important; border-radius: ${sh[1]} !important; }
     .modal-header, .nav-btn.active { background: ${primary} !important; }
     .btn:not(.btn-gold):not(.btn-outline) { background: ${primary} !important; color: #fff !important; }
     .btn-gold, .chip.active { background: ${gold} !important; color: #101820 !important; border-color: ${gold} !important; }
@@ -4930,12 +4953,12 @@ window.renderThemeStudioUI = function() {
     wpGrid.innerHTML = cardsHtml;
   }
   const dimSl = document.getElementById('wpDimSlider'), dimVl = document.getElementById('wpDimVal');
-  const dimPct = Math.round((d.wpDim !== undefined ? d.wpDim : 0.35) * 100);
+  const dimPct = Math.round((d.wpDim !== undefined ? d.wpDim : 0.30) * 100);
   if (dimSl) dimSl.value = String(dimPct); if (dimVl) dimVl.textContent = dimPct + '%';
   const blSl = document.getElementById('wpBlurSlider'), blVl = document.getElementById('wpBlurVal');
   if (blSl) blSl.value = String(d.wpBlur || 0); if (blVl) blVl.textContent = (d.wpBlur || 0) + 'px';
   const caSl = document.getElementById('wpCardOpSlider'), caVl = document.getElementById('wpCardOpVal');
-  const caPct = Math.round((d.cardAlpha !== undefined ? d.cardAlpha : 0.86) * 100);
+  const caPct = Math.round((d.cardAlpha !== undefined ? d.cardAlpha : 0.85) * 100);
   if (caSl) caSl.value = String(caPct); if (caVl) caVl.textContent = caPct + '%';
 
   const list = activeThemeCatFilter === 'all' ? MANARAH_THEME_PRESETS : MANARAH_THEME_PRESETS.filter(p => p.cat === activeThemeCatFilter);
@@ -5014,7 +5037,7 @@ window.randomizeManarahDesign = function() {
   let wpType = 'none', wpUrl = '', wpLiveId = '';
   if (roll < 0.4) { wpType = 'live'; wpLiveId = MANARAH_LIVE_WALLPAPERS[Math.floor(Math.random() * MANARAH_LIVE_WALLPAPERS.length)].id; }
   else if (roll < 0.8) { wpType = 'world'; wpUrl = MANARAH_WORLD_WALLPAPERS[Math.floor(Math.random() * MANARAH_WORLD_WALLPAPERS.length)].url; }
-  const d = { preset: rp.id, customPrimary: '', customGold: '', customBg: '', customCard: '', font: rf.id, scale: 1, cornerShape: corners[Math.floor(Math.random()*corners.length)], cardStyle: wpType !== 'none' ? 'glass' : cards[Math.floor(Math.random()*cards.length)], btnShape: btns[Math.floor(Math.random()*btns.length)], heroShape: heroes[Math.floor(Math.random()*heroes.length)], patternStyle: pats[Math.floor(Math.random()*pats.length)], navStyle: navs[Math.floor(Math.random()*navs.length)], compact: false, wpType, wpUrl, wpLiveId, wpDim: 0.35, wpBlur: 0, cardAlpha: 0.86 };
+  const d = { preset: rp.id, customPrimary: '', customGold: '', customBg: '', customCard: '', font: rf.id, scale: 1, cornerShape: corners[Math.floor(Math.random()*corners.length)], cardStyle: wpType !== 'none' ? 'glass' : cards[Math.floor(Math.random()*cards.length)], btnShape: btns[Math.floor(Math.random()*btns.length)], heroShape: heroes[Math.floor(Math.random()*heroes.length)], patternStyle: pats[Math.floor(Math.random()*pats.length)], navStyle: navs[Math.floor(Math.random()*navs.length)], compact: false, wpType, wpUrl, wpLiveId, wpDim: 0.30, wpBlur: 0, cardAlpha: 0.85 };
   saveManarahDesign(d); applyManarahDesign(d); renderThemeStudioUI(); showThemeToast(rp.name);
 };
 window.resetManarahDesign = async function() {

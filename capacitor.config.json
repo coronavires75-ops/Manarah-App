@@ -54,7 +54,9 @@
       "api.allorigins.win",
       "api.codetabs.com",
       "fonts.googleapis.com",
-      "fonts.gstatic.com"
+      "fonts.gstatic.com",
+      "images.unsplash.com",
+      "unsplash.com"
     ]
   },
   "plugins": {
