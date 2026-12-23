@@ -1,1 +1,1 @@
-window.__MANARAH_BUNDLED__ = {"version": "v9.1.7-2c75c5f6a7", "hash": "2c75c5f6a7", "buildTime": 1798050221, "apkMajor": 7};
+window.__MANARAH_BUNDLED__ = {"version": "v9.1.8-2b037ab401", "hash": "2b037ab401", "buildTime": 1798050879, "apkMajor": 7};

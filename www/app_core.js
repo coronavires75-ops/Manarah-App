@@ -7335,6 +7335,27 @@ async function startNativeAndroidSpeechRecitation() {
   }
 }
 
+window.openLiveChromeTasmee = function() {
+  const sNum = Number((document.getElementById('vtSurahSel') && document.getElementById('vtSurahSel').value) || currentSurahNum || 1);
+  const from = Number((document.getElementById('vtFromInp') && document.getElementById('vtFromInp').value) || 1);
+  const to = Number((document.getElementById('vtToInp') && document.getElementById('vtToInp').value) || 7);
+  const lang = (document.getElementById('vtLangSel') && document.getElementById('vtLangSel').value) || 'ar-SA';
+  const hide = (document.getElementById('vtHideWordsChk') && !document.getElementById('vtHideWordsChk').checked) ? '0' : '1';
+  const prompt = (document.getElementById('vtAutoPromptChk') && !document.getElementById('vtAutoPromptChk').checked) ? '0' : '1';
+  const isDark = document.body.classList.contains('dark') ? '1' : '0';
+  const cs = getComputedStyle(document.documentElement);
+  const primary = (cs.getPropertyValue('--primary') || '#0E3454').trim();
+  const gold = (cs.getPropertyValue('--gold') || '#C89B3C').trim();
+
+  const url = `https://coronavires75-ops.github.io/Manarah-App/tasmee.html?surah=${sNum}&from=${from}&to=${to}&lang=${encodeURIComponent(lang)}&hide=${hide}&prompt=${prompt}&dark=${isDark}&primary=${encodeURIComponent(primary)}&gold=${encodeURIComponent(gold)}`;
+  const cap = window.Capacitor;
+  if (cap && cap.Plugins && cap.Plugins.Browser) {
+    cap.Plugins.Browser.open({ url, toolbarColor: primary.startsWith('#') ? primary : '#0E3454' });
+  } else {
+    window.open(url, '_blank', 'noopener');
+  }
+};
+
 window.toggleVtMic = async function() {
   if (vtIsListening) {
     stopVtMic();
@@ -7344,27 +7365,32 @@ window.toggleVtMic = async function() {
   if (!vtTargetWords.length) return;
   if (vtCursor >= vtTargetWords.length) resetVtSession();
 
-  // 1) Try Native Android SpeechRecognizer plugin first (100% native in APK v9.1.7+)
+  // 1) Try Native Android SpeechRecognizer plugin first (when running on APK v9.1.7+)
   const usedNative = await startNativeAndroidSpeechRecitation();
   if (usedNative) return;
 
-  // 2) Try Web Speech API (Chrome / Web / supported WebViews)
+  // 2) On ALL existing APKs (without native SpeechRecognizer plugin), open our live Chrome Custom Tab
+  //    inside Manarah where Google Chrome's real-time Arabic Speech Recognition works 100% natively!
+  const cap = window.Capacitor;
+  const isNativeApk = !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
+  if (isNativeApk && cap.Plugins && cap.Plugins.Browser) {
+    if (document.getElementById('vtMicStatus')) {
+      document.getElementById('vtMicStatus').textContent = '🎤 تم فتح المُسمِّع الصوتي المباشر (بمحرك الصوت الحي) — اضغط ✕ للعودة للتطبيق.';
+    }
+    window.openLiveChromeTasmee();
+    return;
+  }
+
+  // 3) Direct Web Speech API (for Chrome / Web users)
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
     openVtKeyboardMicFallback('💡 اضغط داخل الخانة بالأسفل ثم اضغط أيقونة الميكروفون 🎤 في لوحة المفاتيح واقرأ — سيصحّح التطبيق تلاوتك لحظياً!');
     return;
   }
 
-  // Warm up mic permission cleanly via getUserMedia before Web Speech API
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    try {
-      const tmpStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      tmpStream.getTracks().forEach(t => t.stop());
-    } catch (micErr) {}
-  }
-
   const startRecognizer = () => {
     try {
+      let processedFinalIdx = -1;
       vtRecognition = new SR();
       vtRecognition.lang = (document.getElementById('vtLangSel') && document.getElementById('vtLangSel').value) || 'ar-SA';
       vtRecognition.continuous = true;
@@ -7384,6 +7410,8 @@ window.toggleVtMic = async function() {
           const res = ev.results[i];
           const txt = (res[0] && res[0].transcript) || '';
           if (res.isFinal) {
+            if (i <= processedFinalIdx) continue;
+            processedFinalIdx = i;
             let bestAlt = txt;
             if (vtCursor < vtTargetWords.length && res.length > 1) {
               const curNorm = vtTargetWords[vtCursor].norm;
@@ -7405,6 +7433,7 @@ window.toggleVtMic = async function() {
           hl.textContent = '🎙️ ما سمعه التطبيق: ' + dispHeard;
         }
         if (latestFinal.trim()) {
+          vtLastInterimKey = '';
           processSpokenWordsIntoVt(latestFinal.trim(), true);
         } else if (latestInterim.trim() && latestInterim.trim() !== vtLastInterimKey) {
           vtLastInterimKey = latestInterim.trim();
@@ -7415,12 +7444,7 @@ window.toggleVtMic = async function() {
       vtRecognition.onerror = ev => {
         const err = ev && ev.error;
         if (err === 'service-not-allowed' || err === 'not-allowed') {
-          const isNativeApk = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-          if (isNativeApk) {
-            openVtKeyboardMicFallback('💡 لتشغيل المايك المباشر بضغطة واحدة، ثبّت التحديث الجديد للتطبيق (v9.1.7) — وحتى ذلك الوقت اضغط داخل الخانة بالأسفل وتكلّم بمايك الكيبورد 🎤 وسيصحّح تلاوتك فوراً!');
-          } else {
-            openVtKeyboardMicFallback('⚠️ يرجى السماح بصلاحية الميكروفون أو استخدام خانة مايك الكيبورد 🎤 بالأسفل للتصحيح الفوري.');
-          }
+          openVtKeyboardMicFallback('💡 اضغط داخل الخانة بالأسفل وتكلّم عبر مايك الكيبورد 🎤 وسيتم التصحيح الفوري أثناء القراءة!');
         } else if (err === 'network') {
           stopVtMic();
           if (document.getElementById('vtMicStatus')) document.getElementById('vtMicStatus').textContent = '⚠️ التعرّف الصوتي يحتاج اتصالاً بالإنترنت — تأكد من النت وأعد المحاولة.';
