@@ -201,11 +201,11 @@
 
       const autoApply = localStorage.getItem('manarah_ota_auto_apply') !== '0';
       if (manual) {
-        sessionStorage.setItem('manarah_ota_reloaded_once', '1');
+        sessionStorage.setItem('manarah_ota_reloaded_hash', payload.hash);
         location.reload();
-      } else if (autoApply && !sessionStorage.getItem('manarah_ota_reloaded_once')) {
+      } else if (autoApply && !(sessionStorage.getItem('manarah_ota_reloaded_hash') === payload.hash)) {
         // Apply immediately & automatically without requiring any user click!
-        sessionStorage.setItem('manarah_ota_reloaded_once', '1');
+        sessionStorage.setItem('manarah_ota_reloaded_hash', payload.hash);
         location.reload();
       }
     } catch (err) {
