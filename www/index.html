@@ -1286,6 +1286,62 @@
       border-color: var(--gold);
     }
 
+  
+    /* === V9.1.6 SMART VOICE RECITATION CHECKER === */
+    .vt-word {
+      display: inline-block;
+      padding: 0 4px;
+      margin: 0 1px;
+      border-radius: 7px;
+      transition: all 0.2s ease;
+    }
+    .vt-word.hidden-w {
+      color: transparent !important;
+      background: rgba(148, 163, 184, 0.22);
+      border-bottom: 2px dotted var(--border);
+      user-select: none;
+    }
+    .vt-word.current-w {
+      background: var(--gold-soft);
+      border-bottom: 3px solid var(--gold);
+    }
+    .vt-word.hidden-w.current-w {
+      color: transparent !important;
+      background: var(--gold-soft);
+      border-bottom: 3px solid var(--gold);
+    }
+    .vt-word.correct-w {
+      color: #059669 !important;
+      background: rgba(16, 185, 129, 0.14);
+    }
+    body.dark .vt-word.correct-w { color: #34D399 !important; }
+    .vt-word.missed-w {
+      color: #D97706 !important;
+      background: rgba(245, 158, 11, 0.18);
+      text-decoration: underline wavy #D97706;
+    }
+    body.dark .vt-word.missed-w { color: #FBBF24 !important; }
+    .vt-word.wrong-w {
+      color: #DC2626 !important;
+      background: rgba(220, 38, 38, 0.16);
+      border-bottom: 2.5px solid #DC2626;
+    }
+    body.dark .vt-word.wrong-w { color: #F87171 !important; }
+    .vt-word.hint-w {
+      color: #2563EB !important;
+      background: rgba(37, 99, 235, 0.14);
+    }
+    body.dark .vt-word.hint-w { color: #60A5FA !important; }
+    .vt-mic-live {
+      background: #DC2626 !important;
+      color: #fff !important;
+      animation: vtPulse 1.2s infinite;
+    }
+    @keyframes vtPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.5); }
+      50% { box-shadow: 0 0 0 10px rgba(220,38,38,0); }
+    }
+
   </style>
 </head>
 <body>
@@ -1625,8 +1681,12 @@
             <span class="hub-ico">📘</span>
             <div class="hub-text"><span class="hub-title">تفسير القرآن</span><span class="hub-sub">الميسر وابن كثير والسعدي</span></div>
           </button>
-          <button type="button" class="hub-tile" onclick="quranHubAction('hifz')">
+          <button type="button" class="hub-tile" onclick="openVoiceTasmeeModal()">
             <span class="hub-badge">جديد</span>
+            <span class="hub-ico">🎤</span>
+            <div class="hub-text"><span class="hub-title">التسميع بالصوت</span><span class="hub-sub">اقرأ ويصحّح أخطاءك تلقائياً</span></div>
+          </button>
+          <button type="button" class="hub-tile" onclick="quranHubAction('hifz')">
             <span class="hub-ico">🧠</span>
             <div class="hub-text"><span class="hub-title">متابع الحفظ المرن</span><span class="hub-sub">جدول حفظ ومراجعة ذكي</span></div>
           </button>
@@ -1785,7 +1845,8 @@
               <button class="btn btn-sm btn-outline" onclick="changeQuranFont(-2)">أ-</button>
               <button class="btn btn-sm btn-gold" id="quranTajweedBtn" onclick="toggleQuranTajweed()">🎨 تجويد ملوّن</button>
               <button class="btn btn-sm btn-outline" id="quranMushafModeBtn" onclick="toggleQuranMushafView()">📖 وضع المصحف</button>
-              <button class="btn btn-sm btn-outline" id="quranTestHideBtn" onclick="toggleQuranTestMode()">🙈 وضع التسميع</button>
+              <button class="btn btn-sm btn-gold" onclick="openVoiceTasmeeModal(currentSurahNum)">🎤 سمّع بصوتك</button>
+              <button class="btn btn-sm btn-outline" id="quranTestHideBtn" onclick="toggleQuranTestMode()">🙈 إخفاء للتسميع</button>
               <button class="btn btn-sm btn-outline" id="quranLoopBtn" onclick="toggleQuranAyahLoopPanel()">🔁 تكرار للحفظ</button>
               <button class="btn btn-sm btn-outline" onclick="toggleQuranSepia()">📜 ورقي</button>
               <select id="audioSpeedSelect" class="input" style="padding:6px 8px;min-width:85px;" onchange="document.getElementById('quranAudio').playbackRate=Number(this.value)">
@@ -2454,11 +2515,95 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
     </aside>
   </div>
 
+  <!-- Smart Voice Quran Recitation Checker Modal (المُسمِّع الصوتي الذكي) -->
+  <div id="voiceTasmeeModal" class="modal-backdrop" onclick="if(event.target===this) closeVoiceTasmeeModal()">
+    <div class="modal" style="max-width:650px;">
+      <div class="modal-header">
+        <h3>🎤 المُسمِّع الصوتي الذكي (تصحيح التسميع من صوتك)</h3>
+        <button class="icon-btn" onclick="closeVoiceTasmeeModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Selection Controls -->
+        <div class="tool-box" style="box-shadow:none;margin-bottom:10px;padding:10px 12px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px;margin-bottom:8px;">
+            <div>
+              <label class="meta" style="font-size:0.75rem;font-weight:700;">📖 السورة:</label>
+              <select id="vtSurahSel" class="tool-input" style="padding:6px 8px;" onchange="onVtSurahChange()"></select>
+            </div>
+            <div>
+              <label class="meta" style="font-size:0.75rem;font-weight:700;">من آية:</label>
+              <input type="number" id="vtFromInp" class="tool-input" style="padding:6px 8px;" min="1" value="1" onchange="loadVtTargetAyahs()" />
+            </div>
+            <div>
+              <label class="meta" style="font-size:0.75rem;font-weight:700;">إلى آية:</label>
+              <input type="number" id="vtToInp" class="tool-input" style="padding:6px 8px;" min="1" value="7" onchange="loadVtTargetAyahs()" />
+            </div>
+            <div>
+              <label class="meta" style="font-size:0.75rem;font-weight:700;">🗣️ لغة التعرّف:</label>
+              <select id="vtLangSel" class="tool-input" style="padding:6px 8px;">
+                <option value="ar-SA" selected>العربية الفصحى (موصى به)</option>
+                <option value="ar-EG">العربية — مصر</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:0.8rem;">
+            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="vtHideWordsChk" checked onchange="renderVtWordsCanvas()" /> 🙈 إخفاء الآيات (تظهر تلقائياً عند القراءة الصح)
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="vtAutoPromptChk" checked /> 🔊 تلقين صوتي فوري عند الخطأ
+            </label>
+          </div>
+        </div>
+
+        <!-- Live Metrics & Mic Controls -->
+        <div class="fed-box" style="margin-bottom:10px;padding:10px 12px;text-align:center;">
+          <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <span class="badge" id="vtProgressBadge">📍 الكلمات: 0 / 0</span>
+            <span class="badge" id="vtCorrectBadge" style="background:rgba(16,185,129,0.16);color:#059669;">✅ صحيح: 0</span>
+            <span class="badge" id="vtMistakeBadge" style="background:rgba(220,38,38,0.15);color:#DC2626;">❌ أخطاء/نسيان: 0</span>
+            <span class="badge" id="vtAccBadge">🎯 الدقة: 100%</span>
+          </div>
+          <div class="card-actions" style="justify-content:center;gap:6px;">
+            <button type="button" class="btn btn-gold" id="vtMicBtn" onclick="toggleVtMic()" style="min-width:170px;">🎤 ابدأ التسميع بصوتك</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="giveVtHint()">💡 تلميح (الكلمة التالية)</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="skipVtCurrentWord()">⏭️ تخطّي كلمة</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="resetVtSession()">🔄 إعادة</button>
+          </div>
+          <div id="vtMicStatus" class="meta" style="font-size:0.8rem;font-weight:700;margin-top:7px;">اضغط «ابدأ التسميع بصوتك» واقرأ بوضوح — ستظهر الكلمات الصحيحة بالأخضر والأخطاء بالأحمر فوراً.</div>
+          <div id="vtHeardLine" style="display:none;margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--card);border:1px dashed var(--border);font-size:0.82rem;color:var(--muted);"></div>
+        </div>
+
+        <!-- Live Word-by-Word Interactive Mushaf Checking Canvas -->
+        <div id="vtWordsBox" class="mushaf-frame quran-text" style="min-height:110px;max-height:260px;overflow-y:auto;font-size:1.55rem;line-height:2.45;text-align:justify;margin-bottom:10px;"></div>
+
+        <!-- Live Mistakes & Corrections Log -->
+        <div id="vtMistakesLogBox" style="display:none;margin-bottom:10px;"></div>
+
+        <!-- Completion Summary Banner (shown on finishing range) -->
+        <div id="vtCompleteBanner" class="fed-box" style="display:none;border-color:#10B981;text-align:center;margin-bottom:10px;"></div>
+
+        <!-- Keyboard / Gboard Mic Universal Fallback (Works on 100% of Android devices even without Web Speech API) -->
+        <details class="acc-box" id="vtFallbackDetails">
+          <summary style="font-size:0.82rem;">⌨️ بديل شامل: التسميع عبر ميكروفون الكيبورد (لو المايك المباشر غير مدعوم على جهازك)</summary>
+          <div class="acc-body">
+            <p class="meta" style="font-size:0.78rem;margin-bottom:6px;">اضغط داخل الخانة ثم اضغط على أيقونة الميكروفون 🎤 في لوحة مفاتيح هاتفك (Gboard) واقرأ الآيات، وسيتم تصحيحها كلمة بكلمة فوراً:</p>
+            <textarea id="vtManualInp" class="tool-input" rows="3" placeholder="اقرأ هنا بميكروفون الكيبورد أو اكتب التسميع..."></textarea>
+            <div class="card-actions" style="margin-top:6px;">
+              <button type="button" class="btn btn-gold btn-sm" onclick="checkVtManualText()">✅ صحّح تسميعي الآن</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('vtManualInp').value=''">🗑️ مسح</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
   <!-- Layout & Menu Display Studio Modal -->
   <div id="layoutStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layoutStudioModal')">
     <div class="modal" style="max-width:590px;">
       <div class="modal-header">
-        <h3>⊞ طرق وأنظمة عرض القوائم (v9.1.5)</h3>
+        <h3>⊞ طرق وأنظمة عرض القوائم (v9.1.6)</h3>
         <button class="icon-btn" onclick="closeModal('layoutStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -2573,7 +2718,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والخلفيات (v9.1.5)</h3>
+        <h3>🎨 استوديو المظهر والخلفيات (v9.1.6)</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">

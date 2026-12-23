@@ -3672,6 +3672,8 @@ switchAzkarSub('sabah');
       if (settingsModal && settingsModal.classList.contains('open')) { closeModal('settingsModal'); return; }
       const themeModal = document.getElementById('themeStudioModal');
       if (themeModal && themeModal.classList.contains('open')) { closeModal('themeStudioModal'); return; }
+      const vtModal = document.getElementById('voiceTasmeeModal');
+      if (vtModal && vtModal.classList.contains('open')) { closeVoiceTasmeeModal(); return; }
       const layoutModal = document.getElementById('layoutStudioModal');
       if (layoutModal && layoutModal.classList.contains('open')) { closeModal('layoutStudioModal'); return; }
       const drw = document.getElementById('manarahDrawerBackdrop');
@@ -5646,7 +5648,8 @@ loadUserWallpaperIdb().then(dataUrl => {
 /* =================== V9.1.3 MENU & LIST LAYOUT DISPLAY SYSTEM + QURAN HUB + DRAWER =================== */
 const MANARAH_MAIN_MENU_ITEMS = [
   { id: 'quran', ico: '📖', title: 'القرآن الكريم', sub: 'المصحف المجوّد والختمة والقراء', badge: 'مُحدّث', action: () => switchTab('quran') },
-  { id: 'hifz', ico: '🧠', title: 'متابع الحفظ المرن', sub: 'جدول حفظ ومراجعة متباعدة وتسميع', badge: 'جديد', action: () => jumpToHifzTracker() },
+  { id: 'voice_tasmee', ico: '🎤', title: 'التسميع بالصوت', sub: 'اقرأ من حفظك ويكشف أخطاءك فوراً', badge: 'جديد', action: () => openVoiceTasmeeModal() },
+  { id: 'hifz', ico: '🧠', title: 'متابع الحفظ المرن', sub: 'جدول حفظ ومراجعة متباعدة وتسميع', badge: '', action: () => jumpToHifzTracker() },
   { id: 'voice_rem', ico: '🗣️', title: 'الناطق والتذكير الصوتي', sub: 'صلِّ على محمد وأذكار ناطقة باختيارك', badge: 'جديد', action: () => jumpToTool('voiceReminderToolCard') },
   { id: 'books', ico: '📚', title: 'مكتبة الكتب PDF', sub: '266 كتاباً + 8 مكتبات بدقة 4K', badge: '4K', action: () => switchTab('books') },
   { id: 'ai', ico: '🔎', title: 'الباحث الشرعي', sub: 'بحث شامل في الفتاوى والآيات والكتب', badge: '', action: () => switchTab('ai') },
@@ -6227,7 +6230,8 @@ window.renderHifzTrackerUI = function() {
           <span class="badge">سورة ${chunk.surahName} • آية ${chunk.from} ← ${chunk.to} (${chunk.count} آيات)</span>
         </div>
         <div class="card-actions" style="gap:6px;">
-          <button type="button" class="btn btn-gold btn-sm" onclick="openHifzChunkInReader(${chunk.surahNum}, ${chunk.from}, ${chunk.to})">📖 افتح في المصحف + تكرار</button>
+          <button type="button" class="btn btn-gold btn-sm" onclick="openVoiceTasmeeModal(${chunk.surahNum}, ${chunk.from}, ${chunk.to}, true)">🎤 سمّع الورد بصوتك</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="openHifzChunkInReader(${chunk.surahNum}, ${chunk.from}, ${chunk.to})">📖 المصحف + تكرار</button>
           <button type="button" class="btn btn-sm" onclick="completeTodayHifzChunk()">✅ أتممت الحفظ</button>
           <button type="button" class="btn btn-outline btn-sm" onclick="lightenTodayHifz()">🪶 تخفيف النصف</button>
           <button type="button" class="btn btn-outline btn-sm" onclick="postponeTodayHifz()">⏸️ ترحيل لغد</button>
@@ -6249,7 +6253,7 @@ window.renderHifzTrackerUI = function() {
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;background:var(--bg);padding:7px 10px;border-radius:10px;border:1px solid var(--border);">
               <span style="font-size:0.84rem;font-weight:700;">📖 سورة ${r.surahName} (آية ${r.from}–${r.to})</span>
               <div style="display:flex;gap:5px;">
-                <button type="button" class="btn btn-sm btn-outline" onclick="openHifzChunkInReader(${r.surahNum}, ${r.from}, ${r.to})">تسميع</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="openVoiceTasmeeModal(${r.surahNum}, ${r.from}, ${r.to}, false)">🎤 تسميع صوتي</button>
                 <button type="button" class="btn btn-sm btn-gold" onclick="markHifzRevision(${r.id}, true)">✅ ثابت</button>
                 <button type="button" class="btn btn-sm btn-outline" onclick="markHifzRevision(${r.id}, false)">🔁 أعد غداً</button>
               </div>
@@ -6778,3 +6782,508 @@ window.incrementHomeSalawat = function() {
 renderHifzTrackerUI();
 initVoiceReminderUI();
 updateHomeSalawatUI();
+
+/* =================== V9.1.6 SMART VOICE QURAN RECITATION CHECKER (المُسمِّع الصوتي الذكي) =================== */
+let vtTargetWords = []; // [{ idx, display, norm, ayahNum, status:'pending'|'correct'|'missed'|'wrong'|'hint', spokenWrong:'' }]
+let vtCursor = 0;
+let vtMistakes = [];
+let vtRecognition = null;
+let vtIsListening = false;
+let vtFromHifz = false;
+let vtSurahCache = {}; // { surahNum: { uthmani: [...], simple: [...] } }
+let vtProcessedFinalLen = 0;
+let vtLastInterimKey = '';
+
+// Quran-aware Arabic normalizer bridging Uthmani orthography & Speech-to-Text output
+function normalizeQuranForSpeech(raw) {
+  let w = String(raw || '')
+    .replace(/\[[a-z]+(?::\d+)?\[|\]/gi, '')
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u06E5\u06E6\u08D3-\u08FF]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/[^\u0621-\u064A]/g, '')
+    .trim();
+  // Common Uthmani -> Imla'ei phonetic equivalences
+  const map = {
+    'الصلوه': 'الصلاه', 'الزكوه': 'الزكاه', 'الحيوه': 'الحياه', 'مشكوه': 'مشكاه', 'الربوا': 'الربا',
+    'الرحمان': 'الرحمن', 'العلمين': 'العالمين', 'العالمين': 'العالمين', 'السموت': 'السماوات',
+    'السموات': 'السماوات', 'ملكي': 'مالكي', 'ملك': 'مالك', 'ذالك': 'ذلك', 'هاذا': 'هذا',
+    'هاذه': 'هذه', 'هاؤلاء': 'هؤلاء', 'اولائك': 'اوليك', 'اوليك': 'اوليك', 'الشيطن': 'الشيطان',
+    'ابرهيم': 'ابراهيم', 'اسمعيل': 'اسماعيل', 'اسحق': 'اسحاق', 'سليمن': 'سليمان', 'هرون': 'هارون',
+    'لقمن': 'لقمان', 'القرءان': 'القران', 'ياايها': 'يايها', 'يايها': 'يايها', 'لكن': 'لاكن', 'لاكن': 'لاكن'
+  };
+  if (map[w]) w = map[w];
+  return w;
+}
+
+function quranWordSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  // Strip leading "و" or "ال" ONLY for length >= 4 edge comparisons if close
+  const m = a.length, n = b.length;
+  const maxLen = Math.max(m, n);
+  if (Math.abs(m - n) > Math.max(2, Math.floor(maxLen * 0.4))) return 0;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return 1 - (dp[m][n] / maxLen);
+}
+
+function isQuranWordMatch(spokenNorm, targetNorm) {
+  if (!spokenNorm || !targetNorm) return false;
+  if (spokenNorm === targetNorm) return true;
+  if (targetNorm.length <= 2) return spokenNorm === targetNorm;
+  const sim = quranWordSimilarity(spokenNorm, targetNorm);
+  if (targetNorm.length <= 4) return sim >= 0.74;
+  return sim >= 0.70;
+}
+
+window.openVoiceTasmeeModal = async function(surahNum, fromAyah, toAyah, fromHifz) {
+  vtFromHifz = !!fromHifz;
+  const sel = document.getElementById('vtSurahSel');
+  if (sel && !sel.options.length) {
+    sel.innerHTML = SURAHS.map((n, i) => `<option value="${i + 1}">${i + 1}. سورة ${n} (${SURAH_AYAH_COUNTS[i]} آية)</option>`).join('');
+  }
+  const chosenSurah = Number(surahNum) || currentSurahNum || 1;
+  const totalAyahs = SURAH_AYAH_COUNTS[chosenSurah - 1] || 7;
+  if (sel) sel.value = String(chosenSurah);
+  if (document.getElementById('vtFromInp')) {
+    document.getElementById('vtFromInp').max = String(totalAyahs);
+    document.getElementById('vtFromInp').value = String(fromAyah || 1);
+  }
+  if (document.getElementById('vtToInp')) {
+    document.getElementById('vtToInp').max = String(totalAyahs);
+    document.getElementById('vtToInp').value = String(toAyah || Math.min(totalAyahs, (fromAyah || 1) + 6));
+  }
+  openModal('voiceTasmeeModal');
+  await loadVtTargetAyahs();
+};
+
+window.closeVoiceTasmeeModal = function() {
+  stopVtMic();
+  closeModal('voiceTasmeeModal');
+};
+
+window.onVtSurahChange = async function() {
+  const sNum = Number((document.getElementById('vtSurahSel') && document.getElementById('vtSurahSel').value) || 1);
+  const total = SURAH_AYAH_COUNTS[sNum - 1] || 7;
+  const fEl = document.getElementById('vtFromInp');
+  const tEl = document.getElementById('vtToInp');
+  if (fEl) { fEl.max = String(total); fEl.value = '1'; }
+  if (tEl) { tEl.max = String(total); tEl.value = String(Math.min(total, 7)); }
+  await loadVtTargetAyahs();
+};
+
+window.loadVtTargetAyahs = async function() {
+  stopVtMic();
+  const sNum = Number((document.getElementById('vtSurahSel') && document.getElementById('vtSurahSel').value) || 1);
+  const total = SURAH_AYAH_COUNTS[sNum - 1] || 7;
+  const from = Math.max(1, Math.min(total, Number((document.getElementById('vtFromInp') && document.getElementById('vtFromInp').value) || 1)));
+  const to = Math.max(from, Math.min(total, Number((document.getElementById('vtToInp') && document.getElementById('vtToInp').value) || from)));
+  const box = document.getElementById('vtWordsBox');
+  if (box) box.innerHTML = '<div class="loader">⏳ جاري تجهيز نص الآيات للتسميع الصوتي...</div>';
+
+  try {
+    if (!vtSurahCache[sNum]) {
+      const [rUth, rSimp] = await Promise.all([
+        fetch(`https://api.alquran.cloud/v1/surah/${sNum}/quran-uthmani`).then(r => r.json()),
+        fetch(`https://api.alquran.cloud/v1/surah/${sNum}/quran-simple-clean`).then(r => r.json()).catch(() => null)
+      ]);
+      vtSurahCache[sNum] = {
+        uthmani: (rUth && rUth.data && rUth.data.ayahs) || [],
+        simple: (rSimp && rSimp.data && rSimp.data.ayahs) || []
+      };
+    }
+    const { uthmani, simple } = vtSurahCache[sNum];
+    const stripBasmala = (txt, aNum) => {
+      if (sNum === 1 || sNum === 9 || aNum !== 1) return txt;
+      return txt
+        .replace(/^بِسْمِ\s+ٱللَّهِ\s+ٱلرَّحْمَٰنِ\s+ٱلرَّحِيمِ\s*/, '')
+        .replace(/^بسم\s+الله\s+الرحمن\s+الرحيم\s*/, '');
+    };
+
+    vtTargetWords = [];
+    for (let i = from - 1; i < to && i < uthmani.length; i++) {
+      const aNum = uthmani[i].numberInSurah;
+      const uthTxt = stripBasmala(uthmani[i].text || '', aNum).trim();
+      const simpTxt = (simple[i] ? stripBasmala(simple[i].text || '', aNum).trim() : '');
+      const uWords = uthTxt.split(/\s+/).filter(Boolean);
+      const sWords = simpTxt ? simpTxt.split(/\s+/).filter(Boolean) : [];
+      for (let wi = 0; wi < uWords.length; wi++) {
+        const disp = uWords[wi];
+        const cleanBase = (sWords.length === uWords.length ? sWords[wi] : disp);
+        const norm = normalizeQuranForSpeech(cleanBase) || normalizeQuranForSpeech(disp);
+        if (!norm) continue;
+        vtTargetWords.push({
+          idx: vtTargetWords.length,
+          display: disp,
+          norm,
+          altNorm: normalizeQuranForSpeech(disp),
+          ayahNum: aNum,
+          isAyahEnd: wi === uWords.length - 1,
+          status: 'pending',
+          spokenWrong: ''
+        });
+      }
+    }
+    resetVtSession();
+  } catch (e) {
+    if (box) box.innerHTML = '<div class="loader">⚠️ تعذّر تحميل نص السورة — تأكد من اتصال الإنترنت ثم أعد المحاولة.</div>';
+  }
+};
+
+window.resetVtSession = function() {
+  stopVtMic();
+  vtCursor = 0;
+  vtMistakes = [];
+  vtProcessedFinalLen = 0;
+  vtLastInterimKey = '';
+  vtTargetWords.forEach(w => { w.status = 'pending'; w.spokenWrong = ''; });
+  const cb = document.getElementById('vtCompleteBanner');
+  if (cb) cb.style.display = 'none';
+  const hl = document.getElementById('vtHeardLine');
+  if (hl) { hl.style.display = 'none'; hl.textContent = ''; }
+  renderVtWordsCanvas();
+  renderVtStatsAndMistakes();
+};
+
+window.renderVtWordsCanvas = function() {
+  const box = document.getElementById('vtWordsBox');
+  if (!box) return;
+  if (!vtTargetWords.length) {
+    box.innerHTML = '<div class="meta" style="text-align:center;">اختر السورة ونطاق الآيات للبدء.</div>';
+    return;
+  }
+  const hideMode = document.getElementById('vtHideWordsChk') ? document.getElementById('vtHideWordsChk').checked : true;
+  box.innerHTML = vtTargetWords.map((w, i) => {
+    const isCur = i === vtCursor;
+    let cls = 'vt-word';
+    if (w.status === 'correct') cls += ' correct-w';
+    else if (w.status === 'missed') cls += ' missed-w';
+    else if (w.status === 'wrong') cls += ' wrong-w';
+    else if (w.status === 'hint') cls += ' hint-w';
+    else if (hideMode) cls += ' hidden-w';
+    if (isCur) cls += ' current-w';
+    const endBadge = w.isAyahEnd ? ` <span class="ayah-num">${w.ayahNum}</span> ` : ' ';
+    return `<span class="${cls}" id="vtW_${i}" onclick="revealSingleVtWord(${i})">${w.display}</span>${endBadge}`;
+  }).join('');
+
+  const curEl = document.getElementById('vtW_' + vtCursor);
+  if (curEl) curEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
+
+window.revealSingleVtWord = function(i) {
+  const w = vtTargetWords[i];
+  if (!w || w.status !== 'pending') return;
+  w.status = 'hint';
+  renderVtWordsCanvas();
+};
+
+function renderVtStatsAndMistakes() {
+  const total = vtTargetWords.length;
+  const correct = vtTargetWords.filter(w => w.status === 'correct').length;
+  const missedOrWrong = vtMistakes.length;
+  const attempted = Math.max(1, correct + missedOrWrong);
+  const acc = Math.max(0, Math.min(100, Math.round((correct / attempted) * 100)));
+
+  if (document.getElementById('vtProgressBadge')) document.getElementById('vtProgressBadge').textContent = `📍 الكلمات: ${Math.min(vtCursor, total)} / ${total}`;
+  if (document.getElementById('vtCorrectBadge')) document.getElementById('vtCorrectBadge').textContent = `✅ صحيح: ${correct}`;
+  if (document.getElementById('vtMistakeBadge')) document.getElementById('vtMistakeBadge').textContent = `❌ أخطاء/نسيان: ${missedOrWrong}`;
+  if (document.getElementById('vtAccBadge')) document.getElementById('vtAccBadge').textContent = `🎯 الدقة: ${total ? acc : 100}%`;
+
+  const mBox = document.getElementById('vtMistakesLogBox');
+  if (mBox) {
+    if (!vtMistakes.length) {
+      mBox.style.display = 'none';
+    } else {
+      mBox.style.display = 'block';
+      mBox.innerHTML = `<div class="tool-box" style="box-shadow:none;padding:9px 12px;border-color:#DC2626;">
+        <strong style="color:#DC2626;font-size:0.84rem;display:block;margin-bottom:5px;">⚠️ تنبيهات الأخطاء والتصحيح (${vtMistakes.length}):</strong>
+        <div style="display:flex;flex-direction:column;gap:4px;max-height:125px;overflow-y:auto;font-size:0.81rem;">
+          ${vtMistakes.slice(0, 12).map(m => `
+            <div style="background:var(--bg);padding:5px 8px;border-radius:8px;border-right:3px solid ${m.type === 'missed' ? '#D97706' : '#DC2626'};">
+              ${m.type === 'missed'
+                ? `🔸 <strong>نسيت كلمة (آية ${m.ayahNum}):</strong> الصواب <strong>«${m.expected}»</strong>`
+                : `❌ <strong>خطأ (آية ${m.ayahNum}):</strong> قلتَ «${m.spoken}» ← الصواب <strong style="color:#059669;">«${m.expected}»</strong>`}
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+    }
+  }
+}
+
+function finishVtSession() {
+  stopVtMic();
+  const total = vtTargetWords.length;
+  const correct = vtTargetWords.filter(w => w.status === 'correct').length;
+  const acc = Math.max(0, Math.min(100, Math.round((correct / Math.max(1, correct + vtMistakes.length)) * 100)));
+  const banner = document.getElementById('vtCompleteBanner');
+  if (banner) {
+    const grade = acc >= 92 ? '🏆 ما شاء الله! تسميع متقن وممتاز جداً' : (acc >= 75 ? '🌟 أحسنت! حفظ جيد — راجع الكلمات المعلّمة بالأحمر' : '💪 بداية طيبة — أعد التسميع مرة أخرى لتثبيت الحفظ');
+    banner.style.display = 'block';
+    banner.innerHTML = `
+      <div style="font-weight:800;font-size:0.98rem;color:var(--gold);margin-bottom:6px;">${grade}</div>
+      <div class="meta" style="margin-bottom:10px;">نسبة الدقة: <strong>${acc}%</strong> • كلمات صحيحة: ${correct}/${total} • تنبيهات: ${vtMistakes.length}</div>
+      <div class="card-actions" style="justify-content:center;">
+        ${vtFromHifz ? `<button type="button" class="btn btn-gold btn-sm" onclick="completeTodayHifzChunk();closeVoiceTasmeeModal()">✅ اعتماد حفظ ورد اليوم في المتابع</button>` : ''}
+        <button type="button" class="btn btn-outline btn-sm" onclick="resetVtSession()">🔄 تسميع مرة أخرى</button>
+      </div>`;
+  }
+  if (navigator.vibrate) navigator.vibrate([50, 40, 90]);
+  speakArabicPhrase(`أحسنت، أنهيت التسميع بدقة ${acc} في المائة`);
+}
+
+function matchSingleTarget(spokenNorm, targetObj) {
+  return isQuranWordMatch(spokenNorm, targetObj.norm) || (targetObj.altNorm && isQuranWordMatch(spokenNorm, targetObj.altNorm));
+}
+
+function processSpokenWordsIntoVt(rawText, isFinal) {
+  if (!vtTargetWords.length || vtCursor >= vtTargetWords.length) return;
+  const spokenTokens = String(rawText || '').trim().split(/\s+/).filter(Boolean);
+  if (!spokenTokens.length) return;
+
+  const autoPrompt = document.getElementById('vtAutoPromptChk') ? document.getElementById('vtAutoPromptChk').checked : true;
+  let changed = false;
+
+  for (let ti = 0; ti < spokenTokens.length && vtCursor < vtTargetWords.length; ti++) {
+    const rawTok = spokenTokens[ti];
+    const spNorm = normalizeQuranForSpeech(rawTok);
+    if (!spNorm) continue;
+
+    // 1) Exact / fuzzy match at current cursor
+    if (matchSingleTarget(spNorm, vtTargetWords[vtCursor])) {
+      vtTargetWords[vtCursor].status = 'correct';
+      vtCursor++;
+      changed = true;
+      continue;
+    }
+
+    // 2) Compound word match (e.g., STT split or merged two short words like "يا ايها" vs "يايها")
+    if (vtCursor + 1 < vtTargetWords.length) {
+      const mergedTarget = vtTargetWords[vtCursor].norm + vtTargetWords[vtCursor + 1].norm;
+      if (isQuranWordMatch(spNorm, mergedTarget)) {
+        vtTargetWords[vtCursor].status = 'correct';
+        vtTargetWords[vtCursor + 1].status = 'correct';
+        vtCursor += 2;
+        changed = true;
+        continue;
+      }
+    }
+    if (ti + 1 < spokenTokens.length) {
+      const mergedSpoken = spNorm + normalizeQuranForSpeech(spokenTokens[ti + 1]);
+      if (matchSingleTarget(mergedSpoken, vtTargetWords[vtCursor])) {
+        vtTargetWords[vtCursor].status = 'correct';
+        vtCursor++;
+        ti++;
+        changed = true;
+        continue;
+      }
+    }
+
+    // 3) Ignore harmless self-correction repetition of the previous 1-2 words
+    if ((vtCursor >= 1 && matchSingleTarget(spNorm, vtTargetWords[vtCursor - 1])) ||
+        (vtCursor >= 2 && matchSingleTarget(spNorm, vtTargetWords[vtCursor - 2]))) {
+      continue;
+    }
+
+    // 4) Lookahead 1..3 words to detect skipped/forgotten word(s)
+    let foundAhead = -1;
+    for (let k = 1; k <= 3 && vtCursor + k < vtTargetWords.length; k++) {
+      if (matchSingleTarget(spNorm, vtTargetWords[vtCursor + k])) {
+        // Require either long word match or next spoken word also aligns
+        if (vtTargetWords[vtCursor + k].norm.length >= 3 ||
+            (ti + 1 < spokenTokens.length && vtCursor + k + 1 < vtTargetWords.length &&
+             matchSingleTarget(normalizeQuranForSpeech(spokenTokens[ti + 1]), vtTargetWords[vtCursor + k + 1]))) {
+          foundAhead = k;
+          break;
+        }
+      }
+    }
+
+    if (foundAhead > 0) {
+      for (let m = 0; m < foundAhead; m++) {
+        const missedW = vtTargetWords[vtCursor + m];
+        missedW.status = 'missed';
+        vtMistakes.unshift({ type: 'missed', expected: missedW.display, ayahNum: missedW.ayahNum });
+      }
+      vtTargetWords[vtCursor + foundAhead].status = 'correct';
+      vtCursor += foundAhead + 1;
+      changed = true;
+      if (navigator.vibrate) navigator.vibrate(40);
+      continue;
+    }
+
+    // 5) Final transcript mismatch -> mark genuine mistake on current word and alert user!
+    if (isFinal && spNorm.length >= 2) {
+      const curW = vtTargetWords[vtCursor];
+      if (curW.status !== 'wrong' || curW.spokenWrong !== rawTok) {
+        curW.status = 'wrong';
+        curW.spokenWrong = rawTok;
+        vtMistakes.unshift({ type: 'wrong', spoken: rawTok, expected: curW.display, ayahNum: curW.ayahNum });
+        changed = true;
+        if (navigator.vibrate) navigator.vibrate([55, 30, 55]);
+        if (autoPrompt) {
+          speakArabicPhrase('الصواب ' + curW.display, { rate: 0.92 });
+        }
+      }
+    }
+  }
+
+  if (changed) {
+    renderVtWordsCanvas();
+    renderVtStatsAndMistakes();
+    if (vtCursor >= vtTargetWords.length) finishVtSession();
+  }
+}
+
+window.giveVtHint = function() {
+  if (!vtTargetWords.length || vtCursor >= vtTargetWords.length) return;
+  const curW = vtTargetWords[vtCursor];
+  curW.status = 'hint';
+  renderVtWordsCanvas();
+  speakArabicPhrase(curW.display, { rate: 0.9 });
+};
+
+window.skipVtCurrentWord = function() {
+  if (!vtTargetWords.length || vtCursor >= vtTargetWords.length) return;
+  const curW = vtTargetWords[vtCursor];
+  if (curW.status === 'pending' || curW.status === 'hint') {
+    curW.status = 'missed';
+    vtMistakes.unshift({ type: 'missed', expected: curW.display, ayahNum: curW.ayahNum });
+  }
+  vtCursor++;
+  renderVtWordsCanvas();
+  renderVtStatsAndMistakes();
+  if (vtCursor >= vtTargetWords.length) finishVtSession();
+};
+
+window.checkVtManualText = function() {
+  const inp = document.getElementById('vtManualInp');
+  const txt = (inp && inp.value || '').trim();
+  if (!txt) return;
+  processSpokenWordsIntoVt(txt, true);
+  if (inp) inp.value = '';
+};
+
+function stopVtMic() {
+  vtIsListening = false;
+  if (vtRecognition) {
+    try { vtRecognition.onend = null; vtRecognition.stop(); } catch (e) {}
+    vtRecognition = null;
+  }
+  const btn = document.getElementById('vtMicBtn');
+  if (btn) { btn.classList.remove('vt-mic-live'); btn.textContent = '🎤 ابدأ التسميع بصوتك'; }
+}
+
+window.toggleVtMic = function() {
+  if (vtIsListening) {
+    stopVtMic();
+    if (document.getElementById('vtMicStatus')) document.getElementById('vtMicStatus').textContent = '⏹️ تم إيقاف الميكروفون — اضغط للمتابعة من حيث توقفت.';
+    return;
+  }
+  if (!vtTargetWords.length) return;
+  if (vtCursor >= vtTargetWords.length) resetVtSession();
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    if (document.getElementById('vtMicStatus')) {
+      document.getElementById('vtMicStatus').textContent = '⚠️ المتصفح المدمج على هذا الجهاز لا يدعم المايك المباشر — افتح «⌨️ بديل ميكروفون الكيبورد» بالأسفل واقرأ بصوتك فوراً!';
+    }
+    const det = document.getElementById('vtFallbackDetails');
+    if (det) { det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    return;
+  }
+
+  const startRecognizer = () => {
+    try {
+      vtRecognition = new SR();
+      vtRecognition.lang = (document.getElementById('vtLangSel') && document.getElementById('vtLangSel').value) || 'ar-SA';
+      vtRecognition.continuous = true;
+      vtRecognition.interimResults = true;
+      vtRecognition.maxAlternatives = 3;
+
+      vtRecognition.onstart = () => {
+        vtIsListening = true;
+        const btn = document.getElementById('vtMicBtn');
+        if (btn) { btn.classList.add('vt-mic-live'); btn.textContent = '⏹️ إيقاف الاستماع (يسمعك الآن)'; }
+        if (document.getElementById('vtMicStatus')) document.getElementById('vtMicStatus').textContent = '🔴 أستمع لتلاوتك الآن... اقرأ بوضوح وسيتم التصحيح تلقائياً.';
+      };
+
+      vtRecognition.onresult = ev => {
+        let latestFinal = '', latestInterim = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const res = ev.results[i];
+          const txt = (res[0] && res[0].transcript) || '';
+          if (res.isFinal) {
+            // Also check alternatives if one matches the current target word better!
+            let bestAlt = txt;
+            if (vtCursor < vtTargetWords.length && res.length > 1) {
+              const curNorm = vtTargetWords[vtCursor].norm;
+              for (let a = 0; a < res.length; a++) {
+                const altTxt = (res[a] && res[a].transcript) || '';
+                const firstTok = normalizeQuranForSpeech(altTxt.trim().split(/\s+/)[0] || '');
+                if (firstTok && isQuranWordMatch(firstTok, curNorm)) { bestAlt = altTxt; break; }
+              }
+            }
+            latestFinal += ' ' + bestAlt;
+          } else {
+            latestInterim += ' ' + txt;
+          }
+        }
+        const hl = document.getElementById('vtHeardLine');
+        const dispHeard = (latestFinal || latestInterim).trim();
+        if (hl && dispHeard) {
+          hl.style.display = 'block';
+          hl.textContent = '🎙️ ما سمعه التطبيق: ' + dispHeard;
+        }
+        if (latestFinal.trim()) {
+          processSpokenWordsIntoVt(latestFinal.trim(), true);
+        } else if (latestInterim.trim() && latestInterim.trim() !== vtLastInterimKey) {
+          vtLastInterimKey = latestInterim.trim();
+          // Live green reveal on interim matches (without firing false red errors until final!)
+          processSpokenWordsIntoVt(latestInterim.trim(), false);
+        }
+      };
+
+      vtRecognition.onerror = ev => {
+        const err = ev && ev.error;
+        if (err === 'not-allowed' || err === 'service-not-allowed') {
+          stopVtMic();
+          if (document.getElementById('vtMicStatus')) document.getElementById('vtMicStatus').textContent = '⚠️ اسمح بصلاحية الميكروفون لتطبيق منارة من إعدادات الهاتف، أو استخدم بديل ميكروفون الكيبورد بالأسفل.';
+          const det = document.getElementById('vtFallbackDetails');
+          if (det) det.open = true;
+        } else if (err === 'network') {
+          stopVtMic();
+          if (document.getElementById('vtMicStatus')) document.getElementById('vtMicStatus').textContent = '⚠️ التعرّف الصوتي يحتاج اتصالاً بالإنترنت — تأكد من النت وأعد المحاولة.';
+        }
+      };
+
+      vtRecognition.onend = () => {
+        if (vtIsListening && vtCursor < vtTargetWords.length) {
+          // Seamless auto-restart for uninterrupted long Surah recitation
+          setTimeout(() => { if (vtIsListening) startRecognizer(); }, 180);
+        } else {
+          stopVtMic();
+        }
+      };
+
+      vtRecognition.start();
+    } catch (e) {
+      stopVtMic();
+      if (document.getElementById('vtMicStatus')) document.getElementById('vtMicStatus').textContent = '⚠️ تعذر تشغيل الميكروفون — جرّب بديل ميكروفون الكيبورد بالأسفل.';
+      const det = document.getElementById('vtFallbackDetails');
+      if (det) det.open = true;
+    }
+  };
+  startRecognizer();
+};
