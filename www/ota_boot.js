@@ -135,9 +135,9 @@
 
   window.checkManarahOtaUpdate = async function (manual) {
     if (location.hostname.endsWith('github.io')) {
-      window.MANARAH_OTA_STATE.statusNote = 'تعمل مباشرة على أحدث نسخة ويب من GitHub Pages ✅';
+      window.MANARAH_OTA_STATE.statusNote = 'تعمل مباشرة على أحدث نسخة سحابية ✅';
       window.refreshOtaStatusUI();
-      if (manual) alert('✅ أنت تتصفح أحدث نسخة مباشرة من GitHub Pages.');
+      if (manual) alert('✅ أنت تتصفح أحدث نسخة من تطبيق منارة.');
       return;
     }
     if (!navigator.onLine) {
@@ -148,14 +148,14 @@
     }
 
     try {
-      window.MANARAH_OTA_STATE.statusNote = '⏳ جاري فحص التحديثات من GitHub...';
+      window.MANARAH_OTA_STATE.statusNote = '⏳ جاري فحص التحديثات من خوادم منارة...';
       window.refreshOtaStatusUI();
 
       const mRes = await fetch(`${OTA_BASE_URL}ota-manifest.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!mRes.ok) {
-        window.MANARAH_OTA_STATE.statusNote = 'بانتظار تفعيل GitHub Pages لأول مرة على المستودع.';
+        window.MANARAH_OTA_STATE.statusNote = 'تعذر الاتصال بخادم التحديثات حالياً — أعد المحاولة لاحقاً.';
         window.refreshOtaStatusUI();
-        if (manual) alert('ℹ️ لم يتم نشر ملف التحديث على GitHub Pages بعد — تأكد من تفعيل Pages في إعدادات المستودع.');
+        if (manual) alert('ℹ️ تعذر الوصول لخادم التحديثات حالياً، تأكد من اتصال الإنترنت وأعد المحاولة.');
         return;
       }
 
@@ -218,7 +218,7 @@
   async function bootManarah() {
     // 1. Live Web on GitHub Pages: always load fresh files directly from server
     if (location.hostname.endsWith('github.io')) {
-      window.MANARAH_OTA_STATE.statusNote = 'نسخة ويب حية من GitHub Pages ✅';
+      window.MANARAH_OTA_STATE.statusNote = 'النسخة السحابية الحية ✅';
       await loadBundledScripts();
       return;
     }

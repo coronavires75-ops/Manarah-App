@@ -100,6 +100,15 @@ def patch_android_manifest(manifest_path: str):
     if inject:
         xml = xml.replace("</manifest>", inject + "</manifest>")
 
+    if "android.speech.RecognitionService" not in xml:
+        queries_xml = '''    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+'''
+        xml = xml.replace("</manifest>", queries_xml + "</manifest>")
+
     if "usesCleartextTraffic" not in xml:
         xml = xml.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
 

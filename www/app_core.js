@@ -40,7 +40,7 @@ function toggleTheme() {
   document.body.classList.toggle('dark');
   const isDark = document.body.classList.contains('dark');
   localStorage.setItem('manarah_theme', isDark ? 'dark' : 'light');
-  document.getElementById('themeBtn').textContent = isDark ? '☀️ نهاري' : '🌙 ليلي';
+  document.getElementById('themeBtn').innerHTML = isDark ? '<span class="tb-ico">☀️</span><span>نهاري</span>' : '<span class="tb-ico">🌙</span><span>ليلي</span>';
 }
 if (localStorage.getItem('manarah_theme') === 'dark') toggleTheme();
 
@@ -5395,7 +5395,7 @@ window.applyManarahDesign = function(cfg) {
   document.body.classList.toggle('ui-compact', !!d.compact);
 
   const tb = document.getElementById('themeBtn');
-  if (tb) tb.textContent = bgIsDark ? '☀️ نهاري' : '🌙 ليلي';
+  if (tb) tb.innerHTML = bgIsDark ? '<span class="tb-ico">☀️</span><span>نهاري</span>' : '<span class="tb-ico">🌙</span><span>ليلي</span>';
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute('content', primary);
   localStorage.setItem('manarah_theme', bgIsDark ? 'dark' : 'light');
@@ -7167,16 +7167,74 @@ window.skipVtCurrentWord = function() {
   if (vtCursor >= vtTargetWords.length) finishVtSession();
 };
 
-window.checkVtManualText = function() {
+let vtManualLastText = '';
+let vtManualDebounce = null;
+let vtNativeListeners = [];
+let vtLastPartialProcessed = '';
+
+window.onVtLiveDictationInput = function(el) {
+  if (!el || !vtTargetWords.length) return;
+  const fullVal = String(el.value || '');
+  // Extract only the newly spoken suffix since last processed chunk
+  const newlyAdded = fullVal.startsWith(vtManualLastText) ? fullVal.slice(vtManualLastText.length) : fullVal;
+  if (!newlyAdded.trim()) return;
+
+  // Immediately highlight matches as user speaks
+  const hl = document.getElementById('vtHeardLine');
+  if (hl) { hl.style.display = 'block'; hl.textContent = '🎙️ كلامك: ' + newlyAdded.trim(); }
+
+  // If user finished a word (ends with space/newline), process live match right away
+  if (/[\s\n]$/.test(newlyAdded)) {
+    processSpokenWordsIntoVt(newlyAdded.trim(), false);
+  }
+  clearTimeout(vtManualDebounce);
+  vtManualDebounce = setTimeout(() => {
+    const curVal = String(el.value || '');
+    const chunk = curVal.startsWith(vtManualLastText) ? curVal.slice(vtManualLastText.length) : curVal;
+    if (chunk.trim()) {
+      vtManualLastText = curVal;
+      processSpokenWordsIntoVt(chunk.trim(), true);
+    }
+  }, 900);
+};
+
+window.clearVtManualBox = function() {
+  vtManualLastText = '';
   const inp = document.getElementById('vtManualInp');
-  const txt = (inp && inp.value || '').trim();
-  if (!txt) return;
-  processSpokenWordsIntoVt(txt, true);
   if (inp) inp.value = '';
 };
 
+window.checkVtManualText = function() {
+  clearTimeout(vtManualDebounce);
+  const inp = document.getElementById('vtManualInp');
+  const txt = (inp && inp.value || '').trim();
+  if (!txt) return;
+  const chunk = txt.startsWith(vtManualLastText) ? txt.slice(vtManualLastText.length).trim() : txt;
+  vtManualLastText = '';
+  if (chunk) processSpokenWordsIntoVt(chunk, true);
+  if (inp) inp.value = '';
+};
+
+function getNativeSpeechPlugin() {
+  const cap = window.Capacitor;
+  return (cap && cap.Plugins && cap.Plugins.SpeechRecognition) ? cap.Plugins.SpeechRecognition : null;
+}
+
+async function cleanupNativeSpeechListeners() {
+  for (const h of vtNativeListeners) {
+    try { if (h && typeof h.remove === 'function') await h.remove(); } catch (e) {}
+  }
+  vtNativeListeners = [];
+}
+
 function stopVtMic() {
   vtIsListening = false;
+  vtLastPartialProcessed = '';
+  const nativeSR = getNativeSpeechPlugin();
+  if (nativeSR) {
+    try { nativeSR.stop().catch(() => {}); } catch (e) {}
+    cleanupNativeSpeechListeners();
+  }
   if (vtRecognition) {
     try { vtRecognition.onend = null; vtRecognition.stop(); } catch (e) {}
     vtRecognition = null;
@@ -7185,7 +7243,99 @@ function stopVtMic() {
   if (btn) { btn.classList.remove('vt-mic-live'); btn.textContent = '🎤 ابدأ التسميع بصوتك'; }
 }
 
-window.toggleVtMic = function() {
+function openVtKeyboardMicFallback(reasonMsg) {
+  stopVtMic();
+  const st = document.getElementById('vtMicStatus');
+  if (st) st.textContent = reasonMsg;
+  const det = document.getElementById('vtFallbackDetails');
+  if (det) {
+    det.open = true;
+    det.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  const inp = document.getElementById('vtManualInp');
+  if (inp) setTimeout(() => inp.focus(), 250);
+}
+
+async function startNativeAndroidSpeechRecitation() {
+  const nativeSR = getNativeSpeechPlugin();
+  if (!nativeSR) return false;
+  const lang = (document.getElementById('vtLangSel') && document.getElementById('vtLangSel').value) || 'ar-SA';
+  const st = document.getElementById('vtMicStatus');
+  const btn = document.getElementById('vtMicBtn');
+
+  try {
+    const avail = await nativeSR.available();
+    if (!avail || !avail.available) return false;
+
+    const perm = await nativeSR.requestPermissions();
+    if (perm && perm.speechRecognition && perm.speechRecognition !== 'granted') {
+      openVtKeyboardMicFallback('⚠️ يرجى السماح بصلاحية الميكروفون للتطبيق من إعدادات الهاتف.');
+      return true;
+    }
+
+    vtIsListening = true;
+    vtLastPartialProcessed = '';
+    if (btn) { btn.classList.add('vt-mic-live'); btn.textContent = '⏹️ إيقاف الاستماع (يسمعك الآن)'; }
+    if (st) st.textContent = '🔴 أستمع لتلاوتك مباشرة بصوتك... اقرأ بوضوح وسيتم التصحيح فوراً.';
+
+    await cleanupNativeSpeechListeners();
+
+    const runOneNativeCycle = async (usePopup) => {
+      if (!vtIsListening || vtCursor >= vtTargetWords.length) return;
+      vtLastPartialProcessed = '';
+      if (!usePopup) {
+        const l1 = await nativeSR.addListener('partialResults', data => {
+          if (!vtIsListening) return;
+          const matches = (data && data.matches) || [];
+          const txt = String(matches[0] || '').trim();
+          if (!txt || txt === vtLastPartialProcessed) return;
+          const hl = document.getElementById('vtHeardLine');
+          if (hl) { hl.style.display = 'block'; hl.textContent = '🎙️ ما سمعه التطبيق: ' + txt; }
+          const diffTxt = txt.startsWith(vtLastPartialProcessed) ? txt.slice(vtLastPartialProcessed.length).trim() : txt;
+          vtLastPartialProcessed = txt;
+          if (diffTxt) processSpokenWordsIntoVt(diffTxt, false);
+        });
+        const l2 = await nativeSR.addListener('listeningState', state => {
+          if (state && state.status === 'stopped') {
+            if (vtLastPartialProcessed) {
+              processSpokenWordsIntoVt(vtLastPartialProcessed, true);
+              vtLastPartialProcessed = '';
+            }
+            if (vtIsListening && vtCursor < vtTargetWords.length) {
+              setTimeout(() => { if (vtIsListening) nativeSR.start({ language: lang, maxResults: 3, partialResults: true, popup: false }).catch(() => {}); }, 250);
+            } else {
+              stopVtMic();
+            }
+          }
+        });
+        vtNativeListeners.push(l1, l2);
+        await nativeSR.start({ language: lang, maxResults: 3, partialResults: true, popup: false });
+      } else {
+        const res = await nativeSR.start({ language: lang, maxResults: 3, partialResults: false, popup: true, prompt: 'اقرأ الآيات بصوت واضح للتسميع' });
+        const txt = (res && res.matches && res.matches[0]) ? String(res.matches[0]).trim() : '';
+        if (txt) {
+          const hl = document.getElementById('vtHeardLine');
+          if (hl) { hl.style.display = 'block'; hl.textContent = '🎙️ ما سمعه التطبيق: ' + txt; }
+          processSpokenWordsIntoVt(txt, true);
+        }
+        stopVtMic();
+      }
+    };
+
+    try {
+      await runOneNativeCycle(false);
+    } catch (bgErr) {
+      await cleanupNativeSpeechListeners();
+      await runOneNativeCycle(true);
+    }
+    return true;
+  } catch (e) {
+    stopVtMic();
+    return false;
+  }
+}
+
+window.toggleVtMic = async function() {
   if (vtIsListening) {
     stopVtMic();
     if (document.getElementById('vtMicStatus')) document.getElementById('vtMicStatus').textContent = '⏹️ تم إيقاف الميكروفون — اضغط للمتابعة من حيث توقفت.';
@@ -7194,14 +7344,23 @@ window.toggleVtMic = function() {
   if (!vtTargetWords.length) return;
   if (vtCursor >= vtTargetWords.length) resetVtSession();
 
+  // 1) Try Native Android SpeechRecognizer plugin first (100% native in APK v9.1.7+)
+  const usedNative = await startNativeAndroidSpeechRecitation();
+  if (usedNative) return;
+
+  // 2) Try Web Speech API (Chrome / Web / supported WebViews)
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    if (document.getElementById('vtMicStatus')) {
-      document.getElementById('vtMicStatus').textContent = '⚠️ المتصفح المدمج على هذا الجهاز لا يدعم المايك المباشر — افتح «⌨️ بديل ميكروفون الكيبورد» بالأسفل واقرأ بصوتك فوراً!';
-    }
-    const det = document.getElementById('vtFallbackDetails');
-    if (det) { det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    openVtKeyboardMicFallback('💡 اضغط داخل الخانة بالأسفل ثم اضغط أيقونة الميكروفون 🎤 في لوحة المفاتيح واقرأ — سيصحّح التطبيق تلاوتك لحظياً!');
     return;
+  }
+
+  // Warm up mic permission cleanly via getUserMedia before Web Speech API
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    try {
+      const tmpStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      tmpStream.getTracks().forEach(t => t.stop());
+    } catch (micErr) {}
   }
 
   const startRecognizer = () => {
@@ -7225,7 +7384,6 @@ window.toggleVtMic = function() {
           const res = ev.results[i];
           const txt = (res[0] && res[0].transcript) || '';
           if (res.isFinal) {
-            // Also check alternatives if one matches the current target word better!
             let bestAlt = txt;
             if (vtCursor < vtTargetWords.length && res.length > 1) {
               const curNorm = vtTargetWords[vtCursor].norm;
@@ -7250,18 +7408,19 @@ window.toggleVtMic = function() {
           processSpokenWordsIntoVt(latestFinal.trim(), true);
         } else if (latestInterim.trim() && latestInterim.trim() !== vtLastInterimKey) {
           vtLastInterimKey = latestInterim.trim();
-          // Live green reveal on interim matches (without firing false red errors until final!)
           processSpokenWordsIntoVt(latestInterim.trim(), false);
         }
       };
 
       vtRecognition.onerror = ev => {
         const err = ev && ev.error;
-        if (err === 'not-allowed' || err === 'service-not-allowed') {
-          stopVtMic();
-          if (document.getElementById('vtMicStatus')) document.getElementById('vtMicStatus').textContent = '⚠️ اسمح بصلاحية الميكروفون لتطبيق منارة من إعدادات الهاتف، أو استخدم بديل ميكروفون الكيبورد بالأسفل.';
-          const det = document.getElementById('vtFallbackDetails');
-          if (det) det.open = true;
+        if (err === 'service-not-allowed' || err === 'not-allowed') {
+          const isNativeApk = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+          if (isNativeApk) {
+            openVtKeyboardMicFallback('💡 لتشغيل المايك المباشر بضغطة واحدة، ثبّت التحديث الجديد للتطبيق (v9.1.7) — وحتى ذلك الوقت اضغط داخل الخانة بالأسفل وتكلّم بمايك الكيبورد 🎤 وسيصحّح تلاوتك فوراً!');
+          } else {
+            openVtKeyboardMicFallback('⚠️ يرجى السماح بصلاحية الميكروفون أو استخدام خانة مايك الكيبورد 🎤 بالأسفل للتصحيح الفوري.');
+          }
         } else if (err === 'network') {
           stopVtMic();
           if (document.getElementById('vtMicStatus')) document.getElementById('vtMicStatus').textContent = '⚠️ التعرّف الصوتي يحتاج اتصالاً بالإنترنت — تأكد من النت وأعد المحاولة.';
@@ -7270,7 +7429,6 @@ window.toggleVtMic = function() {
 
       vtRecognition.onend = () => {
         if (vtIsListening && vtCursor < vtTargetWords.length) {
-          // Seamless auto-restart for uninterrupted long Surah recitation
           setTimeout(() => { if (vtIsListening) startRecognizer(); }, 180);
         } else {
           stopVtMic();
@@ -7279,11 +7437,30 @@ window.toggleVtMic = function() {
 
       vtRecognition.start();
     } catch (e) {
-      stopVtMic();
-      if (document.getElementById('vtMicStatus')) document.getElementById('vtMicStatus').textContent = '⚠️ تعذر تشغيل الميكروفون — جرّب بديل ميكروفون الكيبورد بالأسفل.';
-      const det = document.getElementById('vtFallbackDetails');
-      if (det) det.open = true;
+      openVtKeyboardMicFallback('💡 اضغط داخل الخانة بالأسفل وتكلّم عبر مايك الكيبورد 🎤 وسيتم التصحيح الفوري أثناء القراءة!');
     }
   };
   startRecognizer();
 };
+
+// Sanitize any legacy OTA status messages on older APKs so "GitHub" is NEVER shown to users
+(function wrapOtaStatusSanitizer() {
+  const cleanBrand = str => String(str || '')
+    .replace(/من GitHub Pages/gi, 'السحابية')
+    .replace(/على GitHub Pages/gi, 'على خوادم منارة')
+    .replace(/من GitHub/gi, 'من خوادم منارة')
+    .replace(/GitHub Pages/gi, 'خوادم منارة')
+    .replace(/GitHub/gi, 'منارة')
+    .replace(/OTA/gi, 'التحديث السحابي');
+  const origRefresh = window.refreshOtaStatusUI;
+  window.refreshOtaStatusUI = function() {
+    if (window.MANARAH_OTA_STATE && window.MANARAH_OTA_STATE.statusNote) {
+      window.MANARAH_OTA_STATE.statusNote = cleanBrand(window.MANARAH_OTA_STATE.statusNote);
+    }
+    if (typeof origRefresh === 'function') origRefresh();
+    const el = document.getElementById('otaStatusText');
+    if (el && /github|pages|ota/i.test(el.innerHTML)) {
+      el.innerHTML = cleanBrand(el.innerHTML);
+    }
+  };
+})();
