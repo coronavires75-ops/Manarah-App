@@ -915,6 +915,274 @@
     .accent-dot-btn { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; transition: transform 0.14s; }
     .accent-dot-btn:active { transform: scale(0.9); }
 
+  
+    /* === V9.1.3 MENU & LIST LAYOUT DISPLAY SYSTEM === */
+    .layout-opt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 8px;
+    }
+    .layout-opt-card {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 3px;
+      color: var(--text);
+      transition: 0.16s;
+    }
+    .layout-opt-card:hover { border-color: var(--gold); }
+    .layout-opt-card.active {
+      border-color: var(--gold);
+      background: var(--gold-soft);
+      box-shadow: 0 0 0 2px var(--gold-soft);
+    }
+    .layout-opt-card .lo-ico { font-size: 1.5rem; line-height: 1.2; }
+    .layout-opt-card .lo-title { font-weight: 800; font-size: 0.84rem; color: var(--text); }
+    .layout-opt-card .lo-sub { font-size: 0.7rem; color: var(--muted); line-height: 1.3; }
+
+    /* Quran Quick Hub & Home Dynamic Launcher Tiles (2x2 / 3x3 / List Rows) */
+    .quran-hub-grid, .menu-launcher-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .hub-tile {
+      position: relative;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: var(--card-radius-css, 16px);
+      padding: 14px 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
+      color: var(--text);
+      transition: 0.18s;
+      min-height: 104px;
+    }
+    .hub-tile:hover, .hub-tile:active {
+      border-color: var(--gold);
+      background: var(--gold-soft);
+      transform: translateY(-2px);
+    }
+    .hub-ico { font-size: 2rem; line-height: 1; }
+    .hub-text { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+    .hub-title { font-weight: 800; font-size: 0.92rem; color: var(--text); line-height: 1.35; }
+    .hub-sub { font-size: 0.73rem; color: var(--muted); line-height: 1.3; }
+    .hub-badge {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      background: var(--gold);
+      color: #101820;
+      font-size: 0.64rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    /* Menu Mode Variations */
+    body.menumode-tiles2 #homeDynamicMenuCard { display: block !important; }
+    body.menumode-tiles2 .shortcut-grid { display: none !important; }
+    body.menumode-tiles2 .menu-launcher-grid { grid-template-columns: repeat(2, 1fr) !important; }
+
+    body.menumode-tiles3 #homeDynamicMenuCard { display: block !important; }
+    body.menumode-tiles3 .shortcut-grid { display: none !important; }
+    body.menumode-tiles3 .menu-launcher-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; }
+    body.menumode-tiles3 .menu-launcher-grid .hub-tile { min-height: 86px; padding: 10px 6px; }
+    body.menumode-tiles3 .menu-launcher-grid .hub-ico { font-size: 1.6rem; }
+    body.menumode-tiles3 .menu-launcher-grid .hub-title { font-size: 0.78rem; }
+    body.menumode-tiles3 .menu-launcher-grid .hub-sub { display: none; }
+
+    body.menumode-list_rows #homeDynamicMenuCard { display: block !important; }
+    body.menumode-list_rows .shortcut-grid { display: none !important; }
+    body.menumode-list_rows .menu-launcher-grid { grid-template-columns: 1fr !important; gap: 8px !important; }
+    body.menumode-list_rows .menu-launcher-grid .hub-tile {
+      flex-direction: row !important;
+      justify-content: flex-start !important;
+      text-align: right !important;
+      min-height: 0 !important;
+      padding: 11px 14px !important;
+      gap: 12px !important;
+    }
+    body.menumode-list_rows .menu-launcher-grid .hub-text { align-items: flex-start !important; flex: 1; }
+    body.menumode-list_rows .menu-launcher-grid .hub-ico { font-size: 1.55rem; }
+
+    body.menumode-drawer .mobile-nav { display: none !important; }
+    body.menumode-drawer { padding-bottom: 24px !important; }
+
+    /* Hide Stats Bar Option */
+    body.hide-stats-bar .stats-bar { display: none !important; }
+
+    /* Content Lists Display Modes (Surahs, Books, Sections, Stories, Sites, Saved) */
+    body.listmode-grid2 .grid,
+    body.listmode-grid2 .book-sections-grid,
+    body.listmode-grid2 .lib-cards-grid,
+    body.listmode-grid2 .quran-hub-grid {
+      grid-template-columns: repeat(2, 1fr) !important;
+      gap: 9px !important;
+    }
+    body.listmode-grid2 .item-card { padding: 11px !important; }
+    body.listmode-grid2 .item-card h3 { font-size: 0.88rem !important; }
+    body.listmode-grid2 .lib-card-rich { flex-direction: column !important; align-items: center !important; text-align: center !important; }
+
+    body.listmode-grid3 .grid,
+    body.listmode-grid3 .book-sections-grid,
+    body.listmode-grid3 .lib-cards-grid,
+    body.listmode-grid3 .quran-hub-grid {
+      grid-template-columns: repeat(3, 1fr) !important;
+      gap: 7px !important;
+    }
+    body.listmode-grid3 .item-card,
+    body.listmode-grid3 .book-sec-card,
+    body.listmode-grid3 .hub-tile {
+      padding: 8px 6px !important;
+      min-height: 76px !important;
+      text-align: center !important;
+      align-items: center !important;
+    }
+    body.listmode-grid3 .item-card h3,
+    body.listmode-grid3 .book-sec-card .sec-title,
+    body.listmode-grid3 .hub-title { font-size: 0.78rem !important; }
+    body.listmode-grid3 .item-card .meta,
+    body.listmode-grid3 .book-sec-card .sec-sub,
+    body.listmode-grid3 .hub-sub { display: none !important; }
+    body.listmode-grid3 .lib-card-rich { flex-direction: column !important; align-items: center !important; text-align: center !important; padding: 8px !important; }
+    body.listmode-grid3 .lib-cover, body.listmode-grid3 .lib-cover-fallback { width: 48px !important; height: 66px !important; }
+
+    body.listmode-list .grid,
+    body.listmode-list .book-sections-grid,
+    body.listmode-list .lib-cards-grid,
+    body.listmode-list .quran-hub-grid {
+      grid-template-columns: 1fr !important;
+      gap: 8px !important;
+    }
+    body.listmode-list .hub-tile {
+      flex-direction: row !important;
+      justify-content: flex-start !important;
+      text-align: right !important;
+      min-height: 0 !important;
+      padding: 11px 14px !important;
+      gap: 12px !important;
+    }
+    body.listmode-list .hub-text { align-items: flex-start !important; flex: 1; }
+    body.listmode-list .hub-ico { font-size: 1.55rem !important; }
+
+    body.listmode-compact .grid,
+    body.listmode-compact .book-sections-grid,
+    body.listmode-compact .lib-cards-grid,
+    body.listmode-compact .quran-hub-grid {
+      grid-template-columns: 1fr !important;
+      gap: 5px !important;
+    }
+    body.listmode-compact .item-card {
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      padding: 8px 11px !important;
+      gap: 8px !important;
+    }
+    body.listmode-compact .item-card p.meta,
+    body.listmode-compact .book-sec-card .sec-sub,
+    body.listmode-compact .hub-sub { display: none !important; }
+    body.listmode-compact .hub-tile {
+      flex-direction: row !important;
+      justify-content: flex-start !important;
+      text-align: right !important;
+      min-height: 0 !important;
+      padding: 8px 12px !important;
+      gap: 10px !important;
+    }
+    body.listmode-compact .hub-ico { font-size: 1.3rem !important; }
+    body.listmode-compact .hub-text { align-items: flex-start !important; }
+
+    body.listmode-magazine .grid,
+    body.listmode-magazine .book-sections-grid,
+    body.listmode-magazine .lib-cards-grid {
+      grid-template-columns: 1fr !important;
+      gap: 14px !important;
+    }
+    body.listmode-magazine .item-card { padding: 18px !important; }
+    body.listmode-magazine .item-card h3 { font-size: 1.08rem !important; }
+
+    /* RTL Side Drawer Styles */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 14, 24, 0.58);
+      z-index: 1050;
+      display: none;
+      justify-content: flex-start;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .side-drawer {
+      width: min(82vw, 315px);
+      height: 100%;
+      background: var(--card);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -6px 0 28px rgba(0,0,0,0.28);
+      border-left: 2px solid var(--gold);
+      animation: drawerSlideIn 0.2s ease;
+    }
+    @keyframes drawerSlideIn {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    .drawer-header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--gold);
+    }
+    .drawer-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .drawer-item {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: right;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.9rem;
+      transition: 0.15s;
+    }
+    .drawer-item:hover, .drawer-item.active {
+      border-color: var(--gold);
+      background: var(--gold-soft);
+    }
+    .drawer-footer {
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+    }
+
   </style>
 </head>
 <body>
@@ -944,6 +1212,8 @@
           </div>
         </div>
         <div class="top-actions">
+          <button class="icon-btn" id="drawerMenuBtn" onclick="openManarahDrawer()" title="القائمة الجانبية">☰ القائمة</button>
+          <button class="icon-btn" onclick="openLayoutStudio()">⊞ العرض</button>
           <button class="icon-btn" onclick="openThemeStudio()">🎨 المظهر</button>
           <button class="icon-btn" onclick="openSettingsModal()">⚙️ التحديثات</button>
           <button class="icon-btn" id="themeBtn" onclick="toggleTheme()">🌙 ليلي</button>
@@ -1002,6 +1272,15 @@
           <div class="prayer-pill">العشاء<b>--:--</b></div>
         </div>
         <div id="homeSpecialBanner" style="margin-top:10px;font-size:0.83rem;color:#F6E5B6;display:none;"></div>
+      </div>
+
+      <!-- Dynamic Menu Layout Switcher Grid (Tiles 2x2 / 3x3 / Horizontal List Rows) -->
+      <div id="homeDynamicMenuCard" class="card" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+          <h2 class="section-title" style="margin:0;">🧭 أقسام موسوعة منارة</h2>
+          <button type="button" class="btn btn-sm btn-outline" onclick="openLayoutStudio()">⊞ تغيير طريقة العرض</button>
+        </div>
+        <div id="homeDynamicMenuGrid" class="menu-launcher-grid"></div>
       </div>
 
       <!-- Quick Shortcuts Grid (Muslimuna Style) -->
@@ -1196,6 +1475,60 @@
 
     <!-- 4. QURAN -->
     <section id="tab-quran" class="tab-section">
+      <!-- Quran Quick Menu Hub (2x2 / 3x3 / List adaptive tiles) -->
+      <div class="card" id="quranHubCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+          <h2 class="section-title" style="margin:0;">📖 بوابة القرآن الكريم</h2>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="openLayoutStudio()">⊞ طريقة العرض</button>
+          </div>
+        </div>
+        <div id="quranHubGrid" class="quran-hub-grid">
+          <button type="button" class="hub-tile" onclick="quranHubAction('read')">
+            <span class="hub-ico">📖</span>
+            <div class="hub-text"><span class="hub-title">قراءة القرآن</span><span class="hub-sub">فتح المصحف مباشرة</span></div>
+          </button>
+          <button type="button" class="hub-tile" onclick="quranHubAction('listen')">
+            <span class="hub-ico">🎧</span>
+            <div class="hub-text"><span class="hub-title">استماع وتلاوات</span><span class="hub-sub">10 قراء بجودة عالية</span></div>
+          </button>
+          <button type="button" class="hub-tile" onclick="quranHubAction('tajweed')">
+            <span class="hub-badge">مُحدّث</span>
+            <span class="hub-ico">🎨</span>
+            <div class="hub-text"><span class="hub-title">المصحف المجوّد</span><span class="hub-sub">ملوّن بأحكام التجويد</span></div>
+          </button>
+          <button type="button" class="hub-tile" onclick="quranHubAction('search')">
+            <span class="hub-ico">🔍</span>
+            <div class="hub-text"><span class="hub-title">البحث في القرآن</span><span class="hub-sub">آيات وتفاسير فورية</span></div>
+          </button>
+          <button type="button" class="hub-tile" onclick="quranHubAction('tafsir')">
+            <span class="hub-ico">📘</span>
+            <div class="hub-text"><span class="hub-title">تفسير القرآن</span><span class="hub-sub">الميسر وابن كثير والسعدي</span></div>
+          </button>
+          <button type="button" class="hub-tile" onclick="quranHubAction('khatmah')">
+            <span class="hub-ico">📅</span>
+            <div class="hub-text"><span class="hub-title">الورد اليومي والختمة</span><span class="hub-sub">جدول الـ 30 جزءاً</span></div>
+          </button>
+          <button type="button" class="hub-tile" onclick="openSurah(18, 'الكهف')">
+            <span class="hub-ico">🕌</span>
+            <div class="hub-text"><span class="hub-title">سورة الكهف</span><span class="hub-sub">نور ما بين الجمعتين</span></div>
+          </button>
+          <button type="button" class="hub-tile" onclick="openSurah(67, 'الملك')">
+            <span class="hub-ico">🌟</span>
+            <div class="hub-text"><span class="hub-title">سورة الملك</span><span class="hub-sub">المنجية قبل النوم</span></div>
+          </button>
+          <button type="button" class="hub-tile" onclick="openSurah(36, 'يس')">
+            <span class="hub-ico">✨</span>
+            <div class="hub-text"><span class="hub-title">سورة يس</span><span class="hub-sub">قراءة واستماع فوري</span></div>
+          </button>
+          <button type="button" class="hub-tile" onclick="openKhatmQuranDua()">
+            <span class="hub-badge">جديد</span>
+            <span class="hub-ico">🤲</span>
+            <div class="hub-text"><span class="hub-title">دعاء ختم القرآن</span><span class="hub-sub">الدعاء الكامل المأثور</span></div>
+          </button>
+        </div>
+      </div>
+
       <!-- Khatmah Planner & Last Read Card -->
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -1665,11 +1998,144 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
     </div>
   </div>
 
+  <!-- Slide-out Side Drawer Menu (RTL) -->
+  <div id="manarahDrawerBackdrop" class="drawer-backdrop" onclick="if(event.target===this) closeManarahDrawer()">
+    <aside id="manarahDrawer" class="side-drawer">
+      <div class="drawer-header">
+        <div>
+          <strong style="font-size:1.05rem;">🕌 قائمة منارة</strong>
+          <div style="font-size:0.75rem;opacity:0.85;">تنقّل سريع بين جميع الأقسام</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeManarahDrawer()">✕</button>
+      </div>
+      <div id="manarahDrawerList" class="drawer-list"></div>
+      <div class="drawer-footer">
+        <button type="button" class="btn btn-sm btn-gold" style="flex:1;" onclick="closeManarahDrawer();openLayoutStudio()">⊞ طرق العرض</button>
+        <button type="button" class="btn btn-sm btn-outline" style="flex:1;" onclick="closeManarahDrawer();openThemeStudio()">🎨 المظهر</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Layout & Menu Display Studio Modal -->
+  <div id="layoutStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layoutStudioModal')">
+    <div class="modal" style="max-width:590px;">
+      <div class="modal-header">
+        <h3>⊞ طرق وأنظمة عرض القوائم (v9.1.3)</h3>
+        <button class="icon-btn" onclick="closeModal('layoutStudioModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="layoutApplyToast" style="display:none;background:var(--gold);color:#101820;font-weight:800;font-size:0.84rem;padding:7px 12px;border-radius:10px;margin-bottom:10px;text-align:center;"></div>
+
+        <!-- 1. Main App Menu System -->
+        <div class="fed-box" style="margin-bottom:13px;">
+          <strong style="color:var(--gold);font-size:0.94rem;display:block;margin-bottom:8px;">🧭 1. نظام عرض القوائم الرئيسية للتطبيق:</strong>
+          <div id="menuLayoutCards" class="layout-opt-grid">
+            <button type="button" class="layout-opt-card" data-menu="classic" onclick="setManarahLayoutPref('menuMode', 'classic')">
+              <span class="lo-ico">📱</span>
+              <span class="lo-title">النظام التقليدي</span>
+              <span class="lo-sub">لوحة يومك + شريط سفلي</span>
+            </button>
+            <button type="button" class="layout-opt-card" data-menu="tiles2" onclick="setManarahLayoutPref('menuMode', 'tiles2')">
+              <span class="lo-ico">⊞</span>
+              <span class="lo-title">مربعات كبيرة 2×2</span>
+              <span class="lo-sub">بطاقات أيقونات عريضة</span>
+            </button>
+            <button type="button" class="layout-opt-card" data-menu="tiles3" onclick="setManarahLayoutPref('menuMode', 'tiles3')">
+              <span class="lo-ico">▦</span>
+              <span class="lo-title">أيقونات تطبيقات 3×3</span>
+              <span class="lo-sub">كل الأقسام في شاشة واحدة</span>
+            </button>
+            <button type="button" class="layout-opt-card" data-menu="list_rows" onclick="setManarahLayoutPref('menuMode', 'list_rows')">
+              <span class="lo-ico">☰</span>
+              <span class="lo-title">قائمة صفوف أفقية</span>
+              <span class="lo-sub">صف لكل قسم مع وصفه</span>
+            </button>
+            <button type="button" class="layout-opt-card" data-menu="drawer" onclick="setManarahLayoutPref('menuMode', 'drawer')">
+              <span class="lo-ico">📑</span>
+              <span class="lo-title">قائمة جانبية ☰</span>
+              <span class="lo-sub">مساحة قراءة كاملة بلا شريط سفلي</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Content Lists Display Style (Surahs, Books, Sections, Stories, Saved) -->
+        <div class="tool-box" style="box-shadow:none;margin-bottom:13px;">
+          <strong style="color:var(--gold);font-size:0.94rem;display:block;margin-bottom:8px;">📋 2. طريقة عرض قوائم السور والكتب والسير والأقسام:</strong>
+          <div id="listLayoutCards" class="layout-opt-grid">
+            <button type="button" class="layout-opt-card" data-list="auto" onclick="setManarahLayoutPref('listMode', 'auto')">
+              <span class="lo-ico">✨</span>
+              <span class="lo-title">تلقائي متجاوب</span>
+              <span class="lo-sub">التنسيق الافتراضي المتوازن</span>
+            </button>
+            <button type="button" class="layout-opt-card" data-list="grid2" onclick="setManarahLayoutPref('listMode', 'grid2')">
+              <span class="lo-ico">⊞</span>
+              <span class="lo-title">شبكة عمودين 2×2</span>
+              <span class="lo-sub">بطاقتين جنب بعض بوضوح</span>
+            </button>
+            <button type="button" class="layout-opt-card" data-list="grid3" onclick="setManarahLayoutPref('listMode', 'grid3')">
+              <span class="lo-ico">▦</span>
+              <span class="lo-title">شبكة 3 أعمدة</span>
+              <span class="lo-sub">عرض أكبر عدد في الشاشة</span>
+            </button>
+            <button type="button" class="layout-opt-card" data-list="list" onclick="setManarahLayoutPref('listMode', 'list')">
+              <span class="lo-ico">📃</span>
+              <span class="lo-title">قائمة أفقية</span>
+              <span class="lo-sub">عنصر واحد عريض في كل سطر</span>
+            </button>
+            <button type="button" class="layout-opt-card" data-list="compact" onclick="setManarahLayoutPref('listMode', 'compact')">
+              <span class="lo-ico">⚡</span>
+              <span class="lo-title">قائمة مضغوطة سريعة</span>
+              <span class="lo-sub">صفوف رفيعة لتصفح أسرع</span>
+            </button>
+            <button type="button" class="layout-opt-card" data-list="magazine" onclick="setManarahLayoutPref('listMode', 'magazine')">
+              <span class="lo-ico">📰</span>
+              <span class="lo-title">بطاقات كبيرة مفصّلة</span>
+              <span class="lo-sub">خط أوضح ومساحات مريحة</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Quran Reading Mode Quick Switch -->
+        <div class="tool-box" style="box-shadow:none;margin-bottom:13px;">
+          <strong style="color:var(--gold);font-size:0.94rem;display:block;margin-bottom:8px;">📖 3. نظام عرض القرآن الكريم:</strong>
+          <div class="chips" id="layoutQuranModeChips">
+            <button type="button" class="chip" data-qview="mushaf" onclick="setQuranViewFromLayout('mushaf')">📖 صفحات المصحف المتصل</button>
+            <button type="button" class="chip" data-qview="ayah" onclick="setQuranViewFromLayout('ayah')">📋 آية بآية (تصفح رأسي)</button>
+            <button type="button" class="chip" data-qtaj="toggle" id="layoutTajweedChip" onclick="toggleQuranTajweedFromLayout()">🎨 تجويد ملوّن</button>
+          </div>
+        </div>
+
+        <!-- 4. Extra Interface Toggles -->
+        <div class="tool-box" style="box-shadow:none;margin-bottom:13px;">
+          <strong style="color:var(--gold);font-size:0.94rem;display:block;margin-bottom:8px;">⚙️ 4. خيارات إضافية للواجهة:</strong>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:0.86rem;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="layHideStatsChk" onchange="setManarahLayoutPref('hideStats', this.checked)" />
+              إخفاء شريط الإحصائيات أسفل العنوان (واجهة أبسط وأهدأ)
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="layShowQuranHubChk" checked onchange="setManarahLayoutPref('showQuranHub', this.checked)" />
+              إظهار بوابة بطاقات القرآن السريعة أعلى تبويب القرآن
+            </label>
+          </div>
+        </div>
+
+        <div class="card-actions" style="justify-content:space-between;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="resetManarahLayoutPrefs()">♻️ الافتراضي</button>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="closeModal('layoutStudioModal');openThemeStudio()">🎨 الألوان والخلفيات</button>
+            <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('layoutStudioModal')">✅ تم</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Theme & Customizer Studio Modal -->
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والخلفيات (v9.1.2)</h3>
+        <h3>🎨 استوديو المظهر والخلفيات (v9.1.3)</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">

@@ -3089,6 +3089,12 @@ switchAzkarSub('sabah');
       const settingsModal = document.getElementById('settingsModal');
       if (readerModal && readerModal.classList.contains('open')) { closeModal('readerModal'); return; }
       if (settingsModal && settingsModal.classList.contains('open')) { closeModal('settingsModal'); return; }
+      const themeModal = document.getElementById('themeStudioModal');
+      if (themeModal && themeModal.classList.contains('open')) { closeModal('themeStudioModal'); return; }
+      const layoutModal = document.getElementById('layoutStudioModal');
+      if (layoutModal && layoutModal.classList.contains('open')) { closeModal('layoutStudioModal'); return; }
+      const drw = document.getElementById('manarahDrawerBackdrop');
+      if (drw && drw.classList.contains('open')) { closeManarahDrawer(); return; }
       const quranReader = document.getElementById('quranReaderBox');
       if (quranReader && quranReader.style.display === 'block') { closeSurahReader(); return; }
       const activeSec = document.querySelector('.tab-section.active');
@@ -4782,7 +4788,7 @@ window.applyManarahDesign = function(cfg) {
     }
     /* Keep bottom nav and modal dialogs crisp & solid so text never bleeds through */
     .mobile-nav { background: ${solidSurface} !important; border-color: ${border} !important; }
-    .modal { background: ${solidSurface} !important; color: ${text} !important; border-color: ${border} !important; border-radius: ${sh[1]} !important; }
+    .modal, .side-drawer { background: ${solidSurface} !important; color: ${text} !important; border-color: ${border} !important; border-radius: ${sh[1]} !important; }
     .modal-header, .nav-btn.active { background: ${primary} !important; }
     .btn:not(.btn-gold):not(.btn-outline) { background: ${primary} !important; color: #fff !important; }
     .btn-gold, .chip.active { background: ${gold} !important; color: #101820 !important; border-color: ${gold} !important; }
@@ -5055,3 +5061,252 @@ applyManarahDesign();
 loadUserWallpaperIdb().then(dataUrl => {
   if (dataUrl) { cachedUserWallpaperDataUrl = dataUrl; const d = getManarahDesign(); if (d.wpType === 'user') applyManarahDesign(d); }
 });
+
+/* =================== V9.1.3 MENU & LIST LAYOUT DISPLAY SYSTEM + QURAN HUB + DRAWER =================== */
+const MANARAH_MAIN_MENU_ITEMS = [
+  { id: 'quran', ico: '📖', title: 'القرآن الكريم', sub: 'المصحف المجوّد والختمة والقراء', badge: 'مُحدّث', action: () => switchTab('quran') },
+  { id: 'books', ico: '📚', title: 'مكتبة الكتب PDF', sub: '266 كتاباً + 8 مكتبات بدقة 4K', badge: '4K', action: () => switchTab('books') },
+  { id: 'ai', ico: '🔎', title: 'الباحث الشرعي', sub: 'بحث شامل في الفتاوى والآيات والكتب', badge: '', action: () => switchTab('ai') },
+  { id: 'azkar', ico: '📿', title: 'الأذكار وحصن المسلم', sub: 'أذكار الصباح والمساء والأسماء الحسنى', badge: '', action: () => switchTab('azkar') },
+  { id: 'hadith', ico: '📜', title: 'موسوعة الحديث', sub: '+35,000 حديث مع التخريج والشرح', badge: '', action: () => switchTab('hadith') },
+  { id: 'sites', ico: '⚖️', title: 'الموسوعة الفقهية', sub: 'مسائل وفتاوى موثّقة أوفلاين', badge: '', action: () => switchTab('sites') },
+  { id: 'stories', ico: '🛡️', title: 'السير والأنبياء', sub: 'الأنبياء الـ 25 وأمهات كتب السيرة', badge: '', action: () => switchTab('stories') },
+  { id: 'tasbih', ico: '🔢', title: 'المسبحة الذكية', sub: 'عداد يومي وأعلى رقم ووردك الخاص', badge: 'جديد', action: () => jumpToTool('tasbihToolCard') },
+  { id: 'qibla', ico: '🧭', title: 'بوصلة القبلة', sub: 'اتجاه القبلة الحي وأقرب مسجد', badge: '', action: () => jumpToTool('compassToolCard') },
+  { id: 'radio', ico: '📻', title: 'إذاعات القرآن', sub: 'بث مباشر متواصل لأشهر القراء', badge: '', action: () => jumpToTool('radioToolCard') },
+  { id: 'more', ico: '🧰', title: 'أدوات وفقه', sub: 'المواقيت والأذان والزكاة والمسابقة', badge: '', action: () => switchTab('more') },
+  { id: 'saved', ico: '🔖', title: 'المحفوظات', sub: 'الآيات والأحاديث والكتب المحفوظة', badge: '', action: () => switchTab('saved') }
+];
+
+function getManarahLayoutPrefs() {
+  const def = { menuMode: 'classic', listMode: 'auto', hideStats: false, showQuranHub: true };
+  try {
+    const saved = JSON.parse(localStorage.getItem('manarah_layout_prefs') || 'null');
+    return saved ? { ...def, ...saved } : def;
+  } catch (e) { return def; }
+}
+
+function saveManarahLayoutPrefs(p) {
+  try { localStorage.setItem('manarah_layout_prefs', JSON.stringify(p)); } catch (e) {}
+}
+
+function showLayoutToast(msg) {
+  const el = document.getElementById('layoutApplyToast');
+  if (!el) return;
+  el.textContent = '✅ تم تغيير العرض: ' + msg;
+  el.style.display = 'block';
+  clearTimeout(window.__layoutToastTimer);
+  window.__layoutToastTimer = setTimeout(() => { el.style.display = 'none'; }, 2200);
+}
+
+function renderDynamicMenusAndDrawer() {
+  const homeGrid = document.getElementById('homeDynamicMenuGrid');
+  if (homeGrid) {
+    homeGrid.innerHTML = MANARAH_MAIN_MENU_ITEMS.map((item, i) => `
+      <button type="button" class="hub-tile" onclick="runManarahMenuItem(${i})">
+        ${item.badge ? `<span class="hub-badge">${item.badge}</span>` : ''}
+        <span class="hub-ico">${item.ico}</span>
+        <div class="hub-text">
+          <span class="hub-title">${item.title}</span>
+          <span class="hub-sub">${item.sub}</span>
+        </div>
+      </button>
+    `).join('');
+  }
+
+  const drawerList = document.getElementById('manarahDrawerList');
+  if (drawerList) {
+    const homeRow = `<button type="button" class="drawer-item" onclick="closeManarahDrawer();switchTab('home')"><span style="font-size:1.3rem;">🏠</span><div><div>يومك (الرئيسية)</div><div class="meta" style="font-size:0.72rem;">المواقيت والورد اليومي</div></div></button>`;
+    drawerList.innerHTML = homeRow + MANARAH_MAIN_MENU_ITEMS.map((item, i) => `
+      <button type="button" class="drawer-item" onclick="closeManarahDrawer();runManarahMenuItem(${i})">
+        <span style="font-size:1.3rem;">${item.ico}</span>
+        <div style="flex:1;">
+          <div>${item.title}</div>
+          <div class="meta" style="font-size:0.72rem;">${item.sub}</div>
+        </div>
+        ${item.badge ? `<span class="badge">${item.badge}</span>` : ''}
+      </button>
+    `).join('');
+  }
+}
+
+window.runManarahMenuItem = function(idx) {
+  const item = MANARAH_MAIN_MENU_ITEMS[idx];
+  if (item && typeof item.action === 'function') item.action();
+};
+
+window.openManarahDrawer = function() {
+  renderDynamicMenusAndDrawer();
+  const el = document.getElementById('manarahDrawerBackdrop');
+  if (el) el.classList.add('open');
+};
+
+window.closeManarahDrawer = function() {
+  const el = document.getElementById('manarahDrawerBackdrop');
+  if (el) el.classList.remove('open');
+};
+
+window.applyManarahLayoutPrefs = function(prefs) {
+  const p = prefs || getManarahLayoutPrefs();
+  document.body.classList.remove('menumode-classic', 'menumode-tiles2', 'menumode-tiles3', 'menumode-list_rows', 'menumode-drawer');
+  document.body.classList.add('menumode-' + (p.menuMode || 'classic'));
+
+  document.body.classList.remove('listmode-auto', 'listmode-grid2', 'listmode-grid3', 'listmode-list', 'listmode-compact', 'listmode-magazine');
+  document.body.classList.add('listmode-' + (p.listMode || 'auto'));
+
+  document.body.classList.toggle('hide-stats-bar', !!p.hideStats);
+
+  const qHub = document.getElementById('quranHubCard');
+  if (qHub) qHub.style.display = p.showQuranHub === false ? 'none' : 'block';
+
+  renderDynamicMenusAndDrawer();
+};
+
+window.renderLayoutStudioUI = function() {
+  const p = getManarahLayoutPrefs();
+  document.querySelectorAll('#menuLayoutCards .layout-opt-card').forEach(b => {
+    b.classList.toggle('active', b.dataset.menu === (p.menuMode || 'classic'));
+  });
+  document.querySelectorAll('#listLayoutCards .layout-opt-card').forEach(b => {
+    b.classList.toggle('active', b.dataset.list === (p.listMode || 'auto'));
+  });
+  const hideChk = document.getElementById('layHideStatsChk');
+  if (hideChk) hideChk.checked = !!p.hideStats;
+  const qHubChk = document.getElementById('layShowQuranHubChk');
+  if (qHubChk) qHubChk.checked = p.showQuranHub !== false;
+
+  const isMushaf = localStorage.getItem('manarah_quran_mushaf') !== '0';
+  const isTaj = localStorage.getItem('manarah_quran_tajweed') !== '0';
+  document.querySelectorAll('#layoutQuranModeChips .chip[data-qview]').forEach(c => {
+    c.classList.toggle('active', (c.dataset.qview === 'mushaf') === isMushaf);
+  });
+  const tChip = document.getElementById('layoutTajweedChip');
+  if (tChip) {
+    tChip.classList.toggle('active', isTaj);
+    tChip.textContent = isTaj ? '🎨 تجويد ملوّن ✓' : '🎨 تجويد ملوّن';
+  }
+};
+
+window.openLayoutStudio = function() {
+  renderLayoutStudioUI();
+  openModal('layoutStudioModal');
+};
+
+window.setManarahLayoutPref = function(key, val) {
+  const p = getManarahLayoutPrefs();
+  p[key] = val;
+  saveManarahLayoutPrefs(p);
+  applyManarahLayoutPrefs(p);
+  renderLayoutStudioUI();
+  const labels = {
+    classic: 'النظام التقليدي', tiles2: 'مربعات كبيرة 2×2', tiles3: 'أيقونات 3×3',
+    list_rows: 'قائمة صفوف أفقية', drawer: 'القائمة الجانبية ☰',
+    auto: 'تلقائي متجاوب', grid2: 'شبكة عمودين 2×2', grid3: 'شبكة 3 أعمدة',
+    list: 'قائمة أفقية', compact: 'قائمة مضغوطة', magazine: 'بطاقات كبيرة'
+  };
+  showLayoutToast(labels[val] || 'تم التحديث');
+};
+
+window.setQuranViewFromLayout = function(mode) {
+  const wantMushaf = (mode === 'mushaf');
+  localStorage.setItem('manarah_quran_mushaf', wantMushaf ? '1' : '0');
+  if (typeof quranMushafMode !== 'undefined') quranMushafMode = wantMushaf;
+  if (typeof updateQuranModeButtonsUI === 'function') updateQuranModeButtonsUI();
+  if (typeof renderCurrentSurahAyahs === 'function') renderCurrentSurahAyahs();
+  renderLayoutStudioUI();
+  showLayoutToast(wantMushaf ? 'وضع المصحف المتصل' : 'وضع آية بآية');
+};
+
+window.toggleQuranTajweedFromLayout = function() {
+  if (typeof window.toggleQuranTajweed === 'function') {
+    window.toggleQuranTajweed();
+  } else {
+    const cur = localStorage.getItem('manarah_quran_tajweed') !== '0';
+    localStorage.setItem('manarah_quran_tajweed', cur ? '0' : '1');
+  }
+  renderLayoutStudioUI();
+  showLayoutToast('تحديث ألوان التجويد');
+};
+
+window.resetManarahLayoutPrefs = function() {
+  localStorage.removeItem('manarah_layout_prefs');
+  applyManarahLayoutPrefs();
+  renderLayoutStudioUI();
+  showLayoutToast('استعادة العرض الافتراضي');
+};
+
+/* ---- Quran Quick Hub Actions & Khatm Al-Quran Dua ---- */
+window.quranHubAction = function(act) {
+  if (act === 'read') {
+    if (typeof window.resumeLastQuranRead === 'function') window.resumeLastQuranRead();
+    else openSurah(1, 'الفاتحة');
+    return;
+  }
+  if (act === 'listen') {
+    const last = JSON.parse(localStorage.getItem('manarah_last_quran') || 'null');
+    openSurah((last && last.surahNum) || 1, (last && last.surahName) || 'الفاتحة');
+    setTimeout(() => {
+      const au = document.getElementById('quranAudio');
+      if (au) { au.scrollIntoView({ behavior: 'smooth', block: 'center' }); au.play().catch(() => {}); }
+    }, 450);
+    return;
+  }
+  if (act === 'tajweed') {
+    localStorage.setItem('manarah_quran_tajweed', '1');
+    if (typeof quranTajweedOn !== 'undefined') quranTajweedOn = true;
+    const last = JSON.parse(localStorage.getItem('manarah_last_quran') || 'null');
+    openSurah((last && last.surahNum) || 1, (last && last.surahName) || 'الفاتحة');
+    return;
+  }
+  if (act === 'search') {
+    const inp = document.getElementById('surahSearch');
+    if (inp) { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); inp.focus(); }
+    return;
+  }
+  if (act === 'tafsir') {
+    const last = JSON.parse(localStorage.getItem('manarah_last_quran') || 'null');
+    openSurah((last && last.surahNum) || 1, (last && last.surahName) || 'الفاتحة');
+    setTimeout(() => {
+      const el = document.getElementById('tafsirSelect');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 350);
+    return;
+  }
+  if (act === 'khatmah') {
+    const det = document.querySelector('#tab-quran details.acc-box');
+    if (det) { det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    return;
+  }
+};
+
+window.openKhatmQuranDua = function() {
+  const duaText = `اللَّهُمَّ ارْحَمْنِي بِالقُرْآنِ، وَاجْعَلْهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً.
+
+اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ، وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ، وَارْزُقْنِي تِلَاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ، وَاجْعَلْهُ لِي حُجَّةً يَا رَبَّ العَالَمِينَ.
+
+اللَّهُمَّ أَصْلِحْ لِي دِينِي الَّذِي هُوَ عِصْمَةُ أَمْرِي، وَأَصْلِحْ لِي دُنْيَايَ الَّتِي فِيهَا مَعَاشِي، وَأَصْلِحْ لِي آخِرَتِي الَّتِي فِيهَا مَعَادِي، وَاجْعَلِ الحَيَاةَ زِيَادَةً لِي فِي كُلِّ خَيْرٍ، وَاجْعَلِ المَوْتَ رَاحَةً لِي مِنْ كُلِّ شَرٍّ.
+
+اللَّهُمَّ اجْعَلْ خَيْرَ عُمْرِي آخِرَهُ، وَخَيْرَ عَمَلِي خَوَاتِيمَهُ، وَخَيْرَ أَيَّامِي يَوْمَ أَلْقَاكَ فِيهِ.
+
+اللَّهُمَّ إِنِّي أَسْأَلُكَ عِيشَةً هَنِيَّةً، وَمِيتَةً سَوِيَّةً، وَمَرَدًّا غَيْرَ مُخْزٍ وَلَا فَاضِحٍ.
+
+اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ المَسْأَلَةِ، وَخَيْرَ الدُّعَاءِ، وَخَيْرَ النَّجَاحِ، وَخَيْرَ العِلْمِ، وَخَيْرَ العَمَلِ، وَخَيْرَ الثَّوَابِ، وَخَيْرَ الحَيَاةِ، وَخَيْرَ المَمَاتِ، وَثَبِّتْنِي وَثَقِّلْ مَوَازِينِي، وَحَقِّقْ إِيمَانِي، وَارْفَعْ دَرَجَتِي، وَتَقَبَّلْ صَلَاتِي، وَاغْفِرْ خَطِيئَاتِي، وَأَسْأَلُكَ العُلَا مِنَ الجَنَّةِ.
+
+اللَّهُمَّ أَحْسِنْ عَاقِبَتَنَا فِي الأُمُورِ كُلِّهَا، وَأَجِرْنَا مِنْ خِزْيِ الدُّنْيَا وَعَذَابِ الآخِرَةِ.
+
+رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ، وَصَلَّى اللَّهُ عَلَى نَبِيِّنَا مُحَمَّدٍ وَعَلَى آلِهِ وَصَحْبِهِ أَجْمَعِينَ.`;
+
+  document.getElementById('modalTitle').textContent = '🤲 دعاء ختم القرآن الكريم';
+  document.getElementById('modalToolbar').style.display = 'flex';
+  const body = document.getElementById('modalBody');
+  body.innerHTML = duaText.split(/\n\n+/).map(p => `<p class="story-para" style="font-size:${readerFontSize + 2}px;line-height:2.2;">${p}</p>`).join('') +
+    `<div class="card-actions" style="margin-top:14px;">
+      <button type="button" class="btn btn-sm btn-outline" onclick="copyText('${escapeJs(duaText)}')">📋 نسخ الدعاء</button>
+      <button type="button" class="btn btn-sm btn-gold" onclick="saveItem('دعاء', 'دعاء ختم القرآن الكريم', '${escapeJs(duaText)}')">🔖 حفظ في المحفوظات</button>
+    </div>`;
+  document.getElementById('modalSaveBtn').onclick = () => saveItem('دعاء', 'دعاء ختم القرآن الكريم', duaText);
+  openModal('readerModal');
+  body.scrollTop = 0;
+};
+
+applyManarahLayoutPrefs();
