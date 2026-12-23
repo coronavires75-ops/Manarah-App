@@ -6862,8 +6862,10 @@ window.openVoiceTasmeeModal = async function(surahNum, fromAyah, toAyah, fromHif
   }
   if (document.getElementById('vtToInp')) {
     document.getElementById('vtToInp').max = String(totalAyahs);
-    document.getElementById('vtToInp').value = String(toAyah || Math.min(totalAyahs, (fromAyah || 1) + 6));
+    document.getElementById('vtToInp').value = String(toAyah || totalAyahs);
   }
+  const silSel = document.getElementById('vtSilenceSel');
+  if (silSel) silSel.value = localStorage.getItem('manarah_vt_silence_sec') || '8';
   openModal('voiceTasmeeModal');
   await loadVtTargetAyahs();
 };
@@ -6879,7 +6881,7 @@ window.onVtSurahChange = async function() {
   const fEl = document.getElementById('vtFromInp');
   const tEl = document.getElementById('vtToInp');
   if (fEl) { fEl.max = String(total); fEl.value = '1'; }
-  if (tEl) { tEl.max = String(total); tEl.value = String(Math.min(total, 7)); }
+  if (tEl) { tEl.max = String(total); tEl.value = String(total); }
   await loadVtTargetAyahs();
 };
 
@@ -7049,6 +7051,8 @@ function matchSingleTarget(spokenNorm, targetObj) {
 
 function processSpokenWordsIntoVt(rawText, isFinal) {
   if (!vtTargetWords.length || vtCursor >= vtTargetWords.length) return;
+  if (Date.now() < vtSpeakingLockUntil) return;
+  vtTouchActivity();
   const spokenTokens = String(rawText || '').trim().split(/\s+/).filter(Boolean);
   if (!spokenTokens.length) return;
 
@@ -7124,7 +7128,7 @@ function processSpokenWordsIntoVt(rawText, isFinal) {
     }
 
     // 5) Final transcript mismatch -> mark genuine mistake on current word and alert user!
-    if (isFinal && spNorm.length >= 2) {
+    if (isFinal && spNorm.length >= 3) {
       const curW = vtTargetWords[vtCursor];
       if (curW.status !== 'wrong' || curW.spokenWrong !== rawTok) {
         curW.status = 'wrong';
@@ -7133,7 +7137,7 @@ function processSpokenWordsIntoVt(rawText, isFinal) {
         changed = true;
         if (navigator.vibrate) navigator.vibrate([55, 30, 55]);
         if (autoPrompt) {
-          speakArabicPhrase('الصواب ' + curW.display, { rate: 0.92 });
+          vtSpeakingLockUntil = Date.now() + 2500; speakArabicPhrase('الصواب ' + curW.display, { rate: 0.9 }).finally(() => { vtSpeakingLockUntil = Date.now() + 450; vtTouchActivity(); });
         }
       }
     }
@@ -7146,12 +7150,16 @@ function processSpokenWordsIntoVt(rawText, isFinal) {
   }
 }
 
-window.giveVtHint = function() {
+window.giveVtHint = function(isAuto) {
   if (!vtTargetWords.length || vtCursor >= vtTargetWords.length) return;
   const curW = vtTargetWords[vtCursor];
   curW.status = 'hint';
   renderVtWordsCanvas();
-  speakArabicPhrase(curW.display, { rate: 0.9 });
+  vtTouchActivity();
+  if (!isAuto || !document.getElementById('vtAutoPromptChk') || document.getElementById('vtAutoPromptChk').checked) {
+    vtSpeakingLockUntil = Date.now() + 2400;
+    speakArabicPhrase(curW.display, { rate: 0.9 }).finally(() => { vtSpeakingLockUntil = Date.now() + 450; vtTouchActivity(); });
+  }
 };
 
 window.skipVtCurrentWord = function() {
@@ -7227,8 +7235,76 @@ async function cleanupNativeSpeechListeners() {
   vtNativeListeners = [];
 }
 
+
+let vtSilenceTickId = null;
+let vtLastActivityMs = 0;
+let vtSpeakingLockUntil = 0;
+let vtLastAutoHintCursor = -1;
+
+function getVtSilenceLimitSec() {
+  const el = document.getElementById('vtSilenceSel');
+  return Math.max(0, Number((el && el.value) || localStorage.getItem('manarah_vt_silence_sec') || 8) || 0);
+}
+window.onVtSilenceChange = function() {
+  localStorage.setItem('manarah_vt_silence_sec', String(getVtSilenceLimitSec()));
+  vtTouchActivity();
+  updateVtSilenceBadge();
+};
+window.setVtFullSurah = function() {
+  const sNum = Number((document.getElementById('vtSurahSel') && document.getElementById('vtSurahSel').value) || 1);
+  const total = SURAH_AYAH_COUNTS[sNum - 1] || 7;
+  if (document.getElementById('vtFromInp')) document.getElementById('vtFromInp').value = '1';
+  if (document.getElementById('vtToInp')) document.getElementById('vtToInp').value = String(total);
+  loadVtTargetAyahs();
+};
+function vtTouchActivity() { vtLastActivityMs = Date.now(); }
+function stopVtSilenceWatcher() {
+  if (vtSilenceTickId) { clearInterval(vtSilenceTickId); vtSilenceTickId = null; }
+  const b = document.getElementById('vtSilenceBadge');
+  if (b) b.style.display = 'none';
+}
+function updateVtSilenceBadge() {
+  const b = document.getElementById('vtSilenceBadge');
+  if (!b) return;
+  if (!vtIsListening || vtCursor >= vtTargetWords.length) { b.style.display = 'none'; return; }
+  const lim = getVtSilenceLimitSec();
+  b.style.display = 'inline-block';
+  if (lim === 0) { b.textContent = '🧘 وضع الصبر الكامل'; return; }
+  if (Date.now() < vtSpeakingLockUntil) { b.textContent = '🔊 جاري التلقين...'; return; }
+  const left = Math.max(0, lim - Math.floor((Date.now() - vtLastActivityMs) / 1000));
+  b.textContent = left > 0 ? `⏳ تلقين بعد ${left}ث` : '💡 جاري التلقين...';
+}
+function startVtSilenceWatcher() {
+  stopVtSilenceWatcher();
+  vtTouchActivity();
+  updateVtSilenceBadge();
+  vtSilenceTickId = setInterval(() => {
+    if (!vtIsListening || vtCursor >= vtTargetWords.length) { stopVtSilenceWatcher(); return; }
+    const lim = getVtSilenceLimitSec();
+    updateVtSilenceBadge();
+    if (lim <= 0) return;
+    if (Date.now() < vtSpeakingLockUntil) { vtTouchActivity(); return; }
+    if ((Date.now() - vtLastActivityMs) / 1000 >= lim) {
+      vtTouchActivity();
+      if (vtLastAutoHintCursor === vtCursor && vtCursor + 1 < vtTargetWords.length && vtTargetWords[vtCursor + 1].status === 'pending') {
+        vtTargetWords[vtCursor + 1].status = 'hint';
+        renderVtWordsCanvas();
+        if (!document.getElementById('vtAutoPromptChk') || document.getElementById('vtAutoPromptChk').checked) {
+          vtSpeakingLockUntil = Date.now() + 2600;
+          speakArabicPhrase(vtTargetWords[vtCursor].display + ' ' + vtTargetWords[vtCursor + 1].display, { rate: 0.9 })
+            .finally(() => { vtSpeakingLockUntil = Date.now() + 450; vtTouchActivity(); });
+        }
+      } else {
+        vtLastAutoHintCursor = vtCursor;
+        giveVtHint(true);
+      }
+    }
+  }, 500);
+}
+
 function stopVtMic() {
   vtIsListening = false;
+  stopVtSilenceWatcher();
   vtLastPartialProcessed = '';
   const nativeSR = getNativeSpeechPlugin();
   if (nativeSR) {
@@ -7275,6 +7351,7 @@ async function startNativeAndroidSpeechRecitation() {
 
     vtIsListening = true;
     vtLastPartialProcessed = '';
+    startVtSilenceWatcher();
     if (btn) { btn.classList.add('vt-mic-live'); btn.textContent = '⏹️ إيقاف الاستماع (يسمعك الآن)'; }
     if (st) st.textContent = '🔴 أستمع لتلاوتك مباشرة بصوتك... اقرأ بوضوح وسيتم التصحيح فوراً.';
 
@@ -7347,7 +7424,8 @@ window.openLiveChromeTasmee = function() {
   const primary = (cs.getPropertyValue('--primary') || '#0E3454').trim();
   const gold = (cs.getPropertyValue('--gold') || '#C89B3C').trim();
 
-  const url = `https://coronavires75-ops.github.io/Manarah-App/tasmee.html?surah=${sNum}&from=${from}&to=${to}&lang=${encodeURIComponent(lang)}&hide=${hide}&prompt=${prompt}&dark=${isDark}&primary=${encodeURIComponent(primary)}&gold=${encodeURIComponent(gold)}`;
+  const silenceSec = getVtSilenceLimitSec();
+  const url = `https://coronavires75-ops.github.io/Manarah-App/tasmee.html?surah=${sNum}&from=${from}&to=${to}&silence=${silenceSec}&lang=${encodeURIComponent(lang)}&hide=${hide}&prompt=${prompt}&dark=${isDark}&primary=${encodeURIComponent(primary)}&gold=${encodeURIComponent(gold)}`;
   const cap = window.Capacitor;
   if (cap && cap.Plugins && cap.Plugins.Browser) {
     cap.Plugins.Browser.open({ url, toolbarColor: primary.startsWith('#') ? primary : '#0E3454' });
@@ -7399,6 +7477,7 @@ window.toggleVtMic = async function() {
 
       vtRecognition.onstart = () => {
         vtIsListening = true;
+        if (!vtSilenceTickId) startVtSilenceWatcher();
         const btn = document.getElementById('vtMicBtn');
         if (btn) { btn.classList.add('vt-mic-live'); btn.textContent = '⏹️ إيقاف الاستماع (يسمعك الآن)'; }
         if (document.getElementById('vtMicStatus')) document.getElementById('vtMicStatus').textContent = '🔴 أستمع لتلاوتك الآن... اقرأ بوضوح وسيتم التصحيح تلقائياً.';

@@ -38,47 +38,48 @@
     .hdr {
       background: linear-gradient(135deg, var(--primary), #154975);
       color: #fff;
-      padding: 14px 16px;
+      padding: 13px 15px;
       border-bottom: 3px solid var(--gold);
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
     }
-    .hdr h1 { font-size: 1.05rem; font-weight: 800; }
-    .hdr small { font-size: 0.74rem; opacity: 0.88; display: block; }
-    .wrap { max-width: 720px; margin: 12px auto; padding: 0 12px; }
+    .hdr h1 { font-size: 1.02rem; font-weight: 800; }
+    .hdr small { font-size: 0.73rem; opacity: 0.88; display: block; }
+    .wrap { max-width: 740px; margin: 12px auto; padding: 0 12px; }
     .card {
       background: var(--card);
       border: 1.5px solid var(--border);
       border-radius: 16px;
       padding: 13px;
-      margin-bottom: 12px;
+      margin-bottom: 11px;
       box-shadow: 0 4px 16px rgba(0,0,0,0.06);
     }
     .grid-ctrl {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
       gap: 8px;
       margin-bottom: 9px;
     }
-    label.lbl { display: block; font-size: 0.74rem; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+    label.lbl { display: block; font-size: 0.73rem; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
     .inp {
       width: 100%; padding: 7px 9px; border-radius: 10px;
       border: 1.5px solid var(--border); background: var(--bg); color: var(--text);
-      font-size: 0.85rem; font-weight: 700;
+      font-size: 0.84rem; font-weight: 700;
     }
     .badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 10px; }
     .badge {
-      display: inline-block; font-size: 0.76rem; font-weight: 800;
+      display: inline-block; font-size: 0.75rem; font-weight: 800;
       padding: 3px 10px; border-radius: 999px;
       background: var(--gold-soft); color: var(--gold);
     }
     .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
     .btn {
-      border: none; border-radius: 12px; padding: 9px 14px;
-      font-weight: 800; font-size: 0.85rem; cursor: pointer; transition: 0.16s;
+      border: none; border-radius: 12px; padding: 9px 13px;
+      font-weight: 800; font-size: 0.84rem; cursor: pointer; transition: 0.16s;
     }
+    .btn-sm { padding: 5px 10px; font-size: 0.76rem; }
     .btn-gold { background: var(--gold); color: #101820; }
     .btn-outline { background: transparent; color: var(--text); border: 1.5px solid var(--border); }
     .btn-live { background: #DC2626 !important; color: #fff !important; animation: pulse 1.2s infinite; }
@@ -98,10 +99,10 @@
       padding: 16px 14px;
       font-family: 'Amiri', serif;
       font-size: 1.65rem;
-      line-height: 2.5;
+      line-height: 2.55;
       text-align: justify;
-      min-height: 140px;
-      max-height: 44vh;
+      min-height: 160px;
+      max-height: 52vh;
       overflow-y: auto;
     }
     body.dark .mushaf { background: #141A23; border-color: #364152; }
@@ -130,10 +131,10 @@
 <body>
   <header class="hdr">
     <div>
-      <h1>🎤 المُسمِّع الصوتي المباشر — منارة</h1>
-      <small>اقرأ من حفظك ويُصحِّح أخطاءك كلمة بكلمة فوراً</small>
+      <h1>🎤 المُسمِّع الصوتي الذكي — منارة</h1>
+      <small>السورة كاملة + تلقين صبور بعد مدة السكوت التي تحددها</small>
     </div>
-    <span class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">مباشر ✓</span>
+    <span class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">v9.1.9</span>
   </header>
 
   <main class="wrap">
@@ -152,19 +153,33 @@
           <input type="number" id="toInp" class="inp" min="1" value="7" onchange="loadTarget()" />
         </div>
         <div>
-          <label class="lbl">🗣️ التعرّف الصوتي:</label>
+          <label class="lbl">⏳ التلقين بعد السكوت:</label>
+          <select id="silenceSel" class="inp" onchange="onSilenceChange()">
+            <option value="0">بدون (اصبر للأبد)</option>
+            <option value="4">بعد 4 ثوانٍ</option>
+            <option value="6">بعد 6 ثوانٍ</option>
+            <option value="8" selected>بعد 8 ثوانٍ (مريح)</option>
+            <option value="12">بعد 12 ثانية</option>
+            <option value="15">بعد 15 ثانية</option>
+            <option value="20">بعد 20 ثانية</option>
+            <option value="30">بعد 30 ثانية</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">🗣️ لغة التعرّف:</label>
           <select id="langSel" class="inp">
             <option value="ar-SA" selected>العربية الفصحى</option>
             <option value="ar-EG">العربية — مصر</option>
           </select>
         </div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:0.8rem;">
+      <div style="display:flex;flex-wrap:wrap;gap:9px;align-items:center;font-size:0.8rem;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="setFullSurah()">📖 السورة كاملة</button>
         <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
-          <input type="checkbox" id="hideChk" checked onchange="renderWords()" /> 🙈 إخفاء الآيات (تظهر عند القراءة الصح)
+          <input type="checkbox" id="hideChk" checked onchange="renderWords()" /> 🙈 إخفاء الآيات
         </label>
         <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
-          <input type="checkbox" id="promptChk" checked /> 🔊 تلقين صوتي عند الخطأ
+          <input type="checkbox" id="promptChk" checked /> 🔊 تلقين صوتي
         </label>
       </div>
     </div>
@@ -175,18 +190,19 @@
         <span class="badge" id="bOk" style="background:rgba(16,185,129,0.16);color:#059669;">✅ صحيح: 0</span>
         <span class="badge" id="bErr" style="background:rgba(220,38,38,0.15);color:#DC2626;">❌ أخطاء: 0</span>
         <span class="badge" id="bAcc">🎯 الدقة: 100%</span>
+        <span class="badge" id="bSilence" style="display:none;background:rgba(37,99,235,0.14);color:#2563EB;">⏳ منتظر تذكّرك...</span>
       </div>
       <div class="actions">
         <button type="button" class="btn btn-gold" id="micBtn" onclick="toggleMic()" style="min-width:190px;">🎤 ابدأ التسميع بصوتك</button>
-        <button type="button" class="btn btn-outline" onclick="giveHint()">💡 تلميح</button>
+        <button type="button" class="btn btn-outline" onclick="giveHint(false)">💡 تلميح</button>
         <button type="button" class="btn btn-outline" onclick="skipWord()">⏭️ تخطّي</button>
         <button type="button" class="btn btn-outline" onclick="resetSession()">🔄 إعادة</button>
       </div>
-      <div id="micStatus" class="status">اضغط «ابدأ التسميع بصوتك» واقرأ بوضوح — اضغط زر الرجوع أو ✕ بالأعلى للعودة للتطبيق.</div>
+      <div id="micStatus" class="status">اضغط «ابدأ التسميع بصوتك» وخذ وقتك في التذكّر — التطبيق يصبر عليك ويلقّنك فقط بعد مدة السكوت المحددة.</div>
       <div id="heardLine" class="heard"></div>
     </div>
 
-    <div id="wordsBox" class="mushaf card">⏳ جاري تحميل الآيات...</div>
+    <div id="wordsBox" class="mushaf card">⏳ جاري تحميل السورة كاملة...</div>
 
     <div id="doneBox" class="card done-box"></div>
 
@@ -200,7 +216,6 @@
     const SURAHS = ["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
     const COUNTS = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 
-    // Apply matching Manarah theme colors from URL query
     const qp = new URLSearchParams(location.search);
     if (qp.get('dark') === '1') document.body.classList.add('dark');
     if (qp.get('primary')) document.documentElement.style.setProperty('--primary', qp.get('primary'));
@@ -209,26 +224,102 @@
     if (qp.get('hide') === '0') document.getElementById('hideChk').checked = false;
     if (qp.get('prompt') === '0') document.getElementById('promptChk').checked = false;
 
+    const savedSil = qp.get('silence') !== null ? qp.get('silence') : (localStorage.getItem('manarah_vt_silence_sec') || '8');
+    document.getElementById('silenceSel').value = String(savedSil);
+
     const sel = document.getElementById('surahSel');
     sel.innerHTML = SURAHS.map((n, i) => `<option value="${i + 1}">${i + 1}. سورة ${n} (${COUNTS[i]} آية)</option>`).join('');
     const initSurah = Math.max(1, Math.min(114, Number(qp.get('surah')) || 1));
+    const maxInit = COUNTS[initSurah - 1];
     sel.value = String(initSurah);
-    document.getElementById('fromInp').max = String(COUNTS[initSurah - 1]);
-    document.getElementById('toInp').max = String(COUNTS[initSurah - 1]);
+    document.getElementById('fromInp').max = String(maxInit);
+    document.getElementById('toInp').max = String(maxInit);
     document.getElementById('fromInp').value = String(Math.max(1, Number(qp.get('from')) || 1));
-    document.getElementById('toInp').value = String(Math.min(COUNTS[initSurah - 1], Math.max(1, Number(qp.get('to')) || Math.min(7, COUNTS[initSurah - 1]))));
+    // Default to FULL SURAH unless a specific 'to' was passed!
+    document.getElementById('toInp').value = String(Math.min(maxInit, Math.max(1, Number(qp.get('to')) || maxInit)));
 
     let targetWords = [], cursor = 0, mistakes = [], isListening = false, recog = null;
+    let silenceTickId = null, lastVoiceActivityMs = 0, speakingPromptLockUntil = 0;
+    let lastAutoHintedCursor = -1;
     const cache = {};
+
+    function getSilenceLimitSec() {
+      return Math.max(0, Number(document.getElementById('silenceSel').value) || 0);
+    }
+    function onSilenceChange() {
+      localStorage.setItem('manarah_vt_silence_sec', String(getSilenceLimitSec()));
+      touchVoiceActivity();
+      updateSilenceCountdownUI();
+    }
+    function touchVoiceActivity() {
+      lastVoiceActivityMs = Date.now();
+    }
+    function stopSilenceWatcher() {
+      if (silenceTickId) { clearInterval(silenceTickId); silenceTickId = null; }
+      const b = document.getElementById('bSilence');
+      if (b) b.style.display = 'none';
+    }
+    function updateSilenceCountdownUI() {
+      const b = document.getElementById('bSilence');
+      if (!b) return;
+      const limit = getSilenceLimitSec();
+      if (!isListening || cursor >= targetWords.length) { b.style.display = 'none'; return; }
+      b.style.display = 'inline-block';
+      if (limit === 0) {
+        b.textContent = '🧘 وضع الصبر الكامل (بدون تلقين تلقائي)';
+        return;
+      }
+      if (Date.now() < speakingPromptLockUntil) {
+        b.textContent = '🔊 جاري التلقين...';
+        return;
+      }
+      const elapsed = Math.floor((Date.now() - lastVoiceActivityMs) / 1000);
+      const left = Math.max(0, limit - elapsed);
+      b.textContent = left > 0 ? `⏳ منتظر تذكّرك • تلقين بعد ${left}ث` : '💡 جاري التلقين...';
+    }
+    function startSilenceWatcher() {
+      stopSilenceWatcher();
+      touchVoiceActivity();
+      updateSilenceCountdownUI();
+      silenceTickId = setInterval(() => {
+        if (!isListening || cursor >= targetWords.length) { stopSilenceWatcher(); return; }
+        const limit = getSilenceLimitSec();
+        updateSilenceCountdownUI();
+        if (limit <= 0) return;
+        if (Date.now() < speakingPromptLockUntil) { touchVoiceActivity(); return; }
+        const elapsedSec = (Date.now() - lastVoiceActivityMs) / 1000;
+        if (elapsedSec >= limit) {
+          touchVoiceActivity();
+          if (lastAutoHintedCursor === cursor) {
+            // User already received hint for this word and stayed silent again -> gently reveal next word too!
+            if (cursor + 1 < targetWords.length && targetWords[cursor + 1].status === 'pending') {
+              targetWords[cursor + 1].status = 'hint';
+              renderWords();
+              if (document.getElementById('promptChk').checked) {
+                speakAr(targetWords[cursor].display + ' ' + targetWords[cursor + 1].display);
+              }
+            } else {
+              giveHint(true);
+            }
+          } else {
+            lastAutoHintedCursor = cursor;
+            giveHint(true);
+          }
+        }
+      }, 500);
+    }
 
     function speakAr(text) {
       if (!('speechSynthesis' in window) || !text) return;
       try {
+        speakingPromptLockUntil = Date.now() + 2600;
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(String(text));
-        u.lang = 'ar-SA'; u.rate = 0.94;
+        u.lang = 'ar-SA'; u.rate = 0.9;
+        u.onend = () => { speakingPromptLockUntil = Date.now() + 450; touchVoiceActivity(); };
+        u.onerror = () => { speakingPromptLockUntil = 0; };
         window.speechSynthesis.speak(u);
-      } catch (e) {}
+      } catch (e) { speakingPromptLockUntil = 0; }
     }
 
     function normQ(raw) {
@@ -270,13 +361,22 @@
       return wordMatch(sp, obj.norm) || (obj.alt && wordMatch(sp, obj.alt));
     }
 
+    function setFullSurah() {
+      const sNum = Number(sel.value) || 1;
+      const maxA = COUNTS[sNum - 1] || 7;
+      document.getElementById('fromInp').value = '1';
+      document.getElementById('toInp').value = String(maxA);
+      loadTarget();
+    }
+
     function onSurahChange() {
       const sNum = Number(sel.value) || 1;
       const maxA = COUNTS[sNum - 1] || 7;
       document.getElementById('fromInp').max = String(maxA);
       document.getElementById('toInp').max = String(maxA);
       document.getElementById('fromInp').value = '1';
-      document.getElementById('toInp').value = String(Math.min(maxA, 7));
+      // Load FULL SURAH by default!
+      document.getElementById('toInp').value = String(maxA);
       loadTarget();
     }
 
@@ -285,8 +385,8 @@
       const sNum = Number(sel.value) || 1;
       const maxA = COUNTS[sNum - 1] || 7;
       const from = Math.max(1, Math.min(maxA, Number(document.getElementById('fromInp').value) || 1));
-      const to = Math.max(from, Math.min(maxA, Number(document.getElementById('toInp').value) || from));
-      document.getElementById('wordsBox').innerHTML = '⏳ جاري تحميل الآيات...';
+      const to = Math.max(from, Math.min(maxA, Number(document.getElementById('toInp').value) || maxA));
+      document.getElementById('wordsBox').innerHTML = `⏳ جاري تحميل سورة ${SURAHS[sNum - 1]} (${from}–${to})...`;
       try {
         if (!cache[sNum]) {
           const [rU, rS] = await Promise.all([
@@ -317,7 +417,7 @@
 
     function resetSession() {
       stopMic();
-      cursor = 0; mistakes = [];
+      cursor = 0; mistakes = []; lastAutoHintedCursor = -1;
       targetWords.forEach(w => { w.status = 'pending'; w.wrongTxt = ''; });
       document.getElementById('doneBox').style.display = 'none';
       document.getElementById('heardLine').style.display = 'none';
@@ -388,6 +488,9 @@
 
     function feedSpoken(raw, isFinal) {
       if (!targetWords.length || cursor >= targetWords.length) return;
+      if (Date.now() < speakingPromptLockUntil) return; // Ignore phone's own TTS echo!
+      touchVoiceActivity();
+
       const toks = String(raw || '').trim().split(/\s+/).filter(Boolean);
       const autoP = document.getElementById('promptChk').checked;
       let changed = false;
@@ -398,13 +501,13 @@
         if (!sp) continue;
 
         if (matchObj(sp, targetWords[cursor])) {
-          targetWords[cursor].status = 'correct'; cursor++; changed = true; continue;
+          targetWords[cursor].status = 'correct'; cursor++; lastAutoHintedCursor = -1; changed = true; continue;
         }
         if (cursor + 1 < targetWords.length && wordMatch(sp, targetWords[cursor].norm + targetWords[cursor + 1].norm)) {
-          targetWords[cursor].status = 'correct'; targetWords[cursor + 1].status = 'correct'; cursor += 2; changed = true; continue;
+          targetWords[cursor].status = 'correct'; targetWords[cursor + 1].status = 'correct'; cursor += 2; lastAutoHintedCursor = -1; changed = true; continue;
         }
         if (ti + 1 < toks.length && matchObj(sp + normQ(toks[ti + 1]), targetWords[cursor])) {
-          targetWords[cursor].status = 'correct'; cursor++; ti++; changed = true; continue;
+          targetWords[cursor].status = 'correct'; cursor++; ti++; lastAutoHintedCursor = -1; changed = true; continue;
         }
         if ((cursor >= 1 && matchObj(sp, targetWords[cursor - 1])) || (cursor >= 2 && matchObj(sp, targetWords[cursor - 2]))) continue;
 
@@ -423,11 +526,12 @@
             mistakes.unshift({ type: 'missed', expected: mw.display, ayahNum: mw.ayahNum });
           }
           targetWords[cursor + ahead].status = 'correct';
-          cursor += ahead + 1; changed = true;
+          cursor += ahead + 1; lastAutoHintedCursor = -1; changed = true;
           if (navigator.vibrate) navigator.vibrate(40);
           continue;
         }
-        if (isFinal && sp.length >= 2) {
+        // Only mark wrong on real clear words (length >= 3) on final transcript — patient with hesitation!
+        if (isFinal && sp.length >= 3) {
           const cw = targetWords[cursor];
           if (cw.status !== 'wrong' || cw.wrongTxt !== rawTok) {
             cw.status = 'wrong'; cw.wrongTxt = rawTok;
@@ -444,9 +548,13 @@
       }
     }
 
-    function giveHint() {
-      if (cursor < targetWords.length) {
-        targetWords[cursor].status = 'hint'; renderWords(); speakAr(targetWords[cursor].display);
+    function giveHint(isAuto) {
+      if (cursor >= targetWords.length) return;
+      targetWords[cursor].status = 'hint';
+      renderWords();
+      touchVoiceActivity();
+      if (!isAuto || document.getElementById('promptChk').checked) {
+        speakAr(targetWords[cursor].display);
       }
     }
     function skipWord() {
@@ -455,12 +563,14 @@
       if (cw.status === 'pending' || cw.status === 'hint') {
         cw.status = 'missed'; mistakes.unshift({ type: 'missed', expected: cw.display, ayahNum: cw.ayahNum });
       }
-      cursor++; renderWords(); renderStats();
+      cursor++; lastAutoHintedCursor = -1; touchVoiceActivity();
+      renderWords(); renderStats();
       if (cursor >= targetWords.length) finishSession();
     }
 
     function stopMic() {
       isListening = false;
+      stopSilenceWatcher();
       if (recog) { try { recog.onend = null; recog.stop(); } catch (e) {} recog = null; }
       const b = document.getElementById('micBtn');
       b.classList.remove('btn-live'); b.textContent = '🎤 ابدأ التسميع بصوتك';
@@ -481,7 +591,11 @@
         return;
       }
 
+      isListening = true;
+      startSilenceWatcher();
+
       const startLoop = () => {
+        if (!isListening) return;
         try {
           let processedFinalIdx = -1;
           let lastInterim = '';
@@ -492,12 +606,14 @@
           recog.maxAlternatives = 3;
 
           recog.onstart = () => {
-            isListening = true;
             const b = document.getElementById('micBtn');
-            b.classList.add('btn-live'); b.textContent = '⏹️ إيقاف (أستمع لتلاوتك الآن)';
-            document.getElementById('micStatus').textContent = '🔴 الميكروفون يعمل الآن... اقرأ بوضوح وسيتم التصحيح لحظياً.';
+            b.classList.add('btn-live'); b.textContent = '⏹️ إيقاف (أستمع بصبر الآن)';
+            document.getElementById('micStatus').textContent = '🔴 أستمع لتلاوتك بصبر... خذ وقتك في التذكّر بين الآيات.';
           };
+          recog.onspeechstart = () => { touchVoiceActivity(); };
           recog.onresult = ev => {
+            if (Date.now() < speakingPromptLockUntil) return;
+            touchVoiceActivity();
             let fin = '', intr = '';
             for (let i = ev.resultIndex; i < ev.results.length; i++) {
               const r = ev.results[i];
@@ -524,17 +640,25 @@
             else if (intr.trim() && intr.trim() !== lastInterim) { lastInterim = intr.trim(); feedSpoken(intr.trim(), false); }
           };
           recog.onerror = ev => {
-            if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) {
+            const err = ev && ev.error;
+            if (err === 'not-allowed' || err === 'service-not-allowed') {
               stopMic();
               document.getElementById('micStatus').textContent = '⚠️ اضغط «السماح» للميكروفون عند ظهور نافذة Chrome ثم أعد المحاولة.';
             }
+            // Note: ignore 'no-speech' errors so Chrome stays patient while user thinks!
           };
           recog.onend = () => {
-            if (isListening && cursor < targetWords.length) setTimeout(() => { if (isListening) startLoop(); }, 200);
-            else stopMic();
+            // Silently restart recognition so silence while thinking NEVER shuts off the session!
+            if (isListening && cursor < targetWords.length) {
+              setTimeout(() => { if (isListening) startLoop(); }, 220);
+            } else {
+              stopMic();
+            }
           };
           recog.start();
-        } catch (e) { stopMic(); }
+        } catch (e) {
+          if (isListening) setTimeout(() => { if (isListening) startLoop(); }, 600);
+        }
       };
       startLoop();
     }

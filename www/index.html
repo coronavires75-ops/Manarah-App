@@ -2591,6 +2591,19 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
               <input type="number" id="vtToInp" class="tool-input" style="padding:6px 8px;" min="1" value="7" onchange="loadVtTargetAyahs()" />
             </div>
             <div>
+              <label class="meta" style="font-size:0.75rem;font-weight:700;">⏳ التلقين بعد السكوت:</label>
+              <select id="vtSilenceSel" class="tool-input" style="padding:6px 8px;" onchange="onVtSilenceChange()">
+                <option value="0">بدون (اصبر للأبد)</option>
+                <option value="4">بعد 4 ثوانٍ</option>
+                <option value="6">بعد 6 ثوانٍ</option>
+                <option value="8" selected>بعد 8 ثوانٍ (مريح)</option>
+                <option value="12">بعد 12 ثانية</option>
+                <option value="15">بعد 15 ثانية</option>
+                <option value="20">بعد 20 ثانية</option>
+                <option value="30">بعد 30 ثانية</option>
+              </select>
+            </div>
+            <div>
               <label class="meta" style="font-size:0.75rem;font-weight:700;">🗣️ لغة التعرّف:</label>
               <select id="vtLangSel" class="tool-input" style="padding:6px 8px;">
                 <option value="ar-SA" selected>العربية الفصحى (موصى به)</option>
@@ -2598,7 +2611,8 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
               </select>
             </div>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:0.8rem;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:0.8rem;">
+            <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:0.76rem;" onclick="setVtFullSurah()">📖 السورة كاملة</button>
             <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
               <input type="checkbox" id="vtHideWordsChk" checked onchange="renderVtWordsCanvas()" /> 🙈 إخفاء الآيات (تظهر تلقائياً عند القراءة الصح)
             </label>
@@ -2615,6 +2629,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
             <span class="badge" id="vtCorrectBadge" style="background:rgba(16,185,129,0.16);color:#059669;">✅ صحيح: 0</span>
             <span class="badge" id="vtMistakeBadge" style="background:rgba(220,38,38,0.15);color:#DC2626;">❌ أخطاء/نسيان: 0</span>
             <span class="badge" id="vtAccBadge">🎯 الدقة: 100%</span>
+            <span class="badge" id="vtSilenceBadge" style="display:none;background:rgba(37,99,235,0.14);color:#2563EB;">⏳ منتظر تذكّرك...</span>
           </div>
           <div class="card-actions" style="justify-content:center;gap:6px;">
             <button type="button" class="btn btn-gold" id="vtMicBtn" onclick="toggleVtMic()" style="min-width:170px;">🎤 ابدأ التسميع بصوتك</button>
@@ -2627,7 +2642,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
         </div>
 
         <!-- Live Word-by-Word Interactive Mushaf Checking Canvas -->
-        <div id="vtWordsBox" class="mushaf-frame quran-text" style="min-height:110px;max-height:260px;overflow-y:auto;font-size:1.55rem;line-height:2.45;text-align:justify;margin-bottom:10px;"></div>
+        <div id="vtWordsBox" class="mushaf-frame quran-text" style="min-height:130px;max-height:330px;overflow-y:auto;font-size:1.58rem;line-height:2.5;text-align:justify;margin-bottom:10px;"></div>
 
         <!-- Live Mistakes & Corrections Log -->
         <div id="vtMistakesLogBox" style="display:none;margin-bottom:10px;"></div>
@@ -2655,7 +2670,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="layoutStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layoutStudioModal')">
     <div class="modal" style="max-width:590px;">
       <div class="modal-header">
-        <h3>⊞ طرق وأنظمة عرض القوائم (v9.1.8)</h3>
+        <h3>⊞ طرق وأنظمة عرض القوائم (v9.1.9)</h3>
         <button class="icon-btn" onclick="closeModal('layoutStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -2770,7 +2785,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والخلفيات (v9.1.8)</h3>
+        <h3>🎨 استوديو المظهر والخلفيات (v9.1.9)</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">
