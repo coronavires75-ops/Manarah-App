@@ -4284,7 +4284,26 @@ window.runEmbedSiteSearch = function() {
   tab.append(box);
 })();
 
-/* =================== MANARAH ULTIMATE THEME & CUSTOMIZER STUDIO ENGINE (26 THEMES + FULL LAYOUT) =================== */
+/* =================== MANARAH ULTIMATE THEME, SHAPES & WORLD WALLPAPER STUDIO ENGINE =================== */
+const MANARAH_WORLD_WALLPAPERS = [
+  { id: 'kaaba', cat: 'holy', name: 'الكعبة المشرفة — مكة', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Kaaba_Masjid_Haraam_Makkah.jpg/960px-Kaaba_Masjid_Haraam_Makkah.jpg', fallback: 'linear-gradient(135deg,#1A1610,#3B2F1D)' },
+  { id: 'madinah', cat: 'holy', name: 'المسجد النبوي — المدينة', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Al-Masjid_AL-Nabawi_Door800x600x300.jpg/960px-Al-Masjid_AL-Nabawi_Door800x600x300.jpg', fallback: 'linear-gradient(135deg,#0B361C,#1D703E)' },
+  { id: 'aqsa', cat: 'holy', name: 'قبة الصخرة — القدس', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Jerusalem-2013%282%29-Temple_Mount-Dome_of_the_Rock_%28SE_exposure%29.jpg/960px-Jerusalem-2013%282%29-Temple_Mount-Dome_of_the_Rock_%28SE_exposure%29.jpg', fallback: 'linear-gradient(135deg,#132640,#2B5285)' },
+  { id: 'zayed', cat: 'holy', name: 'جامع الشيخ زايد', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Sheikh_Zayed_Mosque_view.jpg/960px-Sheikh_Zayed_Mosque_view.jpg', fallback: 'linear-gradient(135deg,#1E3A8A,#38BDF8)' },
+  { id: 'ayasofya', cat: 'holy', name: 'مسجد آيا صوفيا — إسطنبول', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Hagia_Sophia_Mars_2013.jpg/960px-Hagia_Sophia_Mars_2013.jpg', fallback: 'linear-gradient(135deg,#5B3E22,#9E6240)' },
+  { id: 'alhambra', cat: 'holy', name: 'قصر الحمراء — الأندلس', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg/960px-Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg', fallback: 'linear-gradient(135deg,#4C1A09,#A33B17)' },
+  { id: 'azhar', cat: 'holy', name: 'الجامع الأزهر — القاهرة', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Al-Azhar_Mosque%2C_Cairo.jpg/960px-Al-Azhar_Mosque%2C_Cairo.jpg', fallback: 'linear-gradient(135deg,#3D2814,#7B5530)' },
+  { id: 'tajmahal', cat: 'holy', name: 'تاج محل — الهند', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Taj_Mahal_%28Edited%29.jpeg/960px-Taj_Mahal_%28Edited%29.jpeg', fallback: 'linear-gradient(135deg,#0F4C5C,#186E85)' },
+  { id: 'milkyway', cat: 'nature', name: 'مجرة درب التبانة والنجوم', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/The_Milky_Way_over_the_Pinnacles%2C_Western_Australia.jpg/960px-The_Milky_Way_over_the_Pinnacles%2C_Western_Australia.jpg', fallback: 'linear-gradient(135deg,#050B18,#193A57)' },
+  { id: 'aurora', cat: 'nature', name: 'الشفق القطبي — النرويج', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Polarlicht_2.jpg/960px-Polarlicht_2.jpg', fallback: 'linear-gradient(135deg,#061C15,#174E3D)' },
+  { id: 'alps', cat: 'nature', name: 'جبال الألب السويسرية', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Everest_North_Face_toward_Base_Camp_Tibet_Luca_Galuzzi_2006.jpg/960px-Everest_North_Face_toward_Base_Camp_Tibet_Luca_Galuzzi_2006.jpg', fallback: 'linear-gradient(135deg,#0F172A,#2563EB)' },
+  { id: 'wadirum', cat: 'nature', name: 'صحراء وادي رم — الأردن', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c0/Wadi_Rum_desert.jpg/960px-Wadi_Rum_desert.jpg', fallback: 'linear-gradient(135deg,#4F2C19,#9E6240)' },
+  { id: 'waterfall', cat: 'nature', name: 'شلالات الطبيعة الخضراء', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Plitvice_Lakes_National_Park_%282%29.jpg/960px-Plitvice_Lakes_National_Park_%282%29.jpg', fallback: 'linear-gradient(135deg,#082E23,#196B52)' },
+  { id: 'ocean_sunset', cat: 'nature', name: 'غروب المحيط الهادئ', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Sunset_2007-1.jpg/960px-Sunset_2007-1.jpg', fallback: 'linear-gradient(135deg,#5C2607,#D97706)' },
+  { id: 'mist_forest', cat: 'nature', name: 'غابة الضباب الصباحي', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/A_misty_morning_in_the_forest.jpg/960px-A_misty_morning_in_the_forest.jpg', fallback: 'linear-gradient(135deg,#043D2D,#059669)' },
+  { id: 'golden_dunes', cat: 'nature', name: 'الكثبان الذهبية', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Rub_al_Khali_002.JPG/960px-Rub_al_Khali_002.JPG', fallback: 'linear-gradient(135deg,#6E2E09,#D97706)' }
+];
+
 const MANARAH_THEME_PRESETS = [
   { id: 'royal', cat: 'islamic', name: 'منارة الملكي', tag: 'إسلامي • كحلي وذهبي', dark: false, primary: '#0E3454', primaryLight: '#164873', gold: '#C89B3C', bg: '#FAF8F4', card: '#FFFFFF', text: '#1B2632', muted: '#5C6B7A', border: '#E6E0D4', heroBg: 'linear-gradient(135deg, #092136 0%, #0E3454 55%, #154975 100%)', prayerBg: 'linear-gradient(135deg, #0A253D 0%, #113D63 60%, #175280 100%)' },
   { id: 'emerald', cat: 'islamic', name: 'الحرم الزمردي', tag: 'إسلامي • أخضر وذهبي', dark: false, primary: '#0F4C3A', primaryLight: '#166B52', gold: '#C99B3B', bg: '#F4F8F5', card: '#FFFFFF', text: '#162822', muted: '#546E65', border: '#D7E5DC', heroBg: 'linear-gradient(135deg, #082E23 0%, #0F4C3A 55%, #196B52 100%)', prayerBg: 'linear-gradient(135deg, #0A3529 0%, #135A45 60%, #1B755A 100%)' },
@@ -4340,6 +4359,45 @@ const MANARAH_QUICK_ACCENTS = [
 ];
 
 let activeThemeCatFilter = 'all';
+let activeWpCatFilter = 'all';
+let cachedUserWallpaperDataUrl = '';
+
+function openWpDb() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no_idb'));
+    const req = indexedDB.open('manarah_wallpapers_db', 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains('wp')) req.result.createObjectStore('wp');
+    };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+
+async function saveUserWallpaperIdb(dataUrl) {
+  cachedUserWallpaperDataUrl = dataUrl || '';
+  try {
+    const db = await openWpDb();
+    await new Promise(res => {
+      const tx = db.transaction('wp', 'readwrite');
+      if (dataUrl) tx.objectStore('wp').put(dataUrl, 'user_wp');
+      else tx.objectStore('wp').delete('user_wp');
+      tx.oncomplete = () => res();
+      tx.onerror = () => res();
+    });
+  } catch (e) {}
+}
+
+async function loadUserWallpaperIdb() {
+  try {
+    const db = await openWpDb();
+    return await new Promise(res => {
+      const r = db.transaction('wp', 'readonly').objectStore('wp').get('user_wp');
+      r.onsuccess = () => res(r.result || '');
+      r.onerror = () => res('');
+    });
+  } catch (e) { return ''; }
+}
 
 function hexToRgba(hex, alpha) {
   const c = String(hex || '#C89B3C').replace('#', '');
@@ -4367,8 +4425,9 @@ function getManarahDesign() {
   const def = {
     preset: localStorage.getItem('manarah_theme') === 'dark' ? 'night_navy' : 'royal',
     customPrimary: '', customGold: '', customBg: '', customCard: '',
-    font: 'Cairo', scale: 1, radius: 16, cardStyle: 'soft',
-    patternStyle: 'dots', navStyle: 'classic', compact: false
+    font: 'Cairo', scale: 1, cornerShape: 'balanced', cardStyle: 'soft',
+    heroShape: 'classic', patternStyle: 'dots', navStyle: 'classic', compact: false,
+    wpType: 'none', wpUrl: '', wpDim: 0.45, wpBlur: 0, cardAlpha: 0.92
   };
   try {
     const saved = JSON.parse(localStorage.getItem('manarah_custom_design') || 'null');
@@ -4390,12 +4449,28 @@ window.applyManarahDesign = function(cfg) {
   const bg = d.customBg || p.bg;
   const bgIsDark = d.customBg ? isHexDark(d.customBg) : p.dark;
 
-  const card = d.customCard || (d.customBg ? (bgIsDark ? shadeHex(bg, 6) : '#FFFFFF') : p.card);
+  const baseCardHex = d.customCard || (d.customBg ? (bgIsDark ? shadeHex(bg, 6) : '#FFFFFF') : p.card);
   const text = d.customBg ? (bgIsDark ? '#EEF2F6' : '#1B2632') : p.text;
   const muted = d.customBg ? (bgIsDark ? '#9EB0C4' : '#5C6B7A') : p.muted;
   const border = d.customBg ? (bgIsDark ? shadeHex(bg, 14) : shadeHex(bg, -10)) : p.border;
   const heroBg = d.customPrimary ? `linear-gradient(135deg, ${shadeHex(primary, -10)} 0%, ${primary} 55%, ${primaryLight} 100%)` : p.heroBg;
   const prayerBg = d.customPrimary ? `linear-gradient(135deg, ${shadeHex(primary, -7)} 0%, ${primary} 60%, ${shadeHex(primary, 16)} 100%)` : p.prayerBg;
+
+  const wpLayer = document.getElementById('manarahWallpaperLayer');
+  let activeWpSrc = '';
+  if (d.wpType === 'user' && cachedUserWallpaperDataUrl) {
+    activeWpSrc = cachedUserWallpaperDataUrl;
+  } else if ((d.wpType === 'world' || d.wpType === 'url') && d.wpUrl) {
+    activeWpSrc = d.wpUrl;
+  }
+  const hasWp = !!activeWpSrc;
+  document.body.classList.toggle('has-wallpaper', hasWp);
+  if (wpLayer) {
+    wpLayer.style.backgroundImage = hasWp ? `url("${activeWpSrc.replace(/"/g, '%22')}")` : 'none';
+  }
+
+  const cardAlpha = hasWp ? (d.cardAlpha !== undefined ? Number(d.cardAlpha) : 0.92) : 1;
+  const cardCss = (cardAlpha < 1 && baseCardHex.startsWith('#')) ? hexToRgba(baseCardHex, cardAlpha) : baseCardHex;
 
   const root = document.documentElement;
   root.style.setProperty('--primary', primary);
@@ -4403,25 +4478,61 @@ window.applyManarahDesign = function(cfg) {
   root.style.setProperty('--gold', gold);
   root.style.setProperty('--gold-soft', hexToRgba(gold, bgIsDark ? 0.18 : 0.14));
   root.style.setProperty('--bg', bg);
-  root.style.setProperty('--card', card);
+  root.style.setProperty('--card', cardCss);
   root.style.setProperty('--text', text);
   root.style.setProperty('--muted', muted);
   root.style.setProperty('--border', border);
   root.style.setProperty('--hero-bg', heroBg);
   root.style.setProperty('--prayer-bg', prayerBg);
+  root.style.setProperty('--wp-dim', String(d.wpDim !== undefined ? d.wpDim : 0.45));
+  root.style.setProperty('--wp-blur', (d.wpBlur || 0) + 'px');
 
   const fontObj = MANARAH_FONT_OPTIONS.find(f => f.id === d.font) || MANARAH_FONT_OPTIONS[0];
   root.style.setProperty('--app-font', fontObj.css);
   root.style.setProperty('--ui-scale', String(d.scale || 1));
-  root.style.setProperty('--radius', (d.radius !== undefined ? d.radius : 16) + 'px');
 
-  const pat = d.patternStyle || (d.pattern === false ? 'none' : 'dots');
+  const cs = d.cornerShape || 'balanced';
+  if (cs === 'sharp') {
+    root.style.setProperty('--radius', '0px');
+    root.style.setProperty('--card-radius-css', '0px');
+    root.style.setProperty('--btn-radius-css', '0px');
+  } else if (cs === 'soft') {
+    root.style.setProperty('--radius', '8px');
+    root.style.setProperty('--card-radius-css', '8px');
+    root.style.setProperty('--btn-radius-css', '6px');
+  } else if (cs === 'round') {
+    root.style.setProperty('--radius', '26px');
+    root.style.setProperty('--card-radius-css', '26px');
+    root.style.setProperty('--btn-radius-css', '20px');
+  } else if (cs === 'leaf') {
+    root.style.setProperty('--radius', '18px');
+    root.style.setProperty('--card-radius-css', '28px 6px 28px 6px');
+    root.style.setProperty('--btn-radius-css', '16px 4px 16px 4px');
+  } else if (cs === 'arch') {
+    root.style.setProperty('--radius', '18px');
+    root.style.setProperty('--card-radius-css', '26px 26px 8px 8px');
+    root.style.setProperty('--btn-radius-css', '16px 16px 6px 6px');
+  } else {
+    root.style.setProperty('--radius', '16px');
+    root.style.setProperty('--card-radius-css', '16px');
+    root.style.setProperty('--btn-radius-css', '12px');
+  }
+
+  const pat = d.patternStyle || 'dots';
   if (pat === 'none') {
     root.style.setProperty('--hero-pattern-op', '0');
   } else if (pat === 'stars') {
-    root.style.setProperty('--hero-pattern-op', '0.11');
+    root.style.setProperty('--hero-pattern-op', '0.12');
     root.style.setProperty('--hero-pattern-img', `radial-gradient(circle at 16px 16px, ${gold} 1.8px, transparent 0), radial-gradient(circle at 32px 32px, ${gold} 1.2px, transparent 0)`);
     root.style.setProperty('--hero-pattern-size', '32px 32px');
+  } else if (pat === 'arabesque') {
+    root.style.setProperty('--hero-pattern-op', '0.10');
+    root.style.setProperty('--hero-pattern-img', `linear-gradient(135deg, ${gold} 12%, transparent 12%), linear-gradient(225deg, ${gold} 12%, transparent 12%), linear-gradient(45deg, ${gold} 12%, transparent 12%), linear-gradient(315deg, ${gold} 12%, transparent 12%)`);
+    root.style.setProperty('--hero-pattern-size', '24px 24px');
+  } else if (pat === 'grid') {
+    root.style.setProperty('--hero-pattern-op', '0.09');
+    root.style.setProperty('--hero-pattern-img', `linear-gradient(${gold} 1px, transparent 1px), linear-gradient(90deg, ${gold} 1px, transparent 1px)`);
+    root.style.setProperty('--hero-pattern-size', '22px 22px');
   } else if (pat === 'waves') {
     root.style.setProperty('--hero-pattern-op', '0.09');
     root.style.setProperty('--hero-pattern-img', `repeating-linear-gradient(45deg, ${gold} 0, ${gold} 1px, transparent 0, transparent 14px)`);
@@ -4434,10 +4545,16 @@ window.applyManarahDesign = function(cfg) {
 
   document.body.classList.toggle('dark', bgIsDark);
   root.dataset.theme = bgIsDark ? 'dark' : 'light';
-  document.body.classList.remove('style-soft', 'style-bordered', 'style-elevated', 'style-glass', 'style-flat');
-  document.body.classList.add('style-' + (d.cardStyle || 'soft'));
-  document.body.classList.remove('nav-classic', 'nav-floating', 'nav-minimal');
+
+  document.body.classList.remove('style-soft', 'style-bordered', 'style-islamic_arch', 'style-glass', 'style-elevated', 'style-neon_glow', 'style-neumorphic', 'style-flat');
+  document.body.classList.add('style-' + (d.cardStyle || (hasWp ? 'glass' : 'soft')));
+
+  document.body.classList.remove('hero-classic', 'hero-curved', 'hero-arch', 'hero-floating');
+  document.body.classList.add('hero-' + (d.heroShape || 'classic'));
+
+  document.body.classList.remove('nav-classic', 'nav-floating', 'nav-pill', 'nav-minimal');
   document.body.classList.add('nav-' + (d.navStyle || 'classic'));
+
   document.body.classList.toggle('ui-compact', !!d.compact);
 
   const tb = document.getElementById('themeBtn');
@@ -4445,6 +4562,88 @@ window.applyManarahDesign = function(cfg) {
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute('content', primary);
   localStorage.setItem('manarah_theme', bgIsDark ? 'dark' : 'light');
+};
+
+window.filterWorldWallpapers = function(cat, btn) {
+  activeWpCatFilter = cat || 'all';
+  document.querySelectorAll('#wpCatChips .chip').forEach(c => c.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderThemeStudioUI();
+};
+
+window.selectWorldWallpaper = function(wpId) {
+  const wp = MANARAH_WORLD_WALLPAPERS.find(w => w.id === wpId);
+  if (!wp) return;
+  const d = getManarahDesign();
+  d.wpType = 'world';
+  d.wpUrl = wp.url;
+  if (!d.cardStyle || d.cardStyle === 'soft') d.cardStyle = 'glass';
+  saveManarahDesign(d);
+  applyManarahDesign(d);
+  renderThemeStudioUI();
+};
+
+window.applyWallpaperFromUrl = function() {
+  const inp = document.getElementById('customWallpaperUrlInp');
+  const u = (inp && inp.value || '').trim();
+  if (!/^https?:\/\//i.test(u)) return;
+  const d = getManarahDesign();
+  d.wpType = 'url';
+  d.wpUrl = u;
+  if (!d.cardStyle || d.cardStyle === 'soft') d.cardStyle = 'glass';
+  saveManarahDesign(d);
+  applyManarahDesign(d);
+  renderThemeStudioUI();
+};
+
+window.handleUserWallpaperUpload = function(inputEl) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const img = new Image();
+    img.onload = async function() {
+      const maxDim = 1280;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      const dataUrl = cv.toDataURL('image/jpeg', 0.84);
+      await saveUserWallpaperIdb(dataUrl);
+      const d = getManarahDesign();
+      d.wpType = 'user';
+      d.wpUrl = '';
+      if (!d.cardStyle || d.cardStyle === 'soft') d.cardStyle = 'glass';
+      saveManarahDesign(d);
+      applyManarahDesign(d);
+      renderThemeStudioUI();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+window.clearManarahWallpaper = async function() {
+  const d = getManarahDesign();
+  d.wpType = 'none';
+  d.wpUrl = '';
+  saveManarahDesign(d);
+  applyManarahDesign(d);
+  renderThemeStudioUI();
+};
+
+window.updateWallpaperOpt = function(key, val) {
+  const d = getManarahDesign();
+  if (key === 'dim') d.wpDim = val;
+  if (key === 'blur') d.wpBlur = val;
+  if (key === 'cardAlpha') d.cardAlpha = val;
+  saveManarahDesign(d);
+  applyManarahDesign(d);
+  renderThemeStudioUI();
 };
 
 window.filterThemePresets = function(cat, btn) {
@@ -4457,10 +4656,41 @@ window.filterThemePresets = function(cat, btn) {
 window.renderThemeStudioUI = function() {
   const d = getManarahDesign();
   const activePreset = MANARAH_THEME_PRESETS.find(x => x.id === d.preset) || MANARAH_THEME_PRESETS[0];
+
+  const wpGrid = document.getElementById('worldWallpaperGrid');
+  if (wpGrid) {
+    const wpList = activeWpCatFilter === 'all'
+      ? MANARAH_WORLD_WALLPAPERS
+      : MANARAH_WORLD_WALLPAPERS.filter(w => w.cat === activeWpCatFilter);
+    wpGrid.innerHTML = wpList.map(w => `
+      <div class="wp-card ${d.wpType === 'world' && d.wpUrl === w.url ? 'active' : ''}"
+           style="background-image:url('${w.url}'), ${w.fallback};"
+           onclick="selectWorldWallpaper('${w.id}')">
+        <div class="wp-card-label">${w.name}</div>
+      </div>
+    `).join('');
+  }
+
+  const dimSl = document.getElementById('wpDimSlider');
+  const dimVl = document.getElementById('wpDimVal');
+  const dimPct = Math.round((d.wpDim !== undefined ? d.wpDim : 0.45) * 100);
+  if (dimSl) dimSl.value = String(dimPct);
+  if (dimVl) dimVl.textContent = dimPct + '%';
+
+  const blSl = document.getElementById('wpBlurSlider');
+  const blVl = document.getElementById('wpBlurVal');
+  if (blSl) blSl.value = String(d.wpBlur || 0);
+  if (blVl) blVl.textContent = (d.wpBlur || 0) + 'px';
+
+  const caSl = document.getElementById('wpCardOpSlider');
+  const caVl = document.getElementById('wpCardOpVal');
+  const caPct = Math.round((d.cardAlpha !== undefined ? d.cardAlpha : 0.92) * 100);
+  if (caSl) caSl.value = String(caPct);
+  if (caVl) caVl.textContent = caPct + '%';
+
   const list = activeThemeCatFilter === 'all'
     ? MANARAH_THEME_PRESETS
     : MANARAH_THEME_PRESETS.filter(p => p.cat === activeThemeCatFilter);
-
   const pGrid = document.getElementById('themePresetGrid');
   if (pGrid) {
     pGrid.innerHTML = list.map(p => `
@@ -4486,13 +4716,6 @@ window.renderThemeStudioUI = function() {
     ).join('');
   }
 
-  const fChips = document.getElementById('fontFamilyChips');
-  if (fChips) {
-    fChips.innerHTML = MANARAH_FONT_OPTIONS.map(f =>
-      `<button type="button" class="chip ${d.font === f.id ? 'active' : ''}" style="font-family:${f.css};" onclick="updateCustomDesignField('font','${f.id}')">${f.label}</button>`
-    ).join('');
-  }
-
   const cp = document.getElementById('custPrimaryColor');
   const cg = document.getElementById('custGoldColor');
   const cb = document.getElementById('custBgColor');
@@ -4502,15 +4725,21 @@ window.renderThemeStudioUI = function() {
   if (cb) cb.value = d.customBg || activePreset.bg;
   if (cc) cc.value = d.customCard || activePreset.card;
 
+  const fChips = document.getElementById('fontFamilyChips');
+  if (fChips) {
+    fChips.innerHTML = MANARAH_FONT_OPTIONS.map(f =>
+      `<button type="button" class="chip ${d.font === f.id ? 'active' : ''}" style="font-family:${f.css};" onclick="updateCustomDesignField('font','${f.id}')">${f.label}</button>`
+    ).join('');
+  }
   const sl = document.getElementById('uiScaleSlider');
   const sv = document.getElementById('uiScaleVal');
   const pct = Math.round((d.scale || 1) * 100);
   if (sl) sl.value = String(pct);
   if (sv) sv.textContent = pct + '%';
 
-  const curRad = d.radius !== undefined ? Number(d.radius) : 16;
-  document.querySelectorAll('#radiusStyleChips .chip').forEach(c => c.classList.toggle('active', Number(c.dataset.rad) === curRad));
+  document.querySelectorAll('#radiusStyleChips .chip').forEach(c => c.classList.toggle('active', c.dataset.rad === (d.cornerShape || 'balanced')));
   document.querySelectorAll('#cardStyleChips .chip').forEach(c => c.classList.toggle('active', c.dataset.cs === (d.cardStyle || 'soft')));
+  document.querySelectorAll('#heroShapeChips .chip').forEach(c => c.classList.toggle('active', c.dataset.hshape === (d.heroShape || 'classic')));
   document.querySelectorAll('#patternStyleChips .chip').forEach(c => c.classList.toggle('active', c.dataset.pat === (d.patternStyle || 'dots')));
   document.querySelectorAll('#navStyleChips .chip').forEach(c => c.classList.toggle('active', c.dataset.nav === (d.navStyle || 'classic')));
   const cChk = document.getElementById('custCompactChk');
@@ -4560,27 +4789,35 @@ window.updateCustomDesignField = function(key, val) {
 window.randomizeManarahDesign = function() {
   const rp = MANARAH_THEME_PRESETS[Math.floor(Math.random() * MANARAH_THEME_PRESETS.length)];
   const rf = MANARAH_FONT_OPTIONS[Math.floor(Math.random() * MANARAH_FONT_OPTIONS.length)];
-  const rads = [0, 8, 16, 26];
-  const cards = ['soft', 'bordered', 'elevated', 'glass', 'flat'];
-  const pats = ['dots', 'stars', 'waves', 'none'];
-  const navs = ['classic', 'floating'];
+  const corners = ['sharp', 'soft', 'balanced', 'round', 'leaf', 'arch'];
+  const cards = ['soft', 'bordered', 'islamic_arch', 'glass', 'elevated', 'neon_glow', 'neumorphic', 'flat'];
+  const heroes = ['classic', 'curved', 'arch', 'floating'];
+  const pats = ['dots', 'stars', 'arabesque', 'grid', 'waves', 'none'];
+  const navs = ['classic', 'floating', 'pill'];
+  const useWp = Math.random() > 0.45;
+  const rw = MANARAH_WORLD_WALLPAPERS[Math.floor(Math.random() * MANARAH_WORLD_WALLPAPERS.length)];
   const d = {
     preset: rp.id, customPrimary: '', customGold: '', customBg: '', customCard: '',
     font: rf.id, scale: 1,
-    radius: rads[Math.floor(Math.random() * rads.length)],
-    cardStyle: cards[Math.floor(Math.random() * cards.length)],
+    cornerShape: corners[Math.floor(Math.random() * corners.length)],
+    cardStyle: useWp ? 'glass' : cards[Math.floor(Math.random() * cards.length)],
+    heroShape: heroes[Math.floor(Math.random() * heroes.length)],
     patternStyle: pats[Math.floor(Math.random() * pats.length)],
     navStyle: navs[Math.floor(Math.random() * navs.length)],
-    compact: false
+    compact: false,
+    wpType: useWp ? 'world' : 'none',
+    wpUrl: useWp ? rw.url : '',
+    wpDim: 0.45, wpBlur: 0, cardAlpha: 0.90
   };
   saveManarahDesign(d);
   applyManarahDesign(d);
   renderThemeStudioUI();
 };
 
-window.resetManarahDesign = function() {
+window.resetManarahDesign = async function() {
   localStorage.removeItem('manarah_custom_design');
   localStorage.setItem('manarah_theme', 'light');
+  await saveUserWallpaperIdb('');
   const def = getManarahDesign();
   def.preset = 'royal';
   saveManarahDesign(def);
@@ -4597,3 +4834,10 @@ window.toggleTheme = function() {
 };
 
 applyManarahDesign();
+loadUserWallpaperIdb().then(dataUrl => {
+  if (dataUrl) {
+    cachedUserWallpaperDataUrl = dataUrl;
+    const d = getManarahDesign();
+    if (d.wpType === 'user') applyManarahDesign(d);
+  }
+});
