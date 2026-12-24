@@ -1,9 +1,10 @@
 /* =================== MANARAH PWA OFFLINE SERVICE WORKER (iOS / Windows / macOS / Linux) =================== */
-const CACHE_NAME = 'manarah-pwa-v9.3.4';
+const CACHE_NAME = 'manarah-pwa-v9.3.5';
 const CORE_ASSETS = [
   './',
   './index.html',
   './tasmee.html',
+  './download.html',
   './manifest.json',
   './icon.png',
   './icon-192.png',

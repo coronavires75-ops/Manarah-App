@@ -60,17 +60,25 @@ jobs:
           name: manarah-apk
           path: Manarah-App.apk
 
-      - name: Publish Direct Public Release (No GitHub Login Needed)
+      - name: Publish Direct Public Release (Race-Free)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VER=$(node -p "'v' + require('./package.json').version")
-          if gh release view "$VER" >/dev/null 2>&1; then
-            gh release upload "$VER" Manarah-App.apk --clobber
-            gh release edit "$VER" --latest
-          else
-            gh release create "$VER" Manarah-App.apk \
-              --title "تطبيق منارة $VER (APK مباشر)" \
-              --notes "النسخة الرسمية المباشرة من تطبيق منارة — الموسوعة الإسلامية الشاملة. اضغط على Manarah-App.apk بالأسفل للتحميل والتثبيت مباشرة على أندرويد." \
-              --latest
-          fi
+          VER=$(node -p "'v' + require('./package.json').version" | tr -d '\r')
+          for attempt in 1 2 3 4; do
+            if gh release view "$VER" >/dev/null 2>&1; then
+              if gh release upload "$VER" Manarah-App.apk --clobber && gh release edit "$VER" --latest; then
+                exit 0
+              fi
+            else
+              if gh release create "$VER" Manarah-App.apk \
+                --title "تطبيق منارة $VER (أندرويد + ويندوز)" \
+                --notes "النسخة الرسمية المباشرة من تطبيق منارة للأندرويد والكمبيوتر. صفحة التحميل الرسمية المباشرة بدون كود مصدري: https://manarah-quran.vercel.app/download" \
+                --latest; then
+                exit 0
+              fi
+            fi
+            echo "Attempt $attempt failed, retrying in 8s..."
+            sleep 8
+          done
+          exit 1

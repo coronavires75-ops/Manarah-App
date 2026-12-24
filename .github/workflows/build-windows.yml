@@ -24,22 +24,35 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Sync Bundled OTA Metadata
-        run: python scripts/build_ota.py
+      - name: Sync Bundled OTA Metadata (Keep EXE Lean)
+        shell: pwsh
+        run: |
+          python scripts/build_ota.py
+          Remove-Item -Force -ErrorAction SilentlyContinue www/ota-payload.json, www/ota-manifest.json
 
       - name: Install PyWebView & PyInstaller
+        shell: pwsh
         run: |
           python -m pip install --upgrade pip
           pip install pywebview pyinstaller
 
       - name: Build Standalone Manarah-Windows.exe
+        shell: pwsh
         run: |
-          pyinstaller --noconfirm --onefile --windowed ^
-            --name "Manarah-Windows" ^
-            --icon "desktop/icon.ico" ^
-            --add-data "www;www" ^
+          pyinstaller --noconfirm --onefile --windowed `
+            --name "Manarah-Windows" `
+            --icon "desktop/icon.ico" `
+            --collect-all webview `
+            --collect-all clr_loader `
+            --collect-all pythonnet `
+            --collect-all proxy_tools `
+            --collect-all bottle `
+            --add-data "www;www" `
             desktop/manarah_desktop.py
-        shell: cmd
+          if (-not (Test-Path "dist/Manarah-Windows.exe")) {
+            throw "Manarah-Windows.exe was not generated!"
+          }
+          Get-Item "dist/Manarah-Windows.exe" | Select-Object Name, Length
 
       - name: Upload Windows EXE Artifact
         uses: actions/upload-artifact@v4
@@ -47,17 +60,30 @@ jobs:
           name: manarah-windows-exe
           path: dist/Manarah-Windows.exe
 
-      - name: Attach Manarah-Windows.exe to Latest Public Release
+      - name: Attach Manarah-Windows.exe to Latest Public Release (Race-Free)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
+        shell: pwsh
         run: |
-          VER=$(python -c "import json; print('v' + json.load(open('package.json'))['version'])")
-          if gh release view "$VER" >/dev/null 2>&1; then
-            gh release upload "$VER" dist/Manarah-Windows.exe --clobber
-          else
-            gh release create "$VER" dist/Manarah-Windows.exe \
-              --title "تطبيق منارة $VER (أندرويد + ويندوز)" \
-              --notes "نسخة منارة الشاملة للأندرويد (APK) والكمبيوتر (Windows .exe) مع دعم كامل للآيفون عبر https://manarah-quran.vercel.app/" \
-              --latest
-          fi
+          $pkg = Get-Content -Raw -Encoding UTF8 package.json | ConvertFrom-Json
+          $VER = ("v" + $pkg.version).Trim()
+          Write-Host "Publishing Windows EXE to release tag: $VER"
+          $uploaded = $false
+          for ($attempt = 1; $attempt -le 4; $attempt++) {
+            gh release view $VER *> $null
+            if ($LASTEXITCODE -eq 0) {
+              gh release upload $VER "dist/Manarah-Windows.exe" --clobber
+              if ($LASTEXITCODE -eq 0) { $uploaded = $true; break }
+            } else {
+              gh release create $VER "dist/Manarah-Windows.exe" `
+                --title "تطبيق منارة $VER (أندرويد + ويندوز)" `
+                --notes "النسخة الرسمية المباشرة من تطبيق منارة للأندرويد والكمبيوتر. صفحة التحميل الرسمية المباشرة بدون كود مصدري: https://manarah-quran.vercel.app/download" `
+                --latest
+              if ($LASTEXITCODE -eq 0) { $uploaded = $true; break }
+            }
+            Write-Host "Attempt $attempt failed (likely concurrent release creation), retrying in 8s..."
+            Start-Sleep -Seconds 8
+          }
+          if (-not $uploaded) {
+            throw "Failed to attach Manarah-Windows.exe to release $VER after 4 attempts."
+          }

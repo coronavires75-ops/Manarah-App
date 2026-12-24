@@ -1,7 +1,7 @@
 /* =================== MANARAH V7 AUTO-OTA LIVE UPDATE ENGINE =================== */
 (function () {
   const OTA_BASE_URL = 'https://coronavires75-ops.github.io/Manarah-App/';
-  const RELEASES_URL = 'https://github.com/coronavires75-ops/Manarah-App/releases/latest';
+  const RELEASES_URL = 'https://manarah-quran.vercel.app/download';
   const IDB_NAME = 'manarah_ota_db';
   const IDB_STORE = 'bundles';
   const SCRIPT_ORDER = [

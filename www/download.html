@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>تحميل تطبيق منارة — للأندرويد والكمبيوتر والآيفون</title>
+  <meta name="theme-color" content="#0E3454" />
+  <meta name="description" content="مركز التحميل الرسمي المباشر لتطبيق منارة — الموسوعة الإسلامية الشاملة للأندرويد (APK) والكمبيوتر ويندوز (EXE) والآيفون (iOS)." />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #081A2B;
+      --card: #0F2840;
+      --card-2: #13314E;
+      --gold: #DFB14B;
+      --gold-soft: rgba(223,177,75,0.16);
+      --text: #F4F7FB;
+      --muted: #B9CCE0;
+      --border: rgba(223,177,75,0.32);
+      --green: #10B981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: radial-gradient(circle at top, #133A5E 0%, #081A2B 60%, #05111D 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 14px 40px;
+      line-height: 1.7;
+    }
+    .wrap { max-width: 780px; margin: 0 auto; }
+    .hero {
+      text-align: center;
+      background: linear-gradient(145deg, rgba(19,58,94,0.92), rgba(10,31,51,0.95));
+      border: 1.5px solid var(--border);
+      border-radius: 22px;
+      padding: 26px 18px 22px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.35);
+      margin-bottom: 16px;
+    }
+    .app-logo {
+      width: 84px; height: 84px;
+      border-radius: 22px;
+      border: 2.5px solid var(--gold);
+      box-shadow: 0 8px 24px rgba(223,177,75,0.28);
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 1.55rem; font-weight: 800; color: #fff; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-bottom: 12px; }
+    .ver-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--gold-soft);
+      border: 1px solid var(--gold);
+      color: #FDE68A;
+      font-size: 0.8rem; font-weight: 800;
+      padding: 4px 14px; border-radius: 999px;
+    }
+    .detect-box {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(16,185,129,0.12);
+      border: 1.5px solid rgba(16,185,129,0.5);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      text-align: right;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .dl-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 16px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.24);
+      transition: transform 0.16s, border-color 0.16s;
+    }
+    .dl-card:hover { transform: translateY(-2px); border-color: var(--gold); }
+    .dl-card.featured { border-color: var(--gold); background: linear-gradient(160deg, #133554, #0E263D); }
+    .os-ico { font-size: 2rem; line-height: 1; margin-bottom: 6px; }
+    .dl-card h2 { font-size: 1.06rem; font-weight: 800; color: #fff; margin-bottom: 4px; }
+    .dl-card p { font-size: 0.82rem; color: var(--muted); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 10px 16px; border-radius: 12px;
+      font-family: inherit; font-weight: 800; font-size: 0.88rem;
+      text-decoration: none; cursor: pointer; border: none; transition: 0.16s;
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #E8C05A, #C89B3C);
+      color: #091522;
+      box-shadow: 0 6px 16px rgba(200,155,60,0.3);
+    }
+    .btn-gold:hover { filter: brightness(1.07); }
+    .btn-outline {
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+      border: 1.5px solid rgba(223,177,75,0.45);
+    }
+    .btn-outline:hover { background: var(--gold-soft); }
+    .features-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #E2ECF6;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 700;
+    }
+    .ios-steps {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .ios-steps h3 { color: var(--gold); font-size: 0.98rem; margin-bottom: 6px; }
+    .ios-steps ol { padding-right: 20px; font-size: 0.84rem; color: var(--muted); }
+    .footer {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 12px;
+      opacity: 0.9;
+    }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--gold); color: #091522; font-weight: 800;
+      padding: 8px 18px; border-radius: 999px; display: none; z-index: 99;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <img class="app-logo" src="icon.png" alt="شعار تطبيق منارة" />
+      <h1>تطبيق منارة — الموسوعة الإسلامية الشاملة</h1>
+      <p class="subtitle">التحميل الرسمي المباشر والمجاني للأندرويد والكمبيوتر والآيفون — بتحديثات تلقائية مدى الحياة</p>
+      <div class="ver-pill" id="verPill">✨ الإصدار الرسمي الأحدث</div>
+
+      <div id="smartDetectBox" class="detect-box" style="display:none;">
+        <div>
+          <strong id="detectTitle" style="font-size:0.94rem;color:#6EE7B7;display:block;"></strong>
+          <span id="detectSub" style="font-size:0.78rem;color:#D4E3F2;"></span>
+        </div>
+        <a id="detectActionBtn" class="btn btn-gold" href="#">⬇️ تحميل مباشر الآن</a>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- Android Direct APK -->
+      <div class="dl-card featured" id="cardAndroid">
+        <div>
+          <div class="os-ico">🤖</div>
+          <h2>أندرويد (Android)</h2>
+          <p>ملف التثبيت الرسمي المباشر <b>Manarah-App.apk</b> — يدعم الأذان في الخلفية والعمل أوفلاين والتحديثات التلقائية.</p>
+        </div>
+        <a class="btn btn-gold" href="https://github.com/coronavires75-ops/Manarah-App/releases/latest/download/Manarah-App.apk">⬇️ تحميل للأندرويد (APK)</a>
+      </div>
+
+      <!-- Windows Direct EXE -->
+      <div class="dl-card featured" id="cardWindows">
+        <div>
+          <div class="os-ico">💻</div>
+          <h2>الكمبيوتر — ويندوز (Windows)</h2>
+          <p>برنامج مستقل <b>Manarah-Windows.exe</b> لويندوز 10 و11 يعمل في نافذة مستقلة مع اختصارات المصحف والتحديث التلقائي.</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <a class="btn btn-gold" href="https://github.com/coronavires75-ops/Manarah-App/releases/latest/download/Manarah-Windows.exe">⬇️ تحميل للكمبيوتر (EXE)</a>
+          <a class="btn btn-outline" style="font-size:0.78rem;padding:7px 12px;" href="./index.html">⚡ أو افتحه وثبّته فوراً (Chrome / Edge)</a>
+        </div>
+      </div>
+
+      <!-- iPhone / iPad -->
+      <div class="dl-card" id="cardIOS">
+        <div>
+          <div class="os-ico">🍎</div>
+          <h2>آيفون وآيباد (iOS)</h2>
+          <p>تثبيت مجاني ودائم بدون App Store عبر Safari — بأيقونة «منارة» وبملء الشاشة ويعمل بدون إنترنت.</p>
+        </div>
+        <a class="btn btn-gold" href="./index.html">📲 افتح «منارة» للآيفون</a>
+      </div>
+    </div>
+
+    <!-- Web / Mac / Linux + Share Link -->
+    <div class="features-bar" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+      <div>
+        <strong style="color:var(--gold);font-size:0.94rem;">🌐 تشغيل مباشر (Mac / Linux / أي متصفح)</strong>
+        <div style="font-size:0.8rem;color:var(--muted);">شارك صفحة التحميل هذه مع أصدقائك — تحميل مباشر بدون أي تعقيد.</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn btn-outline" href="./index.html">🕌 فتح التطبيق الآن</a>
+        <button type="button" class="btn btn-gold" onclick="shareDownloadPage()">📤 مشاركة رابط التحميل</button>
+      </div>
+    </div>
+
+    <div class="ios-steps">
+      <h3>🍎 طريقة تثبيت «منارة» على الآيفون (خطوتان فقط):</h3>
+      <ol>
+        <li>افتح الرابط <b>manarah-quran.vercel.app</b> من متصفح <b>Safari</b>.</li>
+        <li>اضغط زر <b>المشاركة ⬆️</b> أسفل الشاشة ← اختر <b>«إضافة إلى الشاشة الرئيسية» (Add to Home Screen)</b> ثم <b>إضافة</b>.</li>
+      </ol>
+    </div>
+
+    <div class="features-bar">
+      <strong style="color:var(--gold);font-size:0.94rem;">✨ أبرز أقسام ومميزات «منارة»:</strong>
+      <div class="chips">
+        <span class="chip">📖 25 طبعة مصحف عالمية</span>
+        <span class="chip">⚖️ ميزان يومك (حاسب نفسك)</span>
+        <span class="chip">🧠 رحلة الحفظ والمراجعة</span>
+        <span class="chip">🎤 المُسمِّع الصوتي الذكي</span>
+        <span class="chip">🎓 +1,550 دورة ودرس أوفلاين</span>
+        <span class="chip">🎙️ +150 بودكاست (مع مين؟)</span>
+        <span class="chip">📻 إذاعة القرآن القاهرة 98.2 FM</span>
+        <span class="chip">📚 +266 كتاب PDF بدقة 4K</span>
+        <span class="chip">📜 +35,000 حديث نبوي</span>
+        <span class="chip">🧭 بوصلة القبلة والأذان</span>
+      </div>
+    </div>
+
+    <div class="footer">
+      تطبيق منارة — مجاني بالكامل وصدقة جارية • جميع الحقوق محفوظة
+    </div>
+  </div>
+
+  <div id="toast" class="toast">✅ تم نسخ رابط صفحة التحميل!</div>
+
+  <script src="bundled_meta.js"></script>
+  <script>
+    (function () {
+      const APK_URL = 'https://github.com/coronavires75-ops/Manarah-App/releases/latest/download/Manarah-App.apk';
+      const EXE_URL = 'https://github.com/coronavires75-ops/Manarah-App/releases/latest/download/Manarah-Windows.exe';
+      const meta = window.__MANARAH_BUNDLED__ || {};
+      if (meta.version) {
+        const cleanVer = String(meta.version).split('-')[0];
+        document.getElementById('verPill').textContent = '✨ الإصدار الرسمي الأحدث: ' + cleanVer;
+      }
+      const ua = navigator.userAgent || '';
+      const box = document.getElementById('smartDetectBox');
+      const title = document.getElementById('detectTitle');
+      const sub = document.getElementById('detectSub');
+      const btn = document.getElementById('detectActionBtn');
+
+      if (/Android/i.test(ua)) {
+        title.textContent = '🤖 جهازك أندرويد — النسخة الجاهزة لك:';
+        sub.textContent = 'تحميل مباشر لملف Manarah-App.apk بضغطة واحدة';
+        btn.textContent = '⬇️ تحميل للأندرويد الآن';
+        btn.href = APK_URL;
+        box.style.display = 'flex';
+      } else if (/Windows/i.test(ua)) {
+        title.textContent = '💻 جهازك كمبيوتر ويندوز — النسخة الجاهزة لك:';
+        sub.textContent = 'تحميل مباشر لبرنامج Manarah-Windows.exe بضغطة واحدة';
+        btn.textContent = '⬇️ تحميل للكمبيوتر الآن';
+        btn.href = EXE_URL;
+        box.style.display = 'flex';
+      } else if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        title.textContent = '🍎 جهازك آيفون / آيباد — التثبيت الفوري عبر Safari:';
+        sub.textContent = 'اضغط «فتح منارة» ثم زر المشاركة ⬆️ ← إضافة للشاشة الرئيسية';
+        btn.textContent = '📲 فتح «منارة» الآن';
+        btn.href = './index.html';
+        box.style.display = 'flex';
+      }
+    })();
+
+    function shareDownloadPage() {
+      const url = 'https://manarah-quran.vercel.app/download';
+      const text = '🕌 حمّل تطبيق «منارة — الموسوعة الإسلامية الشاملة» مجاناً للأندرويد والكمبيوتر والآيفون:\n' + url;
+      if (navigator.share) {
+        navigator.share({ title: 'تحميل تطبيق منارة', text: text, url: url }).catch(function () {});
+        return;
+      }
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(url).then(showToast).catch(function () { prompt('انسخ الرابط:', url); });
+      } else {
+        prompt('انسخ الرابط:', url);
+      }
+    }
+    function showToast() {
+      const t = document.getElementById('toast');
+      t.style.display = 'block';
+      setTimeout(function () { t.style.display = 'none'; }, 2200);
+    }
+  </script>
+</body>
+</html>
