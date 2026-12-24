@@ -3816,20 +3816,25 @@ switchAzkarSub('sabah');
       $('homeDateLine').textContent = `📅 ${hText ? hText + offTag + ' • ' : ''}${greg}`;
     }
 
-    // Special Day Banner (Friday / Monday-Thursday Sunnah Fasting / White Days 13-14-15) — ALWAYS resets cleanly!
+    // Special Day Banner (Clean & concise: Friday / Monday-Thursday / White Days 13-14-15 without duplication)
     const banner = $('homeSpecialBanner');
     if (banner) {
       const notes = [];
       const dow = now.getDay();
-      if (dow === 5) notes.push('🌿 اليوم الجمعة: لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ وساعة الاستجابة.');
-      if (dow === 1) notes.push('🌙 اليوم الإثنين — يُستحب صيامه اقتداءً بالنبي ﷺ.');
-      if (dow === 4) notes.push('🌙 اليوم الخميس — يُستحب صيامه وتُعرض فيه الأعمال.');
-      if (hDayNum === 13 || hDayNum === 14 || hDayNum === 15) {
-        notes.push(`🌕 اليوم (${hDayNum} هجرياً) من الأيام البيض — يُستحب صيامه.`);
+      const isWhiteDay = (hDayNum === 13 || hDayNum === 14 || hDayNum === 15);
+      if (dow === 5) {
+        notes.push('🌿 اليوم الجمعة: لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ.');
+        if (isWhiteDay) notes.push('🌕 اليوم من الأيام البيض — يُستحب صيامه.');
+      } else if (dow === 1) {
+        notes.push(isWhiteDay ? '🌙 اليوم الإثنين وهو من الأيام البيض — يُستحب صيامه.' : '🌙 اليوم الإثنين — يُستحب صيامه.');
+      } else if (dow === 4) {
+        notes.push(isWhiteDay ? '🌙 اليوم الخميس وهو من الأيام البيض — يُستحب صيامه.' : '🌙 اليوم الخميس — يُستحب صيامه.');
+      } else if (isWhiteDay) {
+        notes.push('🌕 اليوم من الأيام البيض — يُستحب صيامه.');
       }
       if (notes.length) {
         banner.style.display = 'block';
-        banner.textContent = notes.join('  |  ');
+        banner.textContent = notes.join('  •  ');
       } else {
         banner.style.display = 'none';
         banner.textContent = '';
