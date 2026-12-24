@@ -62,7 +62,16 @@
       "tile.openstreetmap.org",
       "*.tile.openstreetmap.org",
       "nominatim.openstreetmap.org",
-      "manarah-quran.vercel.app"
+      "manarah-quran.vercel.app",
+      "www.youtube-nocookie.com",
+      "youtube-nocookie.com",
+      "www.youtube.com",
+      "i.ytimg.com",
+      "*.googlevideo.com",
+      "api.piped.private.coffee",
+      "pipedapi.kavin.rocks",
+      "inv.nadeko.net",
+      "yewtu.be"
     ]
   },
   "plugins": {
