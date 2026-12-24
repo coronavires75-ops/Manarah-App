@@ -3674,6 +3674,8 @@ switchAzkarSub('sabah');
       if (settingsModal && settingsModal.classList.contains('open')) { closeModal('settingsModal'); return; }
       const themeModal = document.getElementById('themeStudioModal');
       if (themeModal && themeModal.classList.contains('open')) { closeModal('themeStudioModal'); return; }
+      const insModal = document.getElementById('installAppModal');
+      if (insModal && insModal.classList.contains('open')) { closeModal('installAppModal'); return; }
       const msModal = document.getElementById('mushafStyleModal');
       if (msModal && msModal.classList.contains('open')) { closeModal('mushafStyleModal'); return; }
       const vtModal = document.getElementById('voiceTasmeeModal');
@@ -6278,6 +6280,7 @@ const MANARAH_MAIN_MENU_ITEMS = [
   { id: 'stories', ico: '🛡️', title: 'السير والأنبياء', sub: 'الأنبياء الـ 25 وأمهات كتب السيرة', badge: '', action: () => switchTab('stories') },
   { id: 'tasbih', ico: '🔢', title: 'المسبحة الذكية', sub: 'عداد يومي وأعلى رقم ووردك الخاص', badge: 'جديد', action: () => jumpToTool('tasbihToolCard') },
   { id: 'qibla', ico: '🧭', title: 'بوصلة القبلة', sub: 'اتجاه القبلة الحي وأقرب مسجد', badge: '', action: () => jumpToTool('compassToolCard') },
+  { id: 'install_ios_pc', ico: '📲', title: 'تثبيت على آيفون والكمبيوتر', sub: 'نسخة iOS والكمبيوتر أوفلاين مجاناً', badge: 'جديد', action: () => openInstallAppModal() },
   { id: 'radio', ico: '📻', title: 'إذاعات القرآن', sub: 'بث مباشر متواصل لأشهر القراء', badge: '', action: () => jumpToTool('radioToolCard') },
   { id: 'more', ico: '🧰', title: 'أدوات وفقه', sub: 'المواقيت والأذان والزكاة والمسابقة', badge: '', action: () => switchTab('more') },
   { id: 'saved', ico: '🔖', title: 'المحفوظات', sub: 'الآيات والأحاديث والكتب المحفوظة', badge: '', action: () => switchTab('saved') }
@@ -9840,3 +9843,133 @@ window.resetMushafStylePrefs = function() {
 };
 
 applyMushafStylePrefs();
+
+/* =================== V9.2.9 iOS + DESKTOP (WINDOWS/MAC/LINUX) PWA, OFFLINE SW & KEYBOARD ENGINE =================== */
+(function initManarahCrossPlatformEngine() {
+  const isNativeCapacitor = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  const isDesktopExe = !!window.MANARAH_DESKTOP_EXE;
+  const isStandalonePwa = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || (window.navigator && window.navigator.standalone === true);
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isDesktopBrowser = !isNativeCapacitor && !isDesktopExe && !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+
+  let deferredInstallPrompt = null;
+
+  // 1. Register Offline Service Worker ONLY in Web / iOS / Desktop Browsers (never interfere with Capacitor Android OTA!)
+  if (!isNativeCapacitor && !isDesktopExe && 'serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  // 2. Capture native 1-click install prompt (Windows / macOS / Linux Chrome & Edge + Android Chrome)
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const modalBtn = document.getElementById('modalDirectInstallBtn');
+    if (modalBtn) modalBtn.style.display = 'inline-flex';
+    showSmartInstallBanner('prompt');
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    const b = document.getElementById('manarahInstallBanner');
+    if (b) b.style.display = 'none';
+    const modalBtn = document.getElementById('modalDirectInstallBtn');
+    if (modalBtn) modalBtn.style.display = 'none';
+  });
+
+  function showSmartInstallBanner(mode) {
+    if (isNativeCapacitor || isDesktopExe || isStandalonePwa) return;
+    if (sessionStorage.getItem('manarah_install_banner_dismissed') === '1') return;
+    const banner = document.getElementById('manarahInstallBanner');
+    const title = document.getElementById('installBannerTitle');
+    const sub = document.getElementById('installBannerSub');
+    const btn = document.getElementById('installBannerActionBtn');
+    if (!banner) return;
+
+    if (mode === 'ios') {
+      if (title) title.textContent = '🍎 ثبّت «منارة» على الآيفون / الآيباد مجاناً';
+      if (sub) sub.textContent = 'اضغط زر المشاركة ⬆️ ← «إضافة إلى الشاشة الرئيسية» للعمل أوفلاين وبملء الشاشة';
+      if (btn) btn.textContent = '📖 خطوات التثبيت';
+      banner.style.display = 'flex';
+    } else if (mode === 'prompt') {
+      if (title) title.textContent = isDesktopBrowser ? '💻 ثبّت «منارة» كبرنامج على الكمبيوتر' : '📲 ثبّت تطبيق «منارة» على جهازك';
+      if (sub) sub.textContent = 'بضغطة واحدة — يعمل أوفلاين وبملء الشاشة وبتحديث تلقائي';
+      if (btn) btn.textContent = '⚡ تثبيت الآن';
+      banner.style.display = 'flex';
+    }
+  }
+
+  // Show iOS Safari banner smoothly after load if user is on iPhone/iPad browser and hasn't installed yet
+  if (isIOS && !isStandalonePwa && !isNativeCapacitor) {
+    setTimeout(() => showSmartInstallBanner('ios'), 1200);
+  }
+
+  window.openInstallAppModal = function() {
+    const modalBtn = document.getElementById('modalDirectInstallBtn');
+    if (modalBtn) modalBtn.style.display = deferredInstallPrompt ? 'inline-flex' : 'none';
+    openModal('installAppModal');
+  };
+
+  window.dismissManarahInstallBanner = function() {
+    sessionStorage.setItem('manarah_install_banner_dismissed', '1');
+    const b = document.getElementById('manarahInstallBanner');
+    if (b) b.style.display = 'none';
+  };
+
+  window.triggerManarahInstall = async function() {
+    if (deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          deferredInstallPrompt = null;
+          dismissManarahInstallBanner();
+        }
+        return;
+      } catch (e) {}
+    }
+    openInstallAppModal();
+  };
+
+  // 3. Handle PWA App Shortcut Deep-Links (?tab=quran, ?tab=mizan, ?tab=azkar, ?action=tasmee)
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    const actParam = params.get('action');
+    if (tabParam && document.getElementById('tab-' + tabParam)) {
+      setTimeout(() => {
+        switchTab(tabParam);
+        if (tabParam === 'quran' && params.get('mushaf') === '1' && typeof openMushafPageScreen === 'function') {
+          openMushafPageScreen();
+        }
+      }, 150);
+    } else if (actParam === 'tasmee' && typeof openVoiceTasmeeModal === 'function') {
+      setTimeout(() => openVoiceTasmeeModal(), 250);
+    }
+  } catch (e) {}
+
+  // 4. Desktop PC Keyboard Shortcuts (Mushaf page flipping, zoom, Escape modal close)
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+
+    if (e.key === 'Escape') {
+      ['installAppModal','mushafStyleModal','voiceTasmeeModal','layoutStudioModal','themeStudioModal','settingsModal','readerModal'].forEach(mid => {
+        const el = document.getElementById(mid);
+        if (el && el.classList.contains('open')) closeModal(mid);
+      });
+      if (typeof closeManarahDrawer === 'function') closeManarahDrawer();
+      return;
+    }
+
+    const qTab = document.getElementById('tab-quran');
+    if (qTab && qTab.classList.contains('active') && window.__activeQuranSubScreen === 'mushaf') {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); if (typeof flipMushafPage === 'function') flipMushafPage(1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); if (typeof flipMushafPage === 'function') flipMushafPage(-1); }
+      else if (e.key === '+' || e.key === '=') { if (typeof changeMushafPageFont === 'function') changeMushafPageFont(2); }
+      else if (e.key === '-') { if (typeof changeMushafPageFont === 'function') changeMushafPageFont(-2); }
+    }
+  });
+})();

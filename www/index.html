@@ -2,7 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="منارة" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>منارة — التطبيق الإسلامي والموسوعة الشاملة المستقلة</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0E3454" />
@@ -2022,6 +2028,73 @@
     .mizan-stat-val { font-size: 1.2rem; font-weight: 800; color: var(--gold); }
     .mizan-stat-lbl { font-size: 0.74rem; color: var(--muted); font-weight: 700; margin-top: 2px; }
 
+  
+    /* === V9.2.9 iOS SAFE-AREA (NOTCH / DYNAMIC ISLAND / HOME INDICATOR) & DESKTOP PC POLISH === */
+    html, body {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+    }
+    header.hero {
+      padding-top: calc(14px + env(safe-area-inset-top, 0px)) !important;
+      padding-left: calc(14px + env(safe-area-inset-left, 0px));
+      padding-right: calc(14px + env(safe-area-inset-right, 0px));
+    }
+    .mobile-nav {
+      padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+      padding-left: calc(6px + env(safe-area-inset-left, 0px));
+      padding-right: calc(6px + env(safe-area-inset-right, 0px));
+    }
+    .side-drawer {
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    @media (max-width: 780px) {
+      body { padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+    }
+    @media (min-width: 900px) {
+      #qSub_mushaf { max-width: 820px; margin: 0 auto; }
+      #tab-mizan { max-width: 900px; margin: 0 auto; }
+      ::-webkit-scrollbar { width: 8px; height: 8px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(200,155,60,0.45); border-radius: 999px; }
+      ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+    }
+    .manarah-install-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: linear-gradient(135deg, rgba(14,52,84,0.96), rgba(20,76,118,0.96));
+      color: #fff;
+      border: 1.5px solid var(--gold);
+      border-radius: 14px;
+      padding: 10px 13px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 22px rgba(10,37,61,0.18);
+    }
+    .install-step-box {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 11px 13px;
+      margin-bottom: 10px;
+    }
+    .install-step-box h4 {
+      color: var(--gold);
+      font-size: 0.94rem;
+      margin: 0 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .install-step-box ol {
+      margin: 0;
+      padding-right: 18px;
+      font-size: 0.84rem;
+      line-height: 1.85;
+    }
+
   </style>
 </head>
 <body>
@@ -2084,6 +2157,20 @@
   </nav>
 
   <main class="container">
+    <!-- Smart Cross-Platform Install Banner (Auto-shows on iPhone Safari & Desktop/Android Browsers; hidden once installed) -->
+    <div id="manarahInstallBanner" class="manarah-install-banner">
+      <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:200px;">
+        <img src="icon-192.png" alt="منارة" style="width:38px;height:38px;border-radius:10px;border:1.5px solid var(--gold);" />
+        <div>
+          <strong id="installBannerTitle" style="font-size:0.9rem;display:block;color:#FDE68A;">📲 ثبّت تطبيق «منارة» على جهازك</strong>
+          <span id="installBannerSub" style="font-size:0.76rem;color:#E2ECF6;">يعمل بملء الشاشة وأوفلاين وبتحديث تلقائي مجاناً</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button type="button" class="btn btn-sm btn-gold" id="installBannerActionBtn" onclick="triggerManarahInstall()">📲 تثبيت الآن</button>
+        <button type="button" class="icon-btn" style="padding:4px 8px;font-size:0.76rem;" onclick="dismissManarahInstallBanner()" title="إخفاء">✕</button>
+      </div>
+    </div>
 
     <!-- 0. DAILY HOME DASHBOARD (MUSLIMUNA STYLE) -->
     <section id="tab-home" class="tab-section active">
@@ -2218,7 +2305,7 @@
       </div>
     </section>
 
-    <!-- 0B. DEDICATED SELF-ACCOUNTABILITY & SPIRITUAL GROWTH CORNER: ميزان يومك (v9.2.8) -->
+    <!-- 0B. DEDICATED SELF-ACCOUNTABILITY & SPIRITUAL GROWTH CORNER: ميزان يومك (v9.2.9) -->
     <section id="tab-mizan" class="tab-section">
       <!-- Hero Banner with Live Score, Spiritual Rank & Day Switcher -->
       <div class="mizan-hero-card">
@@ -2686,7 +2773,7 @@
         <p class="meta" style="text-align:center;font-size:0.74rem;margin-top:6px;">💡 يمكنك تقليب صفحات المصحف بالسحب يميناً ويساراً، والضغط على أي آية لعرض تفسيرها أو الاستماع لها.</p>
       </div>
 
-      <!-- 2. DEDICATED DUAL-TRACK QURAN HIFZ & PAST REVISION SCREEN (v9.2.8) -->
+      <!-- 2. DEDICATED DUAL-TRACK QURAN HIFZ & PAST REVISION SCREEN (v9.2.9) -->
       <div id="qSub_hifz" class="quran-sub-panel" style="display:none;">
         <!-- Top Overall Summary Header Card -->
         <div class="card" id="quranHifzCard" style="border-right:4px solid var(--gold);margin-bottom:10px;">
@@ -3583,18 +3670,19 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
         <button type="button" class="icon-btn" onclick="closeManarahDrawer()">✕</button>
       </div>
       <div id="manarahDrawerList" class="drawer-list"></div>
-      <div class="drawer-footer">
-        <button type="button" class="btn btn-sm btn-gold" style="flex:1;" onclick="closeManarahDrawer();openLayoutStudio()">⊞ طرق العرض</button>
+      <div class="drawer-footer" style="flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm btn-gold" style="flex:1;" onclick="closeManarahDrawer();openLayoutStudio()">⊞ العرض</button>
         <button type="button" class="btn btn-sm btn-outline" style="flex:1;" onclick="closeManarahDrawer();openThemeStudio()">🎨 المظهر</button>
+        <button type="button" class="btn btn-sm btn-outline" style="flex:100%;" onclick="closeManarahDrawer();openInstallAppModal()">📲 تثبيت منارة على آيفون والكمبيوتر</button>
       </div>
     </aside>
   </div>
 
-  <!-- MEGA Mushaf Styles, Frames & Quranic Calligraphy Fonts Studio Modal (v9.2.8) -->
+  <!-- MEGA Mushaf Styles, Frames & Quranic Calligraphy Fonts Studio Modal (v9.2.9) -->
   <div id="mushafStyleModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('mushafStyleModal')">
     <div class="modal" style="max-width:670px;">
       <div class="modal-header">
-        <h3>📖 استوديو أشكال المصحف الشامل (v9.2.8)</h3>
+        <h3>📖 استوديو أشكال المصحف الشامل (v9.2.9)</h3>
         <button class="icon-btn" onclick="closeModal('mushafStyleModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -3834,7 +3922,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="layoutStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layoutStudioModal')">
     <div class="modal" style="max-width:590px;">
       <div class="modal-header">
-        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.8)</h3>
+        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.9)</h3>
         <button class="icon-btn" onclick="closeModal('layoutStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -3949,7 +4037,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والخلفيات (v9.2.8)</h3>
+        <h3>🎨 استوديو المظهر والخلفيات (v9.2.9)</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -4118,6 +4206,57 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
     </div>
   </div>
 
+  <!-- Cross-Platform App Install Hub Modal (iPhone / iPad / Windows / Mac / Android — v9.2.9) -->
+  <div id="installAppModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('installAppModal')">
+    <div class="modal" style="max-width:580px;">
+      <div class="modal-header">
+        <h3>📲 تثبيت «منارة» على الآيفون والكمبيوتر والأندرويد</h3>
+        <button class="icon-btn" onclick="closeModal('installAppModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="fed-box" style="margin-bottom:12px;text-align:center;">
+          <strong style="color:var(--gold);display:block;margin-bottom:4px;">🌐 الرابط الرسمي المباشر لتطبيق منارة (آيفون + كمبيوتر)</strong>
+          <div style="font-family:monospace;font-size:0.9rem;font-weight:700;direction:ltr;margin:6px 0;word-break:break-all;">https://manarah-quran.vercel.app/</div>
+          <div class="card-actions" style="justify-content:center;margin-top:8px;">
+            <button type="button" class="btn btn-sm btn-gold" id="modalDirectInstallBtn" style="display:none;" onclick="triggerManarahInstall()">⚡ تثبيت مباشر على هذا الجهاز</button>
+            <button type="button" class="btn btn-sm btn-gold" onclick="copyText('https://manarah-quran.vercel.app/')">📋 نسخ الرابط للمشاركة</button>
+          </div>
+        </div>
+
+        <div class="install-step-box">
+          <h4>🍎 أولاً: التثبيت على الآيفون والآيباد (iOS — مجاناً وبدون App Store)</h4>
+          <ol>
+            <li>افتح الرابط <b>manarah-quran.vercel.app</b> من متصفح <b>Safari</b> (سفاري).</li>
+            <li>اضغط على زر <b>المشاركة (Share ⬆️)</b> أسفل الشاشة.</li>
+            <li>اختر <b>«إضافة إلى الشاشة الرئيسية» (Add to Home Screen)</b> ثم اضغط <b>إضافة (Add)</b>.</li>
+            <li>سيظهر «منارة» بأيقونته الكاملة على شاشتك ويعمل بملء الشاشة وأوفلاين وبتحديث تلقائي مستمر.</li>
+          </ol>
+        </div>
+
+        <div class="install-step-box">
+          <h4>💻 ثانياً: التثبيت على الكمبيوتر (Windows / Mac / Linux)</h4>
+          <ol>
+            <li><b>الطريقة الأسرع (تثبيت بضغطة واحدة — موصى بها):</b> افتح الرابط في <b>Google Chrome</b> أو <b>Microsoft Edge</b> واضغط زر <b>«تثبيت» (أيقونة الشاشة ⊕ في شريط العنوان)</b> ليُضاف كبرنامج مستقل في قائمة ابدأ وعلى سطح المكتب مع دعم اختصارات لوحة المفاتيح (الأسهم لتقليب المصحف).</li>
+            <li><b>الطريقة الثانية (برنامج Windows .exe مستقل):</b> يمكنك تحميل النسخة المستقلة <code>Manarah-Windows.exe</code> من صفحة الإصدارات الرسمية وتثبيتها مباشرة دون متصفح.</li>
+          </ol>
+          <div class="card-actions" style="margin-top:8px;">
+            <a class="btn btn-sm btn-outline" href="https://github.com/coronavires75-ops/Manarah-App/releases/latest" target="_blank" rel="noopener">💻 تحميل نسخة Windows (.exe) / APK</a>
+          </div>
+        </div>
+
+        <div class="install-step-box" style="margin-bottom:0;">
+          <h4>⌨️ اختصارات لوحة المفاتيح على الكمبيوتر (أثناء قراءة المصحف)</h4>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.8rem;margin-top:4px;">
+            <span class="badge">⬅️ الصفحة التالية</span>
+            <span class="badge">➡️ الصفحة السابقة</span>
+            <span class="badge">+ / - تكبير وتصغير الخط</span>
+            <span class="badge">Esc إغلاق النوافذ</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings & Auto-Update Modal  -->
   <div id="settingsModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('settingsModal')">
     <div class="modal" style="max-width:540px;">
@@ -4136,6 +4275,14 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
           <div class="card-actions">
             <button class="btn btn-sm btn-gold" onclick="if(window.checkManarahOtaUpdate) window.checkManarahOtaUpdate(true)">🔄 فحص التحديثات الآن</button>
             <button class="btn btn-sm btn-outline" onclick="if(window.resetManarahOta) window.resetManarahOta()">↩️ استعادة النسخة الأساسية</button>
+          </div>
+        </div>
+        <div class="fed-box" style="margin-bottom:14px;border-color:#0284C7;">
+          <h4 style="font-size:0.95rem;margin-bottom:6px;color:#0284C7;">📲 تثبيت «منارة» على الآيفون والكمبيوتر (Windows / Mac)</h4>
+          <p class="meta" style="margin-bottom:8px;font-size:0.82rem;">يعمل «منارة» كتطبيق مستقل وأوفلاين على الآيفون والآيباد والكمبيوتر بنفس التحديثات التلقائية مجاناً.</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-sm btn-gold" onclick="closeModal('settingsModal');openInstallAppModal()">📲 فتح دليل التثبيت والروابط</button>
+            <button type="button" class="btn btn-sm btn-outline" onclick="copyText('https://manarah-quran.vercel.app/')">📋 نسخ رابط التطبيق</button>
           </div>
         </div>
         <div class="tool-box" style="box-shadow:none;">

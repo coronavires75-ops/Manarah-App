@@ -1,19 +1,94 @@
 {
+  "id": "/",
   "name": "منارة — الموسوعة الإسلامية الشاملة",
   "short_name": "منارة",
-  "description": "داتا بيز +65 موقعاً إسلامياً و+218 كتاباً مرجعياً وأرشيف الكتب والقرآن والحديث والسير وأدوات المسلم",
+  "description": "المصحف الشريف بـ 25 طبعة عالمية، ميزان يومك، رحلة الحفظ المرن، المُسمِّع الصوتي الذكي، حصن المسلم، المواقيت والقبلة، والكتب والموسوعات.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
   "background_color": "#0E3454",
   "theme_color": "#0E3454",
   "dir": "rtl",
   "lang": "ar",
+  "categories": [
+    "books",
+    "education",
+    "lifestyle"
+  ],
   "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "icon.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "المصحف الشريف",
+      "short_name": "المصحف",
+      "description": "افتح المصحف الشريف مباشرة",
+      "url": "./index.html?tab=quran",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "ميزان يومك",
+      "short_name": "ميزان يومك",
+      "description": "محاسبة الصلوات والنوافل والأذكار",
+      "url": "./index.html?tab=mizan",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "حصن المسلم والأذكار",
+      "short_name": "الأذكار",
+      "description": "أذكار الصباح والمساء والنوم",
+      "url": "./index.html?tab=azkar",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "المُسمِّع الصوتي الذكي",
+      "short_name": "التسميع",
+      "description": "سمّع القرآن بصوتك مع تصحيح الأخطاء",
+      "url": "./tasmee.html",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }
