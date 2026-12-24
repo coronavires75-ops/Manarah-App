@@ -2368,7 +2368,7 @@
       </div>
     </section>
 
-    <!-- 0B. DEDICATED SELF-ACCOUNTABILITY & SPIRITUAL GROWTH CORNER: ميزان يومك (v9.3.0) -->
+    <!-- 0B. DEDICATED SELF-ACCOUNTABILITY & SPIRITUAL GROWTH CORNER: ميزان يومك (v9.3.1) -->
     <section id="tab-mizan" class="tab-section">
       <!-- Hero Banner with Live Score, Spiritual Rank & Day Switcher -->
       <div class="mizan-hero-card">
@@ -2836,7 +2836,7 @@
         <p class="meta" style="text-align:center;font-size:0.74rem;margin-top:6px;">💡 يمكنك تقليب صفحات المصحف بالسحب يميناً ويساراً، والضغط على أي آية لعرض تفسيرها أو الاستماع لها.</p>
       </div>
 
-      <!-- 2. DEDICATED DUAL-TRACK QURAN HIFZ & PAST REVISION SCREEN (v9.3.0) -->
+      <!-- 2. DEDICATED DUAL-TRACK QURAN HIFZ & PAST REVISION SCREEN (v9.3.1) -->
       <div id="qSub_hifz" class="quran-sub-panel" style="display:none;">
         <!-- Top Overall Summary Header Card -->
         <div class="card" id="quranHifzCard" style="border-right:4px solid var(--gold);margin-bottom:10px;">
@@ -3663,32 +3663,34 @@
     </section>
 
     <!-- 9. BOOKMARKS -->
-    <!-- 10. GLOBAL ISLAMIC & ARABIC COURSES ACADEMY (1,082+ COURSES + IN-APP WATCH/LISTEN & DOWNLOAD — v9.3.0) -->
+    <!-- 10. GLOBAL ISLAMIC & ARABIC COURSES, ACADEMIES, SCHOLARS & OFFLINE TRANSIT VAULT (v9.3.1) -->
     <section id="tab-courses" class="tab-section">
       <!-- Academy Hero & Instant Search -->
       <div class="card" style="border-right:4px solid var(--gold);">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
           <div>
-            <span class="badge">🎓 أكثر من 1,082 دورة مجانية من 24 منصة عالمية</span>
-            <h2 class="section-title" style="margin:4px 0 2px;">أكاديمية منارة للدورات العلمية</h2>
-            <p class="meta" style="margin:0;font-size:0.82rem;">تصفّح، شاهد واستمع داخل التطبيق، وحمّل الحلقات (MP3 / MP4 / PDF) وتابع تقدّمك خطوة بخطوة.</p>
+            <span class="badge">🎓 1,401 دورة وسلسلة • 42 منصة وأكاديمية • 61+ شيخ ومحاضر</span>
+            <h2 class="section-title" style="margin:4px 0 2px;">أكاديمية منارة — الدورات والشيوخ والدروس</h2>
+            <p class="meta" style="margin:0;font-size:0.82rem;">شاهد واستمع مباشرة داخل «منارة»، وحمّل الحلقات أوفلاين في <b>خزينة المواصلات</b> لتشغيلها بدون إنترنت في أي وقت.</p>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm btn-gold" id="courseMyBtn" onclick="toggleMyCoursesFilter()">📌 دوراتي (<span id="courseMyCount">0</span>)</button>
-            <button type="button" class="btn btn-sm btn-outline" onclick="resetCourseFilters()">🔄 عرض الكل</button>
+            <button type="button" class="btn btn-sm btn-gold" id="courseOfflineVaultBtn" onclick="toggleOfflineVaultPanel()">📥 تحميلاتي بدون نت (<span id="courseOfflineCount">0</span>)</button>
+            <button type="button" class="btn btn-sm btn-outline" id="courseMyBtn" onclick="toggleMyCoursesFilter()">📌 دوراتي (<span id="courseMyCount">0</span>)</button>
+            <button type="button" class="btn btn-sm btn-outline" onclick="resetCourseFilters()">🔄 الكل</button>
           </div>
         </div>
 
         <!-- Instant Search Bar -->
         <div class="search-row" style="margin-bottom:8px;">
-          <input id="courseSearchInp" class="input" type="text" placeholder="ابحث باسم الدورة أو الشيخ أو المنصة (مثال: التجويد، ابن عثيمين، زاد، الأندلس، فقه النفس، الآجرومية)..." oninput="onCourseFilterChange()" />
-          <button type="button" class="btn btn-gold" onclick="searchLiveArchiveCourses()">🌐 بحث وتحميل مباشر</button>
+          <input id="courseSearchInp" class="input" type="text" placeholder="ابحث باسم الدورة أو الشيخ أو الأكاديمية أو الدرس (مثال: التجويد، الشعراوي، ابن عثيمين، زاد، الرواق الأزهري، بودكاست وعي)..." oninput="onCourseFilterChange()" onkeydown="if(event.key==='Enter') searchLiveArchiveCourses()" />
+          <button type="button" class="btn btn-gold" onclick="searchLiveArchiveCourses()">🌐 جلب دروس للتحميل</button>
         </div>
 
-        <!-- Smart Filters: Category, Platform, Level -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:7px;margin-bottom:8px;">
+        <!-- Smart Filters: Category, Platform/Academy, Scholar, Level -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px;margin-bottom:8px;">
           <select id="courseCatSel" class="tool-input" onchange="onCourseFilterChange()"></select>
           <select id="coursePlatSel" class="tool-input" onchange="onCourseFilterChange()"></select>
+          <select id="courseScholarSel" class="tool-input" onchange="onCourseFilterChange()"></select>
           <select id="courseLevelSel" class="tool-input" onchange="onCourseFilterChange()">
             <option value="all">🎯 كل المستويات</option>
             <option value="0">🌱 مبتدئ</option>
@@ -3702,46 +3704,89 @@
         <div class="chips" style="margin-bottom:4px;">
           <button type="button" class="chip" onclick="quickCourseSearch('التجويد')">🎙️ التجويد</button>
           <button type="button" class="chip" onclick="quickCourseSearch('تفسير')">📖 التفسير</button>
-          <button type="button" class="chip" onclick="quickCourseSearch('ابن عثيمين')">📚 ابن عثيمين</button>
+          <button type="button" class="chip" onclick="quickCourseSearch('دروس الحرمين')">🕋 الحرمين</button>
+          <button type="button" class="chip" onclick="quickCourseSearch('الرواق الأزهري')">🕌 الأزهر</button>
           <button type="button" class="chip" onclick="quickCourseSearch('أكاديمية زاد')">🎓 زاد</button>
           <button type="button" class="chip" onclick="quickCourseSearch('البناء المنهجي')">🏛️ البناء المنهجي</button>
-          <button type="button" class="chip" onclick="quickCourseSearch('السيرة')">🕌 السيرة</button>
-          <button type="button" class="chip" onclick="quickCourseSearch('فقه النفس')">🌿 فقه النفس</button>
-          <button type="button" class="chip" onclick="quickCourseSearch('اليقين')">🧠 اليقين</button>
-          <button type="button" class="chip" onclick="quickCourseSearch('الزواج')">👨‍👩‍👧‍👦 الأسرة</button>
-          <button type="button" class="chip" onclick="quickCourseSearch('النحو')">✍️ النحو</button>
+          <button type="button" class="chip" onclick="quickCourseSearch('الشعراوي')">🌟 الشعراوي</button>
+          <button type="button" class="chip" onclick="quickCourseSearch('ابن عثيمين')">📚 ابن عثيمين</button>
+          <button type="button" class="chip" onclick="quickCourseSearch('سمير مصطفى')">💛 سمير مصطفى</button>
+          <button type="button" class="chip" onclick="quickCourseSearch('رمضان')">🌙 رمضان</button>
+          <button type="button" class="chip" onclick="quickCourseSearch('بودكاست')">🎙️ بودكاست</button>
         </div>
       </div>
 
-      <!-- Live Archive.org Direct Stream & Download Results Box (shown when user runs live search) -->
+      <!-- IN-APP OFFLINE TRANSIT VAULT (خزينة المواصلات — تشغيل بدون إنترنت 100%) -->
+      <div class="card" id="courseOfflineVaultCard" style="display:none;border-right:4px solid #059669;background:rgba(16,185,129,0.05);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div>
+            <h3 class="section-title" style="margin:0;font-size:1.02rem;color:#059669;">📥 خزينة المواصلات — تحميلاتي بدون إنترنت</h3>
+            <div class="meta" id="offlineVaultStorageLine" style="font-size:0.78rem;margin-top:2px;">كل الحلقات المحفوظة هنا تعمل داخل «منارة» بدون إنترنت (حتى في وضع الطيران والمواصلات).</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="clearAllOfflineMedia()" style="color:#DC2626;border-color:#DC2626;">🗑️ مسح الكل</button>
+            <button type="button" class="btn btn-sm btn-outline" onclick="toggleOfflineVaultPanel(false)">✕ إخفاء</button>
+          </div>
+        </div>
+        <!-- Offline Built-in Player (for playing downloaded files straight from the vault!) -->
+        <div id="offlineVaultPlayerBox" class="tool-box" style="display:none;box-shadow:none;margin-bottom:10px;border-color:#059669;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+            <strong id="ovNowPlayingTitle" style="color:#059669;font-size:0.86rem;">▶️ تشغيل أوفلاين...</strong>
+            <div style="display:flex;gap:4px;align-items:center;">
+              <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:0.72rem;" onclick="seekActivePlayer('ov', -15)">⏪ 15ث</button>
+              <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:0.72rem;" onclick="seekActivePlayer('ov', 15)">15ث ⏩</button>
+              <select class="tool-input" style="padding:2px 6px;font-size:0.74rem;width:auto;" onchange="setActivePlayerSpeed('ov', Number(this.value))">
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2x</option>
+              </select>
+            </div>
+          </div>
+          <video id="ovVideoPlayer" controls playsinline style="display:none;width:100%;max-height:300px;border-radius:10px;background:#000;"></video>
+          <audio id="ovAudioPlayer" controls style="display:none;width:100%;"></audio>
+        </div>
+        <div id="courseOfflineVaultList"></div>
+      </div>
+
+      <!-- Live Archive.org Direct Stream & Offline-Download Results Box -->
       <div class="card" id="courseLiveArchiveCard" style="display:none;border-right:4px solid #0284C7;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-          <h3 class="section-title" style="margin:0;font-size:1rem;">📦 نتائج البحث المباشر للتحميل والمشاهدة (Archive.org)</h3>
+          <h3 class="section-title" style="margin:0;font-size:1rem;">📦 دروس وسلاسل جاهزة للمشاهدة والتحميل أوفلاين داخل منارة</h3>
           <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('courseLiveArchiveCard').style.display='none'">✕ إغلاق</button>
         </div>
         <div id="courseLiveArchiveList" class="grid"></div>
       </div>
 
-      <!-- 16 Organized Course Categories Strip -->
-      <details class="acc-box" open style="margin-bottom:12px;">
-        <summary>🗂️ تصفّح الدورات حسب التخصص (16 قسماً علمياً — اضغط على أي قسم)</summary>
+      <!-- 18 Organized Course Categories -->
+      <details class="acc-box" open style="margin-bottom:10px;">
+        <summary>🗂️ تصفّح حسب التخصص (18 قسماً شاملاً — الدورات، الدروس، الخطب، ورمضان)</summary>
         <div class="acc-body">
           <div id="courseCatsGrid" class="course-cats-grid"></div>
         </div>
       </details>
 
-      <!-- 24 Platforms Directory Strip -->
-      <details class="acc-box" style="margin-bottom:12px;">
-        <summary>🌍 تصفّح حسب المنصة والأكاديمية (24 منصة إسلامية وعربية مجانية)</summary>
+      <!-- 60+ Scholars Directory -->
+      <details class="acc-box" style="margin-bottom:10px;">
+        <summary>👤 دليل الشيوخ والعلماء والمحاضرين (61+ شيخاً — اضغط على أي شيخ لعرض كل دوراته ودروسه)</summary>
         <div class="acc-body">
-          <div id="coursePlatsGrid" class="chips"></div>
+          <div id="courseScholarsGrid" class="chips" style="max-height:210px;overflow-y:auto;"></div>
+        </div>
+      </details>
+
+      <!-- 42 Platforms & Academies Directory -->
+      <details class="acc-box" style="margin-bottom:10px;">
+        <summary>🌍 كل الأكاديميات والمنصات الإسلامية والعربية (42 منصة وأكاديمية مجانية)</summary>
+        <div class="acc-body">
+          <div id="coursePlatsGrid" class="chips" style="max-height:210px;overflow-y:auto;"></div>
         </div>
       </details>
 
       <!-- Filtered Courses List + Pagination -->
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-          <h3 class="section-title" style="margin:0;font-size:1rem;" id="coursesListHeading">🎓 جميع الدورات (1,082 دورة)</h3>
+          <h3 class="section-title" style="margin:0;font-size:1rem;" id="coursesListHeading">🎓 جميع الدورات والدروس (1,401)</h3>
           <span class="badge" id="coursesShownBadge">عرض 24</span>
         </div>
         <div id="coursesCatalogGrid" class="grid"></div>
@@ -3828,11 +3873,11 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
     </aside>
   </div>
 
-  <!-- MEGA Mushaf Styles, Frames & Quranic Calligraphy Fonts Studio Modal (v9.3.0) -->
+  <!-- MEGA Mushaf Styles, Frames & Quranic Calligraphy Fonts Studio Modal (v9.3.1) -->
   <div id="mushafStyleModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('mushafStyleModal')">
     <div class="modal" style="max-width:670px;">
       <div class="modal-header">
-        <h3>📖 استوديو أشكال المصحف الشامل (v9.3.0)</h3>
+        <h3>📖 استوديو أشكال المصحف الشامل (v9.3.1)</h3>
         <button class="icon-btn" onclick="closeModal('mushafStyleModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -4072,7 +4117,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="layoutStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layoutStudioModal')">
     <div class="modal" style="max-width:590px;">
       <div class="modal-header">
-        <h3>⊞ طرق وأنظمة عرض القوائم (v9.3.0)</h3>
+        <h3>⊞ طرق وأنظمة عرض القوائم (v9.3.1)</h3>
         <button class="icon-btn" onclick="closeModal('layoutStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -4187,7 +4232,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والخلفيات (v9.3.0)</h3>
+        <h3>🎨 استوديو المظهر والخلفيات (v9.3.1)</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -4356,7 +4401,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
     </div>
   </div>
 
-  <!-- Course Viewer, Built-in Video/Audio Player & Direct Downloader Modal (v9.3.0) -->
+  <!-- Course Viewer, Built-in Video/Audio Player & Direct Downloader Modal (v9.3.1) -->
   <div id="courseViewerModal" class="modal-backdrop" onclick="if(event.target===this) closeCourseViewerModal()">
     <div class="modal" style="max-width:680px;">
       <div class="modal-header">

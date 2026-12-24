@@ -1,5 +1,5 @@
 /* =================== MANARAH PWA OFFLINE SERVICE WORKER (iOS / Windows / macOS / Linux) =================== */
-const CACHE_NAME = 'manarah-pwa-v9.3.0';
+const CACHE_NAME = 'manarah-pwa-v9.3.1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -29,7 +29,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== 'manarah-offline-media-v1').map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
