@@ -6549,7 +6549,7 @@ window.jumpToHifzTracker = function() {
   openQuranSubScreen('hifz', '🧠 متابع الحفظ المرن');
 };
 
-// ---------------- 1. FLEXIBLE 4-UNIT QURAN MEMORIZATION & REVISION TRACKER (PAGES / RUB' / LINES / CUSTOM AYAHS) ----------------
+// ---------------- 1. DUAL-TRACK FLEXIBLE QURAN MEMORIZATION & INDEPENDENT PAST REVISION ENGINE (v9.2.8) ----------------
 const SURAH_START_PAGES = [
   1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,
   322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,
@@ -6563,14 +6563,15 @@ const JUZ_START_PAGES = [
   302,322,342,362,382,402,422,442,462,482,502,522,542,562,582
 ];
 
-function getSurahNameByPage(p) {
+function getSurahIdxByPage(p) {
   let idx = 0;
   for (let i = 0; i < SURAH_START_PAGES.length; i++) {
     if (SURAH_START_PAGES[i] <= p) idx = i;
     else break;
   }
-  return SURAHS[idx] || 'الفاتحة';
+  return idx;
 }
+function getSurahNameByPage(p) { return SURAHS[getSurahIdxByPage(p)] || 'الفاتحة'; }
 function getJuzByPage(p) {
   let j = 1;
   for (let i = 0; i < JUZ_START_PAGES.length; i++) {
@@ -6579,34 +6580,70 @@ function getJuzByPage(p) {
   }
   return j;
 }
+function pageToApproxRub(p) {
+  return Math.max(1, Math.min(240, Math.round(((Math.max(1, Math.min(604, p)) - 1) / 603) * 239) + 1));
+}
+function rubToApproxPage(r) {
+  return Math.max(1, Math.min(604, Math.round(((Math.max(1, Math.min(240, r)) - 1) / 239) * 603) + 1));
+}
+function getSurahStartRub(sNum) {
+  const p = SURAH_START_PAGES[Math.max(0, Math.min(113, (Number(sNum) || 1) - 1))] || 1;
+  return pageToApproxRub(p);
+}
 
 function getHifzState() {
   const def = {
-    unit: 'pages', // 'pages' | 'rub' | 'lines' | 'ayahs'
-    dir: 'nas_to_fatiha',
-    customSurah: 78,
+    // Track 1: New Memorization (الحفظ الجديد)
+    unit: 'pages',       // 'pages' | 'rub' | 'lines' | 'ayahs'
+    dir: 'fatiha_to_nas',// 'fatiha_to_nas' (forward) | 'nas_to_fatiha' (backward)
+    customSurah: 1,
     dailyAyahs: 5,
-    dailyPages: 1,       // 0.5, 1, 1.5, 2, 3
-    dailyRubs: 1,        // 0.5, 1, 2, 4
-    dailyLines: 5,       // 3, 5, 7, 10, 12, 15
-    pageCursor: 604,     // current Mushaf page (1..604)
-    pageLineOffset: 0,   // lines done on current page (0..14)
-    rubCursor: 240,      // current Rub' (1..240)
+    dailyPages: 1,
+    dailyRubs: 1,
+    dailyLines: 5,
+    pageCursor: 1,
+    pageLineOffset: 0,
+    rubCursor: 1,
     rubHalfDone: false,
-    memorizedPages: [],  // [pageNum, ...]
-    memorizedRubs: [],   // [rubNum, ...]
+    memorizedPages: [],
+    memorizedRubs: [],
     totalLinesDone: 0,
     weekdays: [0, 1, 2, 3, 4, 6],
     remindTime: '06:30',
     memorized: {},
     revisions: [],
     logs: [],
-    todayAdjustedTarget: null, // { date, unit, amount }
-    todayPostponed: ''
+    todayAdjustedTarget: null,
+    todayPostponed: '',
+
+    // Track 2: Independent Past Revision (المراجعة الماضي)
+    pastRev: {
+      unit: 'rub',        // 'rub' | 'pages' | 'juz' | 'surahs'
+      dir: 'bottom_up',   // 'bottom_up' (من الناس لأعلى) | 'top_down' (من البقرة لأسفل)
+      startSurah: 114,    // 1..114
+      endSurah: 0,        // 0 = كامل المصحف، أو رقم سورة للوقوف وإعادة الدورة عندها
+      rubCursor: 240,     // 1..240
+      pageCursor: 604,    // 1..604
+      juzCursor: 30,      // 1..30
+      surahCursor: 114,   // 1..114
+      dailyRubs: 4,       // مثال: 4 أرباع = حزب يومياً
+      dailyPages: 4,
+      dailyJuz: 1,
+      dailySurahs: 1,
+      cycleCount: 1,
+      totalDoneUnits: 0,
+      todayAdjusted: null,
+      todayPostponed: '',
+      lastDoneDate: ''
+    }
   };
   try {
     const saved = JSON.parse(localStorage.getItem('manarah_hifz_state_v1') || 'null');
-    return saved ? { ...def, ...saved } : def;
+    if (!saved) return def;
+    const merged = { ...def, ...saved };
+    merged.pastRev = { ...def.pastRev, ...(saved.pastRev || {}) };
+    if (merged.dir === 'custom_surah') merged.dir = 'fatiha_to_nas';
+    return merged;
   } catch (e) { return def; }
 }
 function saveHifzState(st) {
@@ -6614,15 +6651,16 @@ function saveHifzState(st) {
 }
 
 function getHifzOrderList(st) {
-  if (st.dir === 'custom_surah') {
-    const start = Math.max(1, Math.min(114, Number(st.customSurah) || 78));
-    const arr = [start];
-    for (let i = start + 1; i <= 114; i++) arr.push(i);
-    for (let i = start - 1; i >= 1; i--) arr.push(i);
-    return arr;
+  const start = Math.max(1, Math.min(114, Number(st.customSurah) || (st.dir === 'nas_to_fatiha' ? 114 : 1)));
+  const arr = [];
+  if (st.dir === 'nas_to_fatiha') {
+    for (let i = start; i >= 1; i--) arr.push(i);
+    for (let i = 114; i > start; i--) arr.push(i);
+  } else {
+    for (let i = start; i <= 114; i++) arr.push(i);
+    for (let i = 1; i < start; i++) arr.push(i);
   }
-  if (st.dir === 'fatiha_to_nas') return Array.from({ length: 114 }, (_, i) => i + 1);
-  return Array.from({ length: 114 }, (_, i) => 114 - i);
+  return arr;
 }
 
 function getTodayEffectiveAmount(st) {
@@ -6645,7 +6683,6 @@ function computeNextHifzTask(st) {
     const doneSet = new Set(st.memorizedPages || []);
     if (doneSet.size >= 604) return null;
     let p = Math.max(1, Math.min(604, Number(st.pageCursor) || (reverse ? 604 : 1)));
-    // Advance past already-completed pages
     let guard = 0;
     while (doneSet.has(p) && guard < 604) {
       p = reverse ? (p > 1 ? p - 1 : 604) : (p < 604 ? p + 1 : 1);
@@ -6657,7 +6694,7 @@ function computeNextHifzTask(st) {
       const toL = lineOff < 8 ? 7 : 15;
       return {
         unit: 'pages', amount: 0.5, page: p, endPage: p, fromLine: fromL, toLine: toL,
-        title: `نصف وجه — صفحة ${p} (سورة ${getSurahNameByPage(p)}) • الأسطر ${fromL} ← ${toL}`,
+        title: `نصف وجه جديد — صفحة ${p} (سورة ${getSurahNameByPage(p)}) • الأسطر ${fromL} ← ${toL}`,
         shortLabel: `صفحة ${p} (أسطر ${fromL}–${toL})`
       };
     }
@@ -6671,8 +6708,8 @@ function computeNextHifzTask(st) {
     }
     const pFirst = pagesList[0], pLast = pagesList[pagesList.length - 1];
     const lbl = pagesList.length === 1
-      ? `وجه كامل — صفحة ${pFirst} (سورة ${getSurahNameByPage(pFirst)} • جزء ${getJuzByPage(pFirst)})`
-      : `${pagesList.length} أوجه — صفحات ${pFirst} إلى ${pLast} (جزء ${getJuzByPage(pFirst)})`;
+      ? `وجه جديد — صفحة ${pFirst} (سورة ${getSurahNameByPage(pFirst)} • جزء ${getJuzByPage(pFirst)})`
+      : `${pagesList.length} أوجه جديدة — صفحات ${pFirst} إلى ${pLast} (سورة ${getSurahNameByPage(pFirst)})`;
     return {
       unit: 'pages', amount: whole, page: pFirst, endPage: pLast, pagesList,
       title: lbl,
@@ -6694,7 +6731,7 @@ function computeNextHifzTask(st) {
     const endLine = Math.min(15, startLine + linesAmt - 1);
     return {
       unit: 'lines', amount: linesAmt, page: p, fromLine: startLine, toLine: endLine,
-      title: `${endLine - startLine + 1} أسطر — صفحة ${p} (سورة ${getSurahNameByPage(p)}) • من السطر ${startLine} إلى ${endLine}`,
+      title: `${endLine - startLine + 1} أسطر جديدة — صفحة ${p} (سورة ${getSurahNameByPage(p)}) • سطر ${startLine} ← ${endLine}`,
       shortLabel: `صفحة ${p} (سطر ${startLine}–${endLine})`
     };
   }
@@ -6708,7 +6745,7 @@ function computeNextHifzTask(st) {
       r = reverse ? (r > 1 ? r - 1 : 240) : (r < 240 ? r + 1 : 1);
       guard++;
     }
-    const approxPage = Math.max(1, Math.min(604, Math.round(((r - 1) / 240) * 604) + 1));
+    const approxPage = rubToApproxPage(r);
     const juzNum = Math.ceil(r / 8);
     const hizbNum = Math.ceil(r / 4);
     const rubInHizb = ((r - 1) % 4) + 1;
@@ -6716,7 +6753,7 @@ function computeNextHifzTask(st) {
       const partTxt = st.rubHalfDone ? 'النصف الثاني' : 'النصف الأول';
       return {
         unit: 'rub', amount: 0.5, rub: r, page: approxPage,
-        title: `${partTxt} من الربع ${r} (جزء ${juzNum} • حزب ${hizbNum} • ربع ${rubInHizb})`,
+        title: `${partTxt} من الربع ${r} (سورة ${getSurahNameByPage(approxPage)} • جزء ${juzNum})`,
         shortLabel: `الربع ${r} (${partTxt})`
       };
     }
@@ -6729,8 +6766,8 @@ function computeNextHifzTask(st) {
       if (rubList.includes(cur)) break;
     }
     const lbl = rubList.length === 1
-      ? `ربع كامل — الربع ${r} (جزء ${juzNum} • حزب ${hizbNum} • ربع ${rubInHizb})`
-      : `${rubList.length} أرباع — من الربع ${rubList[0]} إلى ${rubList[rubList.length - 1]} (جزء ${juzNum})`;
+      ? `ربع جديد — الربع ${r} (سورة ${getSurahNameByPage(approxPage)} • جزء ${juzNum} • حزب ${hizbNum} • ربع ${rubInHizb})`
+      : `${rubList.length} أرباع جديدة — من الربع ${rubList[0]} إلى ${rubList[rubList.length - 1]} (جزء ${juzNum})`;
     return {
       unit: 'rub', amount: whole, rub: r, rubList, page: approxPage,
       title: lbl,
@@ -6738,7 +6775,6 @@ function computeNextHifzTask(st) {
     };
   }
 
-  // Default: Flexible Daily Ayahs
   const order = getHifzOrderList(st);
   const ayahAmt = Math.max(1, Math.round(amt));
   for (const sNum of order) {
@@ -6758,6 +6794,143 @@ function computeNextHifzTask(st) {
   return null;
 }
 
+// ---------------- INDEPENDENT TRACK 2: PAST REVISION (المراجعة الماضي) ----------------
+function getPastRevEffectiveAmount(pr) {
+  const todayKey = getTodayDateKeyStr();
+  if (pr.todayAdjusted && pr.todayAdjusted.date === todayKey && pr.todayAdjusted.unit === pr.unit) {
+    return Number(pr.todayAdjusted.amount);
+  }
+  if (pr.unit === 'pages') return Number(pr.dailyPages) || 4;
+  if (pr.unit === 'juz') return Number(pr.dailyJuz) || 1;
+  if (pr.unit === 'surahs') return Number(pr.dailySurahs) || 1;
+  return Number(pr.dailyRubs) || 4;
+}
+
+function getPastRevRangeBounds(pr) {
+  const isUp = pr.dir === 'bottom_up';
+  const startS = Math.max(1, Math.min(114, Number(pr.startSurah) || (isUp ? 114 : 1)));
+  const endS = Number(pr.endSurah) || 0;
+  if (pr.unit === 'rub') {
+    const startVal = isUp ? (startS === 114 ? 240 : getSurahStartRub(startS)) : getSurahStartRub(startS);
+    const stopVal = endS ? getSurahStartRub(endS) : (isUp ? 1 : 240);
+    return { min: 1, max: 240, startVal, stopVal };
+  }
+  if (pr.unit === 'pages') {
+    const startVal = isUp ? (startS === 114 ? 604 : SURAH_START_PAGES[startS - 1]) : SURAH_START_PAGES[startS - 1];
+    const stopVal = endS ? SURAH_START_PAGES[endS - 1] : (isUp ? 1 : 604);
+    return { min: 1, max: 604, startVal, stopVal };
+  }
+  if (pr.unit === 'juz') {
+    const startVal = getJuzByPage(SURAH_START_PAGES[startS - 1] || 1);
+    const stopVal = endS ? getJuzByPage(SURAH_START_PAGES[endS - 1] || 1) : (isUp ? 1 : 30);
+    return { min: 1, max: 30, startVal, stopVal };
+  }
+  return { min: 1, max: 114, startVal: startS, stopVal: endS || (isUp ? 1 : 114) };
+}
+
+function computeTodayPastRevTask(st) {
+  const pr = st.pastRev;
+  const unit = pr.unit || 'rub';
+  const amt = Math.max(0.5, getPastRevEffectiveAmount(pr));
+  const isUp = pr.dir === 'bottom_up';
+  const bounds = getPastRevRangeBounds(pr);
+
+  if (unit === 'rub') {
+    const cur = Math.max(1, Math.min(240, Number(pr.rubCursor) || bounds.startVal));
+    const count = Math.max(1, Math.round(amt));
+    const list = [];
+    let c = cur;
+    for (let i = 0; i < count; i++) {
+      list.push(c);
+      if (isUp && c <= bounds.stopVal) break;
+      if (!isUp && c >= bounds.stopVal) break;
+      c = isUp ? c - 1 : c + 1;
+      if (c < 1 || c > 240) break;
+    }
+    const firstR = list[0], lastR = list[list.length - 1];
+    const pFirst = rubToApproxPage(firstR), pLast = rubToApproxPage(lastR);
+    const sFirst = getSurahNameByPage(pFirst), sLast = getSurahNameByPage(pLast);
+    const jFirst = Math.ceil(firstR / 8);
+    const title = list.length === 1
+      ? `الربع ${firstR} (جزء ${jFirst} • سورة ${sFirst} • ص ${pFirst})`
+      : `${list.length} أرباع (${firstR} ← ${lastR}) • من سورة ${sFirst} إلى ${sLast} (جزء ${jFirst})`;
+    return {
+      unit: 'rub', list, rub: firstR, endRub: lastR, page: pFirst, endPage: pLast,
+      surahNum: getSurahIdxByPage(pFirst) + 1,
+      title, shortLabel: list.length === 1 ? `الربع ${firstR}` : `${list.length} أرباع (${firstR}–${lastR})`
+    };
+  }
+
+  if (unit === 'pages') {
+    const cur = Math.max(1, Math.min(604, Number(pr.pageCursor) || bounds.startVal));
+    const count = Math.max(1, Math.round(amt));
+    const list = [];
+    let c = cur;
+    for (let i = 0; i < count; i++) {
+      list.push(c);
+      if (isUp && c <= bounds.stopVal) break;
+      if (!isUp && c >= bounds.stopVal) break;
+      c = isUp ? c - 1 : c + 1;
+      if (c < 1 || c > 604) break;
+    }
+    const pFirst = list[0], pLast = list[list.length - 1];
+    const title = list.length === 1
+      ? `وجه واحد — صفحة ${pFirst} (سورة ${getSurahNameByPage(pFirst)} • جزء ${getJuzByPage(pFirst)})`
+      : `${list.length} أوجه — صفحات ${pFirst} ← ${pLast} (${getSurahNameByPage(pFirst)} ← ${getSurahNameByPage(pLast)})`;
+    return {
+      unit: 'pages', list, page: pFirst, endPage: pLast,
+      surahNum: getSurahIdxByPage(pFirst) + 1,
+      title, shortLabel: list.length === 1 ? `صفحة ${pFirst}` : `صفحات ${pFirst}–${pLast}`
+    };
+  }
+
+  if (unit === 'juz') {
+    const cur = Math.max(1, Math.min(30, Number(pr.juzCursor) || bounds.startVal));
+    const count = Math.max(1, Math.round(amt));
+    const list = [];
+    let c = cur;
+    for (let i = 0; i < count; i++) {
+      list.push(c);
+      if (isUp && c <= bounds.stopVal) break;
+      if (!isUp && c >= bounds.stopVal) break;
+      c = isUp ? c - 1 : c + 1;
+      if (c < 1 || c > 30) break;
+    }
+    const jFirst = list[0], jLast = list[list.length - 1];
+    const pFirst = JUZ_START_PAGES[jFirst - 1] || 1;
+    const title = list.length === 1
+      ? `الجزء ${jFirst} كاملاً (يبدأ من صفحة ${pFirst} — سورة ${getSurahNameByPage(pFirst)})`
+      : `${list.length} أجزاء — من الجزء ${jFirst} إلى الجزء ${jLast}`;
+    return {
+      unit: 'juz', list, juz: jFirst, page: pFirst,
+      surahNum: getSurahIdxByPage(pFirst) + 1,
+      title, shortLabel: list.length === 1 ? `الجزء ${jFirst}` : `أجزاء ${jFirst}–${jLast}`
+    };
+  }
+
+  // Surahs
+  const cur = Math.max(1, Math.min(114, Number(pr.surahCursor) || bounds.startVal));
+  const count = Math.max(1, Math.round(amt));
+  const list = [];
+  let c = cur;
+  for (let i = 0; i < count; i++) {
+    list.push(c);
+    if (isUp && c <= bounds.stopVal) break;
+    if (!isUp && c >= bounds.stopVal) break;
+    c = isUp ? c - 1 : c + 1;
+    if (c < 1 || c > 114) break;
+  }
+  const sFirst = list[0], sLast = list[list.length - 1];
+  const pFirst = SURAH_START_PAGES[sFirst - 1] || 1;
+  const title = list.length === 1
+    ? `سورة ${SURAHS[sFirst - 1]} كاملة (ص ${pFirst})`
+    : `${list.length} سور — من سورة ${SURAHS[sFirst - 1]} إلى سورة ${SURAHS[sLast - 1]}`;
+  return {
+    unit: 'surahs', list, surahNum: sFirst, page: pFirst,
+    title, shortLabel: list.length === 1 ? `سورة ${SURAHS[sFirst - 1]}` : `${list.length} سور`
+  };
+}
+
 function computeHifzStreak(logs) {
   const set = new Set(logs || []);
   let streak = 0;
@@ -6771,6 +6944,7 @@ function computeHifzStreak(logs) {
   return streak;
 }
 
+// ---- Track 1 UI Actions ----
 window.switchHifzUnit = function(unit) {
   const st = getHifzState();
   st.unit = unit;
@@ -6785,13 +6959,9 @@ window.adjustTodayHifzAmount = function(delta) {
   const todayKey = getTodayDateKeyStr();
   const cur = getTodayEffectiveAmount(st);
   let nextVal = cur;
-  if (st.unit === 'pages' || st.unit === 'rub') {
-    nextVal = Math.max(0.5, Math.min(6, Math.round((cur + delta * 0.5) * 2) / 2));
-  } else if (st.unit === 'lines') {
-    nextVal = Math.max(1, Math.min(15, Math.round(cur + delta)));
-  } else {
-    nextVal = Math.max(1, Math.min(60, Math.round(cur + delta)));
-  }
+  if (st.unit === 'pages' || st.unit === 'rub') nextVal = Math.max(0.5, Math.min(8, Math.round((cur + delta * 0.5) * 2) / 2));
+  else if (st.unit === 'lines') nextVal = Math.max(1, Math.min(15, Math.round(cur + delta)));
+  else nextVal = Math.max(1, Math.min(60, Math.round(cur + delta)));
   st.todayAdjustedTarget = { date: todayKey, unit: st.unit, amount: nextVal };
   st.todayPostponed = '';
   saveHifzState(st);
@@ -6802,35 +6972,40 @@ window.setTodayHifzCustomNumber = function(val) {
   const num = parseFloat(val);
   if (isNaN(num) || num <= 0) return;
   const st = getHifzState();
-  const todayKey = getTodayDateKeyStr();
   const clamped = st.unit === 'lines' ? Math.max(1, Math.min(15, Math.round(num)))
     : (st.unit === 'ayahs' ? Math.max(1, Math.min(100, Math.round(num))) : Math.max(0.5, Math.min(10, num)));
-  st.todayAdjustedTarget = { date: todayKey, unit: st.unit, amount: clamped };
+  st.todayAdjustedTarget = { date: getTodayDateKeyStr(), unit: st.unit, amount: clamped };
   st.todayPostponed = '';
   saveHifzState(st);
   renderHifzTrackerUI();
 };
 
-window.onHifzDirChange = function() {
-  const sel = document.getElementById('hifzDirSel');
+window.onHifzStartSurahPicked = function() {
+  const sSel = document.getElementById('hifzStartSurahSel');
+  const inpP = document.getElementById('hifzStartPosInp');
+  if (!sSel || !inpP) return;
+  const sNum = Number(sSel.value) || 1;
   const st = getHifzState();
-  const wrapS = document.getElementById('hifzCustomSurahWrap');
+  if (st.unit === 'rub') inpP.value = String(getSurahStartRub(sNum));
+  else inpP.value = String(SURAH_START_PAGES[sNum - 1] || 1);
+};
+
+window.onHifzDirChange = function() {
+  const st = getHifzState();
   const wrapP = document.getElementById('hifzStartPosWrap');
   const lblP = document.getElementById('hifzStartPosLabel');
   const inpP = document.getElementById('hifzStartPosInp');
-  if (!sel) return;
+  if (!wrapP) return;
   if (st.unit === 'ayahs') {
-    if (wrapS) wrapS.style.display = sel.value === 'custom_surah' ? 'block' : 'none';
-    if (wrapP) wrapP.style.display = 'none';
+    wrapP.style.display = 'none';
   } else {
-    if (wrapS) wrapS.style.display = 'none';
-    if (wrapP) wrapP.style.display = 'block';
+    wrapP.style.display = 'block';
     if (st.unit === 'rub') {
       if (lblP) lblP.textContent = '📍 رقم الربع الحالي (1–240):';
-      if (inpP) { inpP.max = '240'; inpP.value = String(st.rubCursor || (sel.value === 'nas_to_fatiha' ? 240 : 1)); }
+      if (inpP) { inpP.max = '240'; inpP.value = String(st.rubCursor || getSurahStartRub(st.customSurah || 1)); }
     } else {
       if (lblP) lblP.textContent = '📍 رقم الصفحة الحالية بالمصحف (1–604):';
-      if (inpP) { inpP.max = '604'; inpP.value = String(st.pageCursor || (sel.value === 'nas_to_fatiha' ? 604 : 1)); }
+      if (inpP) { inpP.max = '604'; inpP.value = String(st.pageCursor || SURAH_START_PAGES[(st.customSurah || 1) - 1] || 1); }
     }
   }
 };
@@ -6847,14 +7022,16 @@ window.toggleHifzWeekday = function(dayIdx) {
 
 window.saveHifzPlanFromUI = function() {
   const st = getHifzState();
+  const sSel = document.getElementById('hifzStartSurahSel');
   const dirSel = document.getElementById('hifzDirSel');
-  const csSel = document.getElementById('hifzCustomSurahSel');
   const amtSel = document.getElementById('hifzDailyAmtSel');
   const startInp = document.getElementById('hifzStartPosInp');
   const rtInp = document.getElementById('hifzRemindTimeInp');
-  const prevDir = st.dir;
+
+  const pickedSurah = sSel ? (Number(sSel.value) || 1) : st.customSurah;
+  st.customSurah = pickedSurah;
   if (dirSel) st.dir = dirSel.value;
-  if (csSel) st.customSurah = Number(csSel.value) || 78;
+
   if (amtSel) {
     const v = parseFloat(amtSel.value);
     if (st.unit === 'pages') st.dailyPages = v || 1;
@@ -6862,14 +7039,21 @@ window.saveHifzPlanFromUI = function() {
     else if (st.unit === 'lines') st.dailyLines = v || 5;
     else st.dailyAyahs = v || 5;
   }
+
+  // Sync pageCursor & rubCursor directly from picked Surah or manual input!
+  const surahPage = SURAH_START_PAGES[pickedSurah - 1] || 1;
+  const surahRub = getSurahStartRub(pickedSurah);
   if (startInp && st.unit !== 'ayahs') {
     const sv = Number(startInp.value);
-    if (st.unit === 'rub' && sv >= 1 && sv <= 240) { st.rubCursor = sv; st.rubHalfDone = false; }
-    else if (sv >= 1 && sv <= 604) { st.pageCursor = sv; st.pageLineOffset = 0; }
-  } else if (prevDir !== st.dir) {
-    if (st.dir === 'fatiha_to_nas') { st.pageCursor = 1; st.rubCursor = 1; st.pageLineOffset = 0; }
-    if (st.dir === 'nas_to_fatiha') { st.pageCursor = 604; st.rubCursor = 240; st.pageLineOffset = 0; }
+    if (st.unit === 'rub' && sv >= 1 && sv <= 240) {
+      st.rubCursor = sv; st.rubHalfDone = false; st.pageCursor = rubToApproxPage(sv);
+    } else if (sv >= 1 && sv <= 604) {
+      st.pageCursor = sv; st.pageLineOffset = 0; st.rubCursor = pageToApproxRub(sv);
+    }
+  } else {
+    st.pageCursor = surahPage; st.pageLineOffset = 0; st.rubCursor = surahRub;
   }
+
   if (rtInp) st.remindTime = rtInp.value || '06:30';
   st.todayAdjustedTarget = null;
   st.todayPostponed = '';
@@ -6878,9 +7062,171 @@ window.saveHifzPlanFromUI = function() {
   scheduleHifzDailyNotification(true);
   const det = document.getElementById('hifzPlanDetails');
   if (det) det.open = false;
-  alert('✅ تم حفظ خطة الحفظ المرنة بنجاح!');
+  alert(`✅ تم ضبط ورد الحفظ الجديد بنجاح بدءاً من سورة ${SURAHS[pickedSurah - 1]} (ص ${st.pageCursor})!`);
 };
 
+// ---- Track 2 (Past Revision) UI Actions ----
+window.switchPastRevUnit = function(unit) {
+  const st = getHifzState();
+  st.pastRev.unit = unit;
+  st.pastRev.todayAdjusted = null;
+  st.pastRev.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.adjustTodayPastRevAmount = function(delta) {
+  const st = getHifzState();
+  const pr = st.pastRev;
+  const cur = getPastRevEffectiveAmount(pr);
+  const maxV = pr.unit === 'juz' ? 10 : (pr.unit === 'pages' ? 40 : (pr.unit === 'surahs' ? 20 : 16));
+  const next = Math.max(1, Math.min(maxV, Math.round(cur + delta)));
+  pr.todayAdjusted = { date: getTodayDateKeyStr(), unit: pr.unit, amount: next };
+  pr.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.setTodayPastRevCustomNumber = function(val) {
+  const n = Math.round(parseFloat(val));
+  if (isNaN(n) || n < 1) return;
+  const st = getHifzState();
+  st.pastRev.todayAdjusted = { date: getTodayDateKeyStr(), unit: st.pastRev.unit, amount: Math.min(40, n) };
+  st.pastRev.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.onPastRevStartSurahPicked = function() {
+  const sSel = document.getElementById('pastRevStartSurahSel');
+  const curInp = document.getElementById('pastRevCursorInp');
+  if (!sSel || !curInp) return;
+  const sNum = Number(sSel.value) || 114;
+  const st = getHifzState();
+  const u = st.pastRev.unit || 'rub';
+  if (u === 'rub') curInp.value = String(sNum === 114 ? 240 : getSurahStartRub(sNum));
+  else if (u === 'pages') curInp.value = String(sNum === 114 ? 604 : (SURAH_START_PAGES[sNum - 1] || 1));
+  else if (u === 'juz') curInp.value = String(getJuzByPage(SURAH_START_PAGES[sNum - 1] || 1));
+  else curInp.value = String(sNum);
+};
+
+window.onPastRevConfigChange = function() {
+  const dirSel = document.getElementById('pastRevDirSel');
+  const sSel = document.getElementById('pastRevStartSurahSel');
+  if (!dirSel || !sSel) return;
+  if (dirSel.value === 'bottom_up' && Number(sSel.value) === 1) {
+    sSel.value = '114';
+    onPastRevStartSurahPicked();
+  } else if (dirSel.value === 'top_down' && Number(sSel.value) === 114) {
+    sSel.value = '1';
+    onPastRevStartSurahPicked();
+  }
+};
+
+window.savePastRevPlanFromUI = function() {
+  const st = getHifzState();
+  const pr = st.pastRev;
+  const dirSel = document.getElementById('pastRevDirSel');
+  const sSel = document.getElementById('pastRevStartSurahSel');
+  const eSel = document.getElementById('pastRevEndSurahSel');
+  const curInp = document.getElementById('pastRevCursorInp');
+  const amtSel = document.getElementById('pastRevAmtSel');
+
+  if (dirSel) pr.dir = dirSel.value;
+  if (sSel) pr.startSurah = Number(sSel.value) || (pr.dir === 'bottom_up' ? 114 : 1);
+  if (eSel) pr.endSurah = Number(eSel.value) || 0;
+  if (amtSel) {
+    const v = Number(amtSel.value) || 1;
+    if (pr.unit === 'rub') pr.dailyRubs = v;
+    else if (pr.unit === 'pages') pr.dailyPages = v;
+    else if (pr.unit === 'juz') pr.dailyJuz = v;
+    else pr.dailySurahs = v;
+  }
+  const cv = curInp ? Number(curInp.value) : 0;
+  if (pr.unit === 'rub') pr.rubCursor = Math.max(1, Math.min(240, cv || (pr.startSurah === 114 ? 240 : getSurahStartRub(pr.startSurah))));
+  else if (pr.unit === 'pages') pr.pageCursor = Math.max(1, Math.min(604, cv || (pr.startSurah === 114 ? 604 : SURAH_START_PAGES[pr.startSurah - 1])));
+  else if (pr.unit === 'juz') pr.juzCursor = Math.max(1, Math.min(30, cv || getJuzByPage(SURAH_START_PAGES[pr.startSurah - 1])));
+  else pr.surahCursor = Math.max(1, Math.min(114, cv || pr.startSurah));
+
+  pr.todayAdjusted = null;
+  pr.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+  scheduleHifzDailyNotification(true);
+  const det = document.getElementById('pastRevPlanDetails');
+  if (det) det.open = false;
+  alert(`✅ تم ضبط ورد المراجعة الماضي بنجاح بدءاً من سورة ${SURAHS[pr.startSurah - 1]}!`);
+};
+
+window.resetPastRevCycleNow = function() {
+  const st = getHifzState();
+  const pr = st.pastRev;
+  const b = getPastRevRangeBounds(pr);
+  if (pr.unit === 'rub') pr.rubCursor = b.startVal;
+  else if (pr.unit === 'pages') pr.pageCursor = b.startVal;
+  else if (pr.unit === 'juz') pr.juzCursor = b.startVal;
+  else pr.surahCursor = b.startVal;
+  pr.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+window.openTodayPastRevInMushaf = function() {
+  const st = getHifzState();
+  const t = computeTodayPastRevTask(st);
+  if (!t) return;
+  if (t.unit === 'rub' && t.rub) openMushafRubScreen(t.rub, 'مراجعة الماضي: ' + t.title);
+  else openMushafPageScreen(t.page || 1, 'مراجعة الماضي: ' + t.title);
+};
+
+window.completeTodayPastRev = function() {
+  const st = getHifzState();
+  const pr = st.pastRev;
+  const t = computeTodayPastRevTask(st);
+  if (!t) return;
+  const isUp = pr.dir === 'bottom_up';
+  const b = getPastRevRangeBounds(pr);
+  const lastDone = t.list[t.list.length - 1];
+  let nextPos = isUp ? lastDone - 1 : lastDone + 1;
+  let completedCycle = false;
+
+  if ((isUp && nextPos < b.stopVal) || (!isUp && nextPos > b.stopVal) || nextPos < b.min || nextPos > b.max) {
+    nextPos = b.startVal;
+    pr.cycleCount = (Number(pr.cycleCount) || 1) + 1;
+    completedCycle = true;
+  }
+
+  if (pr.unit === 'rub') pr.rubCursor = nextPos;
+  else if (pr.unit === 'pages') pr.pageCursor = nextPos;
+  else if (pr.unit === 'juz') pr.juzCursor = nextPos;
+  else pr.surahCursor = nextPos;
+
+  const todayKey = getTodayDateKeyStr();
+  pr.totalDoneUnits = (Number(pr.totalDoneUnits) || 0) + t.list.length;
+  pr.lastDoneDate = todayKey;
+  pr.todayAdjusted = null;
+  pr.todayPostponed = '';
+  if (!st.logs.includes(todayKey)) st.logs.push(todayKey);
+  saveHifzState(st);
+  renderHifzTrackerUI();
+  if (navigator.vibrate) navigator.vibrate([45, 35, 75]);
+  speakArabicPhrase(completedCycle ? 'ما شاء الله، أتممت دورة المراجعة كاملة وبدأت دورة جديدة' : `بارك الله فيك، تم تسجيل مراجعة ${t.shortLabel}`);
+};
+
+window.postponeTodayPastRev = function() {
+  const st = getHifzState();
+  st.pastRev.todayPostponed = getTodayDateKeyStr();
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+window.resumeTodayPastRev = function() {
+  const st = getHifzState();
+  st.pastRev.todayPostponed = '';
+  saveHifzState(st);
+  renderHifzTrackerUI();
+};
+
+// ---- Shared Reader / Completion Actions for Track 1 ----
 window.openHifzChunkInReader = async function(surahNum, fromAyah, toAyah) {
   activeHifzHighlightRange = { surahNum, from: fromAyah, to: toAyah };
   await openSurah(surahNum, SURAHS[surahNum - 1] || '');
@@ -6898,14 +7244,8 @@ window.openCurrentHifzTaskInMushaf = function() {
   const st = getHifzState();
   const task = computeNextHifzTask(st);
   if (!task) return;
-  if (task.unit === 'rub') {
-    openMushafRubScreen(task.rub, task.title);
-    return;
-  }
-  if (task.unit === 'pages' || task.unit === 'lines') {
-    openMushafPageScreen(task.page, task.title);
-    return;
-  }
+  if (task.unit === 'rub') { openMushafRubScreen(task.rub, task.title); return; }
+  if (task.unit === 'pages' || task.unit === 'lines') { openMushafPageScreen(task.page, task.title); return; }
   openHifzChunkInReader(task.surahNum, task.from, task.to);
 };
 
@@ -6950,9 +7290,8 @@ window.completeTodayHifzChunk = function() {
   } else if (task.unit === 'rub') {
     if (!Array.isArray(st.memorizedRubs)) st.memorizedRubs = [];
     if (task.amount === 0.5) {
-      if (!st.rubHalfDone) {
-        st.rubHalfDone = true;
-      } else {
+      if (!st.rubHalfDone) { st.rubHalfDone = true; }
+      else {
         if (!st.memorizedRubs.includes(task.rub)) st.memorizedRubs.push(task.rub);
         st.rubHalfDone = false;
         st.rubCursor = reverse ? Math.max(1, task.rub - 1) : Math.min(240, task.rub + 1);
@@ -6981,24 +7320,19 @@ window.completeTodayHifzChunk = function() {
 
 window.lightenTodayHifz = function() {
   const st = getHifzState();
-  const todayKey = getTodayDateKeyStr();
   const cur = getTodayEffectiveAmount(st);
-  let lighter = cur;
-  if (st.unit === 'pages' || st.unit === 'rub') lighter = Math.max(0.5, Math.round((cur / 2) * 2) / 2);
-  else lighter = Math.max(2, Math.ceil(cur / 2));
-  st.todayAdjustedTarget = { date: todayKey, unit: st.unit, amount: lighter };
+  const lighter = (st.unit === 'pages' || st.unit === 'rub') ? Math.max(0.5, Math.round((cur / 2) * 2) / 2) : Math.max(2, Math.ceil(cur / 2));
+  st.todayAdjustedTarget = { date: getTodayDateKeyStr(), unit: st.unit, amount: lighter };
   st.todayPostponed = '';
   saveHifzState(st);
   renderHifzTrackerUI();
 };
-
 window.postponeTodayHifz = function() {
   const st = getHifzState();
   st.todayPostponed = getTodayDateKeyStr();
   saveHifzState(st);
   renderHifzTrackerUI();
 };
-
 window.resumeTodayHifz = function() {
   const st = getHifzState();
   st.todayPostponed = '';
@@ -7010,8 +7344,8 @@ window.openHifzRevisionItem = function(revId) {
   const st = getHifzState();
   const r = (st.revisions || []).find(x => x.id === revId);
   if (!r) return;
-  if (r.unit === 'rub' && r.rub) openMushafRubScreen(r.rub, 'مراجعة ' + (r.label || ('الربع ' + r.rub)));
-  else if ((r.unit === 'pages' || r.unit === 'lines') && r.page) openMushafPageScreen(r.page, 'مراجعة ' + (r.label || ('صفحة ' + r.page)));
+  if (r.unit === 'rub' && r.rub) openMushafRubScreen(r.rub, 'تثبيت: ' + (r.label || ('الربع ' + r.rub)));
+  else if ((r.unit === 'pages' || r.unit === 'lines') && r.page) openMushafPageScreen(r.page, 'تثبيت: ' + (r.label || ('صفحة ' + r.page)));
   else if (r.surahNum) openVoiceTasmeeModal(r.surahNum, r.from, r.to, false);
 };
 
@@ -7064,64 +7398,68 @@ window.scheduleHifzDailyNotification = async function(silent) {
   const [hh, mm] = String(st.remindTime || '06:30').split(':').map(Number);
   const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
   if (!LN) {
-    if (!silent) alert(`✅ تم ضبط موعد تذكير الحفظ اليومي على الساعة ${st.remindTime}.`);
+    if (!silent) alert(`✅ تم ضبط موعد تذكير الحفظ والمراجعة اليومي على الساعة ${st.remindTime}.`);
     return;
   }
   try {
     await LN.requestPermissions();
     await LN.cancel({ notifications: [{ id: 9201 }] }).catch(() => {});
-    const task = computeNextHifzTask(st);
-    const bodyTxt = task ? `ورد حفظك اليوم: ${task.title} — افتح منارة وابدأ الآن!` : 'حان موعد مراجعة حفظ القرآن الكريم!';
+    const tNew = computeNextHifzTask(st);
+    const tRev = computeTodayPastRevTask(st);
+    const bodyTxt = `الجديد: ${tNew ? tNew.shortLabel : 'مكتمل'} • المراجعة: ${tRev ? tRev.shortLabel : ''}`;
     await LN.schedule({
       notifications: [{
         id: 9201,
-        title: '🧠 تذكير متابع حفظ القرآن — منارة',
+        title: '🧠 تذكير رحلة الحفظ والمراجعة — منارة',
         body: bodyTxt,
         channelId: 'manarah_alerts_v1',
         schedule: { on: { hour: isNaN(hh) ? 6 : hh, minute: isNaN(mm) ? 30 : mm }, repeats: true, allowWhileIdle: true }
       }]
     });
-    if (!silent) alert(`✅ تم تفعيل تذكير الحفظ اليومي الساعة ${st.remindTime}!`);
+    if (!silent) alert(`✅ تم تفعيل تذكير الحفظ والمراجعة اليومي الساعة ${st.remindTime}!`);
   } catch (e) {}
 };
 
 window.renderHifzTrackerUI = function() {
   const st = getHifzState();
+  const pr = st.pastRev;
   const unit = st.unit || 'pages';
   const todayKey = getTodayDateKeyStr();
   const todayDow = new Date().getDay();
 
-  // Highlight active unit chip
-  document.querySelectorAll('#hifzUnitChips .chip').forEach(c => {
-    c.classList.toggle('active', c.dataset.hunit === unit);
+  // Populate Surah dropdowns once
+  const surahOpts = SURAHS.map((n, i) => `<option value="${i + 1}">${i + 1}. سورة ${n} (ص ${SURAH_START_PAGES[i]})</option>`).join('');
+  ['hifzStartSurahSel', 'pastRevStartSurahSel'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && !el.options.length) el.innerHTML = surahOpts;
   });
-
-  // Populate custom surah dropdown once
-  const csSel = document.getElementById('hifzCustomSurahSel');
-  if (csSel && !csSel.options.length) {
-    csSel.innerHTML = SURAHS.map((n, i) => `<option value="${i + 1}">${i + 1}. سورة ${n} (${SURAH_AYAH_COUNTS[i]} آية)</option>`).join('');
+  const endRevSel = document.getElementById('pastRevEndSurahSel');
+  if (endRevSel && !endRevSel.options.length) {
+    endRevSel.innerHTML = '<option value="0">بدون حد (كامل المصحف)</option>' + surahOpts;
   }
-  if (document.getElementById('hifzDirSel')) document.getElementById('hifzDirSel').value = st.dir;
-  if (csSel) csSel.value = String(st.customSurah || 78);
 
-  // Populate daily amount dropdown according to chosen unit
+  // ---- TRACK 1 CONTROLS & RENDER ----
+  document.querySelectorAll('#hifzUnitChips .chip').forEach(c => c.classList.toggle('active', c.dataset.hunit === unit));
+  if (document.getElementById('hifzStartSurahSel')) document.getElementById('hifzStartSurahSel').value = String(st.customSurah || 1);
+  if (document.getElementById('hifzDirSel')) document.getElementById('hifzDirSel').value = st.dir === 'nas_to_fatiha' ? 'nas_to_fatiha' : 'fatiha_to_nas';
+
   const amtSel = document.getElementById('hifzDailyAmtSel');
   const amtLbl = document.getElementById('hifzDailyAmtLabel');
   if (amtSel) {
     if (unit === 'pages') {
-      if (amtLbl) amtLbl.textContent = '📄 مقدار الحفظ اليومي (بالوجه):';
-      amtSel.innerHTML = `<option value="0.5">نصف وجه (7 أسطر)</option><option value="1">وجه واحد (صفحة كاملة)</option><option value="2">وجهان (صفحتان)</option><option value="3">3 أوجه</option>`;
+      if (amtLbl) amtLbl.textContent = '📄 مقدار الجديد يومياً (بالوجه):';
+      amtSel.innerHTML = `<option value="0.5">نصف وجه (7 أسطر)</option><option value="1">وجه واحد (صفحة كاملة)</option><option value="2">وجهان</option><option value="3">3 أوجه</option>`;
       amtSel.value = String(st.dailyPages || 1);
     } else if (unit === 'rub') {
-      if (amtLbl) amtLbl.textContent = '💠 مقدار الحفظ اليومي (بالربع):';
-      amtSel.innerHTML = `<option value="0.5">نصف ربع</option><option value="1">ربع واحد (ثُمن جزء)</option><option value="2">ربعان (نصف حزب)</option><option value="4">حزب كامل (4 أرباع)</option>`;
+      if (amtLbl) amtLbl.textContent = '💠 مقدار الجديد يومياً (بالربع):';
+      amtSel.innerHTML = `<option value="0.5">نصف ربع</option><option value="1">ربع واحد</option><option value="2">ربعان</option><option value="3">3 أرباع</option><option value="4">4 أرباع (حزب)</option>`;
       amtSel.value = String(st.dailyRubs || 1);
     } else if (unit === 'lines') {
-      if (amtLbl) amtLbl.textContent = '📏 مقدار الحفظ اليومي (بالأسطر):';
-      amtSel.innerHTML = `<option value="3">3 أسطر (خفيف جداً)</option><option value="5">5 أسطر (ثلث وجه)</option><option value="7">7 أسطر (نصف وجه)</option><option value="10">10 أسطر (ثلثا وجه)</option><option value="12">12 سطراً</option><option value="15">15 سطراً (وجه كامل)</option>`;
+      if (amtLbl) amtLbl.textContent = '📏 مقدار الجديد يومياً (بالأسطر):';
+      amtSel.innerHTML = `<option value="3">3 أسطر</option><option value="5">5 أسطر</option><option value="7">7 أسطر (نصف وجه)</option><option value="10">10 أسطر</option><option value="12">12 سطراً</option><option value="15">15 سطراً (وجه كامل)</option>`;
       amtSel.value = String(st.dailyLines || 5);
     } else {
-      if (amtLbl) amtLbl.textContent = '🔢 عدد الآيات الأساسي يومياً:';
+      if (amtLbl) amtLbl.textContent = '🔢 عدد آيات الجديد يومياً:';
       amtSel.innerHTML = `<option value="3">3 آيات</option><option value="5">5 آيات</option><option value="7">7 آيات</option><option value="10">10 آيات</option><option value="15">15 آية</option><option value="20">20 آية</option><option value="30">30 آية</option>`;
       amtSel.value = String(st.dailyAyahs || 5);
     }
@@ -7137,91 +7475,155 @@ window.renderHifzTrackerUI = function() {
     ).join('');
   }
 
-  // Progress calculation according to active unit
-  let pct = 0, pctLabel = '', summaryTxt = '';
+  // Overall progress
+  let pct = 0, pctLabel = '';
   if (unit === 'pages' || unit === 'lines') {
     const donePages = (st.memorizedPages || []).length;
-    const partialLines = Number(st.pageLineOffset) || 0;
-    const effPages = Math.min(604, donePages + partialLines / 15);
+    const effPages = Math.min(604, donePages + (Number(st.pageLineOffset) || 0) / 15);
     pct = (effPages / 604) * 100;
     pctLabel = `${pct.toFixed(1)}% (${donePages}/604 وجه)`;
-    summaryTxt = unit === 'lines'
-      ? `أتممت ${donePages} وجهاً (${(st.totalLinesDone || donePages * 15).toLocaleString('ar-EG')} سطراً) • الصفحة الحالية: ${st.pageCursor || 604} (السطر ${partialLines + 1} من 15)`
-      : `أتممت ${donePages} من 604 وجهاً بالمصحف • المتبقي حسب خطتك: ~${Math.ceil((604 - effPages) / Math.max(0.5, st.dailyPages || 1))} يوم حفظ`;
   } else if (unit === 'rub') {
     const doneRubs = (st.memorizedRubs || []).length + (st.rubHalfDone ? 0.5 : 0);
     pct = Math.min(100, (doneRubs / 240) * 100);
     pctLabel = `${pct.toFixed(1)}% (${doneRubs}/240 ربع)`;
-    summaryTxt = `أتممت ${doneRubs} من 240 ربع حزب • المتبقي حسب خطتك: ~${Math.ceil((240 - doneRubs) / Math.max(0.5, st.dailyRubs || 1))} يوم حفظ`;
   } else {
-    let totalMem = 0, fullSurahs = 0;
-    for (let i = 1; i <= 114; i++) {
-      const c = Math.min(SURAH_AYAH_COUNTS[i - 1], Number(st.memorized[i] || 0));
-      totalMem += c;
-      if (c >= SURAH_AYAH_COUNTS[i - 1]) fullSurahs++;
-    }
+    let totalMem = 0;
+    for (let i = 1; i <= 114; i++) totalMem += Math.min(SURAH_AYAH_COUNTS[i - 1], Number(st.memorized[i] || 0));
     pct = Math.min(100, (totalMem / 6236) * 100);
     pctLabel = `${pct.toFixed(1)}% (${totalMem.toLocaleString('ar-EG')} آية)`;
-    summaryTxt = `حفظت ${fullSurahs} سورة كاملة (${totalMem.toLocaleString('ar-EG')} من 6,236 آية) • يمكنك تغيير عدد آيات اليوم بحرية من الأسفل`;
   }
 
   const streak = computeHifzStreak(st.logs);
   if (document.getElementById('hifzStreakBadge')) document.getElementById('hifzStreakBadge').textContent = `🔥 مواظبة: ${streak} يوم`;
   if (document.getElementById('hifzPctBadge')) document.getElementById('hifzPctBadge').textContent = pctLabel;
   if (document.getElementById('hifzProgressFill')) document.getElementById('hifzProgressFill').style.width = pct.toFixed(1) + '%';
-  if (document.getElementById('hifzSummaryLine')) document.getElementById('hifzSummaryLine').textContent = summaryTxt;
 
-  // Today's Flexible Hifz Card with instant +/- daily override!
+  // Render Today's NEW Memorization Box
   const todayBox = document.getElementById('hifzTodayBox');
+  const task = computeNextHifzTask(st);
+  if (document.getElementById('hifzNewPosBadge')) {
+    document.getElementById('hifzNewPosBadge').textContent = task ? `📍 ص ${task.page || 1} • ${getSurahNameByPage(task.page || 1)}` : '🏆 مكتمل';
+  }
   if (todayBox) {
-    const task = computeNextHifzTask(st);
     const isRestDay = !(st.weekdays || []).includes(todayDow);
     const curAmt = getTodayEffectiveAmount(st);
     const unitWord = unit === 'pages' ? 'وجه' : (unit === 'rub' ? 'ربع' : (unit === 'lines' ? 'سطر' : 'آية'));
-
     if (!task) {
-      todayBox.innerHTML = `<div style="text-align:center;font-weight:800;color:var(--gold);">🏆 ما شاء الله! أتممت حفظ القرآن الكريم كاملاً — حافظ على المراجعة اليومية!</div>`;
+      todayBox.innerHTML = `<div style="text-align:center;font-weight:800;color:var(--gold);">🏆 ما شاء الله! أتممت خطة الحفظ الجديد — واصل المراجعة اليومية!</div>`;
     } else if (st.todayPostponed === todayKey) {
       todayBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <span class="meta" style="font-weight:700;">⏸️ تم ترحيل ورد الحفظ الجديد لغد بمرونة (يمكنك مراجعة القديم أو العودة في أي وقت).</span>
-        <button type="button" class="btn btn-sm btn-gold" onclick="resumeTodayHifz()">▶️ استئناف ورد اليوم</button>
+        <span class="meta" style="font-weight:700;">⏸️ تم ترحيل ورد الجديد لغد (يمكنك إتمام المراجعة بالأسفل).</span>
+        <button type="button" class="btn btn-sm btn-gold" onclick="resumeTodayHifz()">▶️ استئناف الجديد</button>
       </div>`;
     } else {
       const voiceBtn = task.unit === 'ayahs'
         ? `<button type="button" class="btn btn-outline btn-sm" onclick="openVoiceTasmeeModal(${task.surahNum}, ${task.from}, ${task.to}, true)">🎤 سمّع بصوتك</button>`
-        : `<button type="button" class="btn btn-outline btn-sm" onclick="openVoiceTasmeeModal(${SURAH_START_PAGES.findIndex((p,i)=>p<=task.page && (i===113||SURAH_START_PAGES[i+1]>task.page))+1 || 1})">🎤 سمّع بصوتك</button>`;
+        : `<button type="button" class="btn btn-outline btn-sm" onclick="openVoiceTasmeeModal(${getSurahIdxByPage(task.page || 1) + 1})">🎤 سمّع بصوتك</button>`;
 
       todayBox.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-          <strong style="color:var(--gold);font-size:0.95rem;">📌 ورد الحفظ اليوم${isRestDay ? ' (يوم راحة/مراجعة — اختياري)' : ''}:</strong>
-          <span class="badge">${task.title}</span>
+          <strong style="color:#059669;font-size:0.93rem;">🟢 ورد الجديد اليوم${isRestDay ? ' (يوم راحة — اختياري)' : ''}:</strong>
+          <span class="badge" style="background:rgba(16,185,129,0.16);color:#059669;">${task.title}</span>
         </div>
         <div class="hifz-daily-adjust-bar">
-          <span style="font-weight:700;">🎚️ تعديل مقدار اليوم فقط:</span>
+          <span style="font-weight:700;">🎚️ مقدار الجديد اليوم:</span>
           <button type="button" class="btn btn-sm btn-outline" style="padding:2px 9px;" onclick="adjustTodayHifzAmount(-1)">➖</button>
           <input type="number" step="${unit==='pages'||unit==='rub'?'0.5':'1'}" min="${unit==='pages'||unit==='rub'?'0.5':'1'}" value="${curAmt}" style="width:58px;text-align:center;padding:3px 4px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-weight:800;" onchange="setTodayHifzCustomNumber(this.value)" />
           <span class="meta" style="font-weight:700;">${unitWord}</span>
           <button type="button" class="btn btn-sm btn-outline" style="padding:2px 9px;" onclick="adjustTodayHifzAmount(1)">➕</button>
         </div>
         <div class="card-actions" style="gap:6px;">
-          <button type="button" class="btn btn-gold btn-sm" onclick="openCurrentHifzTaskInMushaf()">📖 افتح ورد اليوم في المصحف</button>
+          <button type="button" class="btn btn-gold btn-sm" onclick="openCurrentHifzTaskInMushaf()">📖 افتح الجديد في المصحف</button>
           ${voiceBtn}
-          <button type="button" class="btn btn-sm" onclick="completeTodayHifzChunk()">✅ أتممت الحفظ</button>
+          <button type="button" class="btn btn-sm" onclick="completeTodayHifzChunk()">✅ أتممت الجديد</button>
           <button type="button" class="btn btn-outline btn-sm" onclick="lightenTodayHifz()">🪶 تخفيف</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="postponeTodayHifz()">⏸️ ترحيل لغد</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="postponeTodayHifz()">⏸️ لغد</button>
         </div>`;
     }
   }
 
-  // Due Spaced-Repetition Revisions
+  // ---- TRACK 2 (PAST REVISION) CONTROLS & RENDER ----
+  const rUnit = pr.unit || 'rub';
+  document.querySelectorAll('#pastRevUnitChips .chip').forEach(c => c.classList.toggle('active', c.dataset.runit === rUnit));
+  if (document.getElementById('pastRevCycleBadge')) document.getElementById('pastRevCycleBadge').textContent = `🔄 الدورة #${pr.cycleCount || 1} • أتممت ${pr.totalDoneUnits || 0}`;
+  if (document.getElementById('pastRevDirSel')) document.getElementById('pastRevDirSel').value = pr.dir || 'bottom_up';
+  if (document.getElementById('pastRevStartSurahSel')) document.getElementById('pastRevStartSurahSel').value = String(pr.startSurah || 114);
+  if (document.getElementById('pastRevEndSurahSel')) document.getElementById('pastRevEndSurahSel').value = String(pr.endSurah || 0);
+
+  const prCurLbl = document.getElementById('pastRevCursorLabel');
+  const prCurInp = document.getElementById('pastRevCursorInp');
+  const prAmtLbl = document.getElementById('pastRevAmtLabel');
+  const prAmtSel = document.getElementById('pastRevAmtSel');
+  if (prAmtSel) {
+    if (rUnit === 'rub') {
+      if (prAmtLbl) prAmtLbl.textContent = '💠 عدد الأرباع يومياً للمراجعة:';
+      prAmtSel.innerHTML = `<option value="1">1 ربع</option><option value="2">ربعان (نصف حزب)</option><option value="3">3 أرباع</option><option value="4">4 أرباع (حزب كامل)</option><option value="6">6 أرباع</option><option value="8">8 أرباع (جزء كامل)</option><option value="12">12 ربعاً</option><option value="16">16 ربعاً (جزآن)</option>`;
+      prAmtSel.value = String(pr.dailyRubs || 4);
+      if (prCurLbl) prCurLbl.textContent = '📍 رقم الربع الحالي في المراجعة (1–240):';
+      if (prCurInp) { prCurInp.max = '240'; prCurInp.value = String(pr.rubCursor || 240); }
+    } else if (rUnit === 'pages') {
+      if (prAmtLbl) prAmtLbl.textContent = '📄 عدد الأوجه يومياً للمراجعة:';
+      prAmtSel.innerHTML = `<option value="1">وجه واحد</option><option value="2">وجهان</option><option value="3">3 أوجه</option><option value="4">4 أوجه</option><option value="5">5 أوجه (ربع جزء)</option><option value="10">10 أوجه (حزب)</option><option value="20">20 وجهاً (جزء كامل)</option>`;
+      prAmtSel.value = String(pr.dailyPages || 4);
+      if (prCurLbl) prCurLbl.textContent = '📍 رقم الصفحة الحالية في المراجعة (1–604):';
+      if (prCurInp) { prCurInp.max = '604'; prCurInp.value = String(pr.pageCursor || 604); }
+    } else if (rUnit === 'juz') {
+      if (prAmtLbl) prAmtLbl.textContent = '📚 عدد الأجزاء يومياً للمراجعة:';
+      prAmtSel.innerHTML = `<option value="1">جزء واحد يومياً</option><option value="2">جزآن يومياً</option><option value="3">3 أجزاء يومياً</option>`;
+      prAmtSel.value = String(pr.dailyJuz || 1);
+      if (prCurLbl) prCurLbl.textContent = '📍 رقم الجزء الحالي في المراجعة (1–30):';
+      if (prCurInp) { prCurInp.max = '30'; prCurInp.value = String(pr.juzCursor || 30); }
+    } else {
+      if (prAmtLbl) prAmtLbl.textContent = '📖 عدد السور يومياً للمراجعة:';
+      prAmtSel.innerHTML = `<option value="1">سورة واحدة يومياً</option><option value="2">سورتان يومياً</option><option value="3">3 سور يومياً</option><option value="5">5 سور يومياً</option>`;
+      prAmtSel.value = String(pr.dailySurahs || 1);
+      if (prCurLbl) prCurLbl.textContent = '📍 رقم السورة الحالية في المراجعة (1–114):';
+      if (prCurInp) { prCurInp.max = '114'; prCurInp.value = String(pr.surahCursor || 114); }
+    }
+  }
+
+  const pastRevBox = document.getElementById('pastRevTodayBox');
+  const revTask = computeTodayPastRevTask(st);
+  if (pastRevBox && revTask) {
+    const rAmt = getPastRevEffectiveAmount(pr);
+    const rWord = rUnit === 'rub' ? 'ربع' : (rUnit === 'pages' ? 'وجه' : (rUnit === 'juz' ? 'جزء' : 'سورة'));
+    const doneTodayTag = pr.lastDoneDate === todayKey ? ' <span class="badge" style="background:rgba(16,185,129,0.16);color:#059669;">✓ راجعت اليوم</span>' : '';
+    if (pr.todayPostponed === todayKey) {
+      pastRevBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <span class="meta" style="font-weight:700;">⏸️ تم ترحيل ورد المراجعة الماضي لغد.</span>
+        <button type="button" class="btn btn-sm btn-gold" onclick="resumeTodayPastRev()">▶️ استئناف المراجعة</button>
+      </div>`;
+    } else {
+      pastRevBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+          <strong style="color:#0284C7;font-size:0.93rem;">🔵 ورد المراجعة الماضي اليوم:${doneTodayTag}</strong>
+          <span class="badge" style="background:rgba(2,132,199,0.15);color:#0284C7;">${revTask.title}</span>
+        </div>
+        <div class="hifz-daily-adjust-bar" style="border-color:#0284C7;">
+          <span style="font-weight:700;">🎚️ مقدار المراجعة اليوم:</span>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 9px;" onclick="adjustTodayPastRevAmount(-1)">➖</button>
+          <input type="number" min="1" max="40" value="${rAmt}" style="width:58px;text-align:center;padding:3px 4px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-weight:800;" onchange="setTodayPastRevCustomNumber(this.value)" />
+          <span class="meta" style="font-weight:700;">${rWord}</span>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 9px;" onclick="adjustTodayPastRevAmount(1)">➕</button>
+        </div>
+        <div class="card-actions" style="gap:6px;">
+          <button type="button" class="btn btn-gold btn-sm" onclick="openTodayPastRevInMushaf()">📖 افتح المراجعة في المصحف</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="openVoiceTasmeeModal(${revTask.surahNum})">🎤 سمّع المراجعة بصوتك</button>
+          <button type="button" class="btn btn-sm" style="background:#0284C7;color:#fff;" onclick="completeTodayPastRev()">✅ أتممت المراجعة</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="postponeTodayPastRev()">⏸️ لغد</button>
+        </div>`;
+    }
+  }
+
+  // ---- TRACK 3: SPACED REPETITION (تثبيت الجديد القريب) ----
   const revBox = document.getElementById('hifzRevDueBox');
   if (revBox) {
     const due = (st.revisions || []).filter(r => r.dueDate <= todayKey);
     if (!due.length) {
       revBox.innerHTML = '';
     } else {
-      revBox.innerHTML = `<div class="tool-box" style="box-shadow:none;padding:10px 12px;border-color:#10B981;">
-        <strong style="color:#059669;font-size:0.88rem;display:block;margin-bottom:6px;">🔁 مراجعات متباعدة مستحقة اليوم لتثبيت الحفظ (${due.length}):</strong>
+      revBox.innerHTML = `<div class="card" style="border-right:4px solid #7C3AED;">
+        <strong style="color:#7C3AED;font-size:0.9rem;display:block;margin-bottom:6px;">🟣 ربط وتثبيت الجديد القريب (مراجعة متباعدة تلقائية — ${due.length}):</strong>
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${due.slice(0, 6).map(r => `
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;background:var(--bg);padding:7px 10px;border-radius:10px;border:1px solid var(--border);">

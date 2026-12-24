@@ -2144,6 +2144,27 @@
         <button class="shortcut-tile" onclick="jumpToTool('quizToolCard')"><span class="s-ico">🏆</span>اختبر ثقافتك</button>
       </div>
 
+      <!-- Compact Inviting Teaser Card for Dedicated "ميزان يومك" Section -->
+      <div class="card mizan-home-teaser" onclick="switchTab('mizan')" style="cursor:pointer;border-right:4px solid var(--gold);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <span class="badge">⚖️ ركن المحاسبة والهمّة</span>
+            <h2 class="section-title" style="margin:4px 0 2px;font-size:1.05rem;">ميزان يومك — حاسب نفسك</h2>
+            <div class="meta" id="mizanHomeSubtitle" style="font-size:0.8rem;">سجّل صلواتك، نوافل يومك، تحدي اليوم، ووقفة ما قبل النوم.</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge" id="ibadahStreakBadge">🔥 ثبات: 0 يوم</span>
+              <span class="badge" id="ibadahPctBadge" style="background:rgba(16,185,129,0.16);color:#059669;">0%</span>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" onclick="event.stopPropagation();switchTab('mizan')">⚖️ افتح ميزان يومك</button>
+          </div>
+        </div>
+        <div class="progress-track" style="margin:9px 0 7px;"><div id="ibadahProgressFill" class="progress-fill" style="width:0%;"></div></div>
+        <div id="mizanHomeMiniPrayers" class="mizan-mini-prayers"></div>
+        <div id="mizanHomeIntentionNote" style="display:none;margin-top:7px;padding:6px 10px;border-radius:9px;background:var(--gold-soft);font-size:0.8rem;font-weight:700;"></div>
+      </div>
+
       <!-- Quick Salawat & Voice Reminder Mini Card on Home -->
       <div class="card" id="homeSalawatQuickCard" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-right:4px solid var(--gold);">
         <div>
@@ -2168,27 +2189,6 @@
           <button class="btn btn-gold btn-sm" id="homeResumeBtn" onclick="resumeLastQuranRead()">▶️ متابعة القراءة</button>
           <button class="btn btn-outline btn-sm" onclick="switchTab('quran')">📊 متابع الختمة</button>
         </div>
-      </div>
-
-      <!-- Compact Inviting Teaser Card for Dedicated "ميزان يومك" Section -->
-      <div class="card mizan-home-teaser" onclick="switchTab('mizan')" style="cursor:pointer;border-right:4px solid var(--gold);">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <div>
-            <span class="badge">⚖️ ركن المحاسبة والهمّة</span>
-            <h2 class="section-title" style="margin:4px 0 2px;font-size:1.05rem;">ميزان يومك — حاسب نفسك</h2>
-            <div class="meta" id="mizanHomeSubtitle" style="font-size:0.8rem;">سجّل صلواتك، نوافل يومك، تحدي اليوم، ووقفة ما قبل النوم.</div>
-          </div>
-          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;">
-            <div style="display:flex;gap:6px;align-items:center;">
-              <span class="badge" id="ibadahStreakBadge">🔥 ثبات: 0 يوم</span>
-              <span class="badge" id="ibadahPctBadge" style="background:rgba(16,185,129,0.16);color:#059669;">0%</span>
-            </div>
-            <button type="button" class="btn btn-gold btn-sm" onclick="event.stopPropagation();switchTab('mizan')">⚖️ افتح ميزان يومك</button>
-          </div>
-        </div>
-        <div class="progress-track" style="margin:9px 0 7px;"><div id="ibadahProgressFill" class="progress-fill" style="width:0%;"></div></div>
-        <div id="mizanHomeMiniPrayers" class="mizan-mini-prayers"></div>
-        <div id="mizanHomeIntentionNote" style="display:none;margin-top:7px;padding:6px 10px;border-radius:9px;background:var(--gold-soft);font-size:0.8rem;font-weight:700;"></div>
       </div>
 
       <!-- Daily Inspirations: Ayah + Hadith + Dua -->
@@ -2218,7 +2218,7 @@
       </div>
     </section>
 
-    <!-- 0B. DEDICATED SELF-ACCOUNTABILITY & SPIRITUAL GROWTH CORNER: ميزان يومك (v9.2.7) -->
+    <!-- 0B. DEDICATED SELF-ACCOUNTABILITY & SPIRITUAL GROWTH CORNER: ميزان يومك (v9.2.8) -->
     <section id="tab-mizan" class="tab-section">
       <!-- Hero Banner with Live Score, Spiritual Rank & Day Switcher -->
       <div class="mizan-hero-card">
@@ -2686,13 +2686,14 @@
         <p class="meta" style="text-align:center;font-size:0.74rem;margin-top:6px;">💡 يمكنك تقليب صفحات المصحف بالسحب يميناً ويساراً، والضغط على أي آية لعرض تفسيرها أو الاستماع لها.</p>
       </div>
 
-      <!-- 2. DEDICATED FLEXIBLE QURAN HIFZ TRACKER SCREEN (4 وحدات: بالوجه / بالربع / بالأسطر / بالآيات المرنة يومياً) -->
+      <!-- 2. DEDICATED DUAL-TRACK QURAN HIFZ & PAST REVISION SCREEN (v9.2.8) -->
       <div id="qSub_hifz" class="quran-sub-panel" style="display:none;">
-        <div class="card" id="quranHifzCard" style="border-right:4px solid var(--gold);">
+        <!-- Top Overall Summary Header Card -->
+        <div class="card" id="quranHifzCard" style="border-right:4px solid var(--gold);margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
             <div>
-              <h2 class="section-title" style="margin:0;">🧠 متابع حفظ القرآن المرن (غير ورد القراءة)</h2>
-              <p class="meta" id="hifzSummaryLine" style="margin-top:2px;">اختر طريقة الحفظ التي تناسبك: بالوجه أو الربع أو الأسطر أو عدد آيات مرن يومياً.</p>
+              <h2 class="section-title" style="margin:0;">🧠 رحلة الحفظ والمراجعة المرنة</h2>
+              <p class="meta" id="hifzSummaryLine" style="margin-top:2px;">قسمان مستقلان: اضبط ورد الحفظ الجديد لوحده، وورد المراجعة الماضي لوحده (مثال: وجه جديد من هود + 4 أرباع مراجعة من الناس).</p>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <span class="badge" id="hifzStreakBadge">🔥 مواظبة: 0 يوم</span>
@@ -2700,68 +2701,145 @@
             </div>
           </div>
           <div class="progress-track"><div id="hifzProgressFill" class="progress-fill" style="width:0%;"></div></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;">
+            <button type="button" class="btn btn-sm btn-gold" onclick="document.getElementById('hifzNewTrackCard').scrollIntoView({behavior:'smooth',block:'start'})">🟢 الحفظ الجديد</button>
+            <button type="button" class="btn btn-sm btn-outline" style="border-color:#0284C7;color:#0284C7;" onclick="document.getElementById('hifzPastRevCard').scrollIntoView({behavior:'smooth',block:'start'})">🔵 المراجعة الماضي</button>
+            <button type="button" class="btn btn-sm btn-outline" onclick="scheduleHifzDailyNotification(false)">🔔 تذكير الحفظ</button>
+          </div>
+        </div>
 
-          <!-- Quick Unit Switcher Chips (4 Flexible Modes!) -->
-          <div style="margin:10px 0 8px;">
-            <div class="meta" style="font-size:0.78rem;font-weight:700;margin-bottom:5px;">📐 نظام ووحدة الحفظ (بدّل بينها في أي وقت):</div>
+        <!-- ============ TRACK 1: NEW MEMORIZATION (🟢 ورد الحفظ الجديد) ============ -->
+        <div class="card" id="hifzNewTrackCard" style="border-right:4px solid #059669;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <div>
+              <span class="badge" style="background:rgba(16,185,129,0.16);color:#059669;">🟢 القسم الأول — مستقل تماماً</span>
+              <h3 class="section-title" style="margin:4px 0 0;font-size:1.05rem;">ورد الحفظ الجديد</h3>
+            </div>
+            <span class="badge" id="hifzNewPosBadge">📍 جاهز للبدء</span>
+          </div>
+
+          <!-- Quick Unit Switcher for NEW Memorization -->
+          <div style="margin:6px 0 8px;">
+            <div class="meta" style="font-size:0.76rem;font-weight:700;margin-bottom:4px;">📐 وحدة الحفظ الجديد:</div>
             <div class="chips" id="hifzUnitChips">
-              <button type="button" class="chip" data-hunit="pages" onclick="switchHifzUnit('pages')">📄 بالوجه / الصفحة (604)</button>
-              <button type="button" class="chip" data-hunit="rub" onclick="switchHifzUnit('rub')">💠 بالربع (240 ربع)</button>
-              <button type="button" class="chip" data-hunit="lines" onclick="switchHifzUnit('lines')">📏 بالأسطر (15 سطر/وجه)</button>
-              <button type="button" class="chip" data-hunit="ayahs" onclick="switchHifzUnit('ayahs')">🔢 بالآيات المرنة يومياً</button>
+              <button type="button" class="chip" data-hunit="pages" onclick="switchHifzUnit('pages')">📄 بالوجه / الصفحة</button>
+              <button type="button" class="chip" data-hunit="rub" onclick="switchHifzUnit('rub')">💠 بالربع</button>
+              <button type="button" class="chip" data-hunit="lines" onclick="switchHifzUnit('lines')">📏 بالأسطر</button>
+              <button type="button" class="chip" data-hunit="ayahs" onclick="switchHifzUnit('ayahs')">🔢 بالآيات</button>
             </div>
           </div>
 
-          <!-- Today's Flexible Hifz Assignment Box (with Live +/- Daily Amount Override!) -->
-          <div id="hifzTodayBox" class="fed-box" style="margin:10px 0;"></div>
+          <!-- Today's New Memorization Assignment Box -->
+          <div id="hifzTodayBox" class="fed-box" style="margin:8px 0;"></div>
 
-          <!-- Smart Spaced Repetition Revisions Due Today -->
-          <div id="hifzRevDueBox" style="margin-bottom:10px;"></div>
-
-          <!-- Flexible Plan Configurator -->
-          <details class="acc-box" id="hifzPlanDetails" style="margin-bottom:8px;">
-            <summary>⚙️ إعداد خطة الحفظ المرنة (المسار، المقدار اليومي، نقطة البداية، أيام الأسبوع، التذكير)</summary>
+          <!-- Direct Inline Configurator for NEW Memorization -->
+          <details class="acc-box" id="hifzPlanDetails" style="margin-top:8px;">
+            <summary>⚙️ ضبط الحفظ الجديد (اختر السورة التي ستبدأ منها + الاتجاه + المقدار اليومي)</summary>
             <div class="acc-body">
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:8px;margin-bottom:10px;">
                 <div>
-                  <label class="meta" style="font-size:0.78rem;font-weight:700;">🧭 مسار الحفظ:</label>
-                  <select id="hifzDirSel" class="tool-input" onchange="onHifzDirChange()">
-                    <option value="nas_to_fatiha">من الناس للفاتحة (جزء عمّ أولاً)</option>
-                    <option value="fatiha_to_nas">من الفاتحة للناس (البقرة أولاً)</option>
-                    <option value="custom_surah">بداية مخصصة أختارها بنفسي</option>
-                  </select>
-                </div>
-                <div id="hifzCustomSurahWrap" style="display:none;">
-                  <label class="meta" style="font-size:0.78rem;font-weight:700;">📖 السورة المستهدفة:</label>
-                  <select id="hifzCustomSurahSel" class="tool-input"></select>
-                </div>
-                <div id="hifzStartPosWrap" style="display:none;">
-                  <label class="meta" style="font-size:0.78rem;font-weight:700;" id="hifzStartPosLabel">📍 البدء من صفحة:</label>
-                  <input type="number" id="hifzStartPosInp" class="tool-input" min="1" max="604" value="582" />
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;">📖 ابدأ الحفظ الجديد من سورة:</label>
+                  <select id="hifzStartSurahSel" class="tool-input" onchange="onHifzStartSurahPicked()"></select>
                 </div>
                 <div>
-                  <label class="meta" style="font-size:0.78rem;font-weight:700;" id="hifzDailyAmtLabel">📌 المقدار اليومي:</label>
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;">🧭 اتجاه السير في الحفظ الجديد:</label>
+                  <select id="hifzDirSel" class="tool-input" onchange="onHifzDirChange()">
+                    <option value="fatiha_to_nas">⬇️ للأمام (نحو الناس — مثال: هود ← يوسف ← الرعد)</option>
+                    <option value="nas_to_fatiha">⬆️ للخلف (نحو الفاتحة — مثال: الناس ← الفلق ← الإخلاص)</option>
+                  </select>
+                </div>
+                <div id="hifzStartPosWrap">
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;" id="hifzStartPosLabel">📍 الصفحة الحالية (تُحسب تلقائياً من السورة):</label>
+                  <input type="number" id="hifzStartPosInp" class="tool-input" min="1" max="604" value="221" />
+                </div>
+                <div>
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;" id="hifzDailyAmtLabel">📌 المقدار اليومي للجديد:</label>
                   <select id="hifzDailyAmtSel" class="tool-input"></select>
                 </div>
                 <div>
-                  <label class="meta" style="font-size:0.78rem;font-weight:700;">⏰ ساعة تذكير الحفظ اليومي:</label>
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;">⏰ ساعة تذكير الحفظ والمراجعة:</label>
                   <input type="time" id="hifzRemindTimeInp" class="tool-input" value="06:30" />
                 </div>
               </div>
               <div style="margin-bottom:10px;">
-                <div class="meta" style="font-size:0.78rem;font-weight:700;margin-bottom:5px;">📅 أيام الحفظ النشطة في الأسبوع (الأيام غير المحددة للراحة أو المراجعة):</div>
+                <div class="meta" style="font-size:0.78rem;font-weight:700;margin-bottom:5px;">📅 أيام الحفظ الجديد في الأسبوع:</div>
                 <div id="hifzWeekdaysChips" class="chips"></div>
               </div>
               <div class="card-actions">
-                <button type="button" class="btn btn-gold btn-sm" onclick="saveHifzPlanFromUI()">💾 حفظ وتحديث خطة الحفظ</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="scheduleHifzDailyNotification(false)">🔔 تفعيل تذكير الحفظ</button>
+                <button type="button" class="btn btn-gold btn-sm" onclick="saveHifzPlanFromUI()">💾 حفظ إعدادات الحفظ الجديد</button>
               </div>
             </div>
           </details>
+        </div>
 
-          <!-- 114-Surah Memorization Map -->
+        <!-- ============ TRACK 2: INDEPENDENT PAST REVISION (🔵 ورد المراجعة الماضي) ============ -->
+        <div class="card" id="hifzPastRevCard" style="border-right:4px solid #0284C7;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <div>
+              <span class="badge" style="background:rgba(2,132,199,0.16);color:#0284C7;">🔵 القسم الثاني — مستقل تماماً</span>
+              <h3 class="section-title" style="margin:4px 0 0;font-size:1.05rem;">ورد المراجعة الماضي (المحفوظ السابق)</h3>
+            </div>
+            <span class="badge" id="pastRevCycleBadge" style="background:rgba(2,132,199,0.14);color:#0284C7;">🔄 الدورة #1</span>
+          </div>
+
+          <!-- Quick Unit Switcher for PAST REVISION -->
+          <div style="margin:6px 0 8px;">
+            <div class="meta" style="font-size:0.76rem;font-weight:700;margin-bottom:4px;">📐 وحدة المراجعة الماضي (مستقلة عن وحدة الجديد):</div>
+            <div class="chips" id="pastRevUnitChips">
+              <button type="button" class="chip" data-runit="rub" onclick="switchPastRevUnit('rub')">💠 بالربع (مثال: 4 أرباع)</button>
+              <button type="button" class="chip" data-runit="pages" onclick="switchPastRevUnit('pages')">📄 بالوجه / الصفحة</button>
+              <button type="button" class="chip" data-runit="juz" onclick="switchPastRevUnit('juz')">📚 بالأجزاء</button>
+              <button type="button" class="chip" data-runit="surahs" onclick="switchPastRevUnit('surahs')">📖 بالسور</button>
+            </div>
+          </div>
+
+          <!-- Today's Past Revision Assignment Box -->
+          <div id="pastRevTodayBox" class="fed-box" style="margin:8px 0;border-color:#0284C7;"></div>
+
+          <!-- Direct Inline Configurator for PAST REVISION -->
+          <details class="acc-box" id="pastRevPlanDetails" style="margin-top:8px;">
+            <summary>⚙️ ضبط المراجعة الماضي (من تحت/الناس أو من أي سورة + عدد الأرباع أو الأوجه + حد التوقف)</summary>
+            <div class="acc-body">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:8px;margin-bottom:10px;">
+                <div>
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;">🧭 مسار المراجعة الماضي:</label>
+                  <select id="pastRevDirSel" class="tool-input" onchange="onPastRevConfigChange()">
+                    <option value="bottom_up">⬆️ من تحت لأعلى (من الناس / جزء عمّ نحو البقرة)</option>
+                    <option value="top_down">⬇️ من فوق لأسفل (من الفاتحة / البقرة نحو الناس)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;">📖 ابدأ المراجعة من سورة:</label>
+                  <select id="pastRevStartSurahSel" class="tool-input" onchange="onPastRevStartSurahPicked()"></select>
+                </div>
+                <div>
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;">🛑 حد التوقف وإعادة الدورة (اختياري):</label>
+                  <select id="pastRevEndSurahSel" class="tool-input"></select>
+                </div>
+                <div>
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;" id="pastRevCursorLabel">📍 الموضع الحالي (ربع / صفحة):</label>
+                  <input type="number" id="pastRevCursorInp" class="tool-input" min="1" max="240" value="240" />
+                </div>
+                <div>
+                  <label class="meta" style="font-size:0.78rem;font-weight:700;" id="pastRevAmtLabel">📌 مقدار المراجعة يومياً:</label>
+                  <select id="pastRevAmtSel" class="tool-input"></select>
+                </div>
+              </div>
+              <div class="card-actions">
+                <button type="button" class="btn btn-gold btn-sm" onclick="savePastRevPlanFromUI()">💾 حفظ إعدادات المراجعة الماضي</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="resetPastRevCycleNow()">🔄 ابدأ دورة مراجعة جديدة من البداية</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- ============ TRACK 3: AUTOMATIC SPACED REPETITION (🟣 تثبيت الجديد القريب) ============ -->
+        <div id="hifzRevDueBox" style="margin-bottom:10px;"></div>
+
+        <!-- 114-Surah Memorization Map -->
+        <div class="card">
           <details class="acc-box">
-            <summary>🗺️ خريطة حفظ السور الـ 114 (حدّد ما حفظته سابقاً بضغطة واحدة)</summary>
+            <summary>🗺️ خريطة حفظ السور الـ 114 (حدّد السور التي حفظتها سابقاً بضغطة واحدة)</summary>
             <div class="acc-body">
               <div class="search-row" style="margin-bottom:8px;">
                 <input id="hifzSurahFilterInp" class="tool-input" placeholder="ابحث باسم سورة لتحديد حالة حفظها..." oninput="renderHifzSurahMap()" />
@@ -3512,11 +3590,11 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
     </aside>
   </div>
 
-  <!-- MEGA Mushaf Styles, Frames & Quranic Calligraphy Fonts Studio Modal (v9.2.7) -->
+  <!-- MEGA Mushaf Styles, Frames & Quranic Calligraphy Fonts Studio Modal (v9.2.8) -->
   <div id="mushafStyleModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('mushafStyleModal')">
     <div class="modal" style="max-width:670px;">
       <div class="modal-header">
-        <h3>📖 استوديو أشكال المصحف الشامل (v9.2.7)</h3>
+        <h3>📖 استوديو أشكال المصحف الشامل (v9.2.8)</h3>
         <button class="icon-btn" onclick="closeModal('mushafStyleModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -3756,7 +3834,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="layoutStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layoutStudioModal')">
     <div class="modal" style="max-width:590px;">
       <div class="modal-header">
-        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.7)</h3>
+        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.8)</h3>
         <button class="icon-btn" onclick="closeModal('layoutStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -3871,7 +3949,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والخلفيات (v9.2.7)</h3>
+        <h3>🎨 استوديو المظهر والخلفيات (v9.2.8)</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">
