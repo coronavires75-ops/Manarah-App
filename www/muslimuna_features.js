@@ -2,117 +2,184 @@
 const ISLAMIC_RADIOS_DB = [
   {
     "id": "cairo",
-    "name": "إذاعة القرآن الكريم — القاهرة (البث المباشر 98.2 FM)",
+    "pinned": true,
+    "name": "🇪🇬 إذاعة القرآن الكريم — القاهرة (البث الرسمي المباشر 98.2 FM)",
     "cat": "إذاعات رسمية",
     "urls": [
       "https://stream.radiojar.com/8s5u5tpdtwzuv",
-      "https://n0e.radiojar.com/8s5u5tpdtwzuv",
       "https://n0a.radiojar.com/8s5u5tpdtwzuv",
+      "https://n0e.radiojar.com/8s5u5tpdtwzuv",
+      "https://n02.radiojar.com/8s5u5tpdtwzuv",
+      "https://n06.radiojar.com/8s5u5tpdtwzuv",
       "https://n12.radiojar.com/8s5u5tpdtwzuv"
     ]
   },
   {
+    "id": "makkah_saudi",
+    "pinned": true,
+    "name": "🇸🇦 إذاعة القرآن الكريم — مكة المكرمة والرياض (البث الرسمي)",
+    "cat": "إذاعات رسمية",
+    "urls": [
+      "https://stream.radiojar.com/4wqre23fytzuv",
+      "https://n0a.radiojar.com/4wqre23fytzuv",
+      "https://n0e.radiojar.com/4wqre23fytzuv",
+      "https://n02.radiojar.com/4wqre23fytzuv"
+    ]
+  },
+  {
     "id": "tarateel",
-    "name": "إذاعة التلاوات الخاشعة والسكينة (تراتيل)",
+    "pinned": true,
+    "name": "✨ إذاعة التلاوات الخاشعة والسكينة (تراتيل)",
     "cat": "تلاوات خاشعة",
     "urls": [
-      "https://qurango.net/radio/tarateel",
-      "https://backup.qurango.net/radio/tarateel"
+      "https://backup.qurango.net/radio/tarateel",
+      "https://qurango.net/radio/tarateel"
     ]
   },
   {
     "id": "mix",
-    "name": "إذاعة القرآن الكريم العامة (تلاوات متنوعة)",
+    "pinned": true,
+    "name": "📖 إذاعة القرآن الكريم العامة (تلاوات متنوعة 24 ساعة)",
     "cat": "إذاعات رسمية",
     "urls": [
-      "https://qurango.net/radio/mix",
-      "https://backup.qurango.net/radio/mix"
+      "https://backup.qurango.net/radio/mix",
+      "https://qurango.net/radio/mix"
     ]
   },
   {
     "id": "tafsir",
-    "name": "إذاعة التفسير المختصر للقرآن الكريم",
+    "pinned": true,
+    "name": "📘 إذاعة التفسير المختصر للقرآن الكريم",
     "cat": "تفسير وعلم",
     "urls": [
-      "https://qurango.net/radio/tafseer",
-      "https://backup.qurango.net/radio/tafseer"
+      "https://backup.qurango.net/radio/tafseer",
+      "https://qurango.net/radio/tafseer"
     ]
   },
   {
     "id": "sahabah",
-    "name": "إذاعة صور من حياة الصحابة رضي الله عنهم",
+    "pinned": true,
+    "name": "⭐ إذاعة صور من حياة الصحابة رضي الله عنهم",
     "cat": "سير وتاريخ",
     "urls": [
-      "https://qurango.net/radio/sahabah",
-      "https://backup.qurango.net/radio/sahabah"
+      "https://backup.qurango.net/radio/sahabah",
+      "https://qurango.net/radio/sahabah"
     ]
   },
   {
     "id": "ruqyah",
-    "name": "إذاعة الرقية الشرعية والتحصين",
+    "pinned": true,
+    "name": "🛡️ إذاعة الرقية الشرعية والتحصين",
     "cat": "رقية وأذكار",
     "urls": [
-      "https://qurango.net/radio/roqiah",
-      "https://backup.qurango.net/radio/roqiah"
+      "https://backup.qurango.net/radio/roqiah",
+      "https://qurango.net/radio/roqiah"
     ]
   },
   {
     "id": "fatawa",
-    "name": "إذاعة الفتاوى الشرعية العامة",
+    "pinned": true,
+    "name": "⚖️ إذاعة الفتاوى الشرعية العامة",
     "cat": "فقه وفتاوى",
     "urls": [
-      "https://qurango.net/radio/fatwa",
-      "https://backup.qurango.net/radio/fatwa"
+      "https://backup.qurango.net/radio/fatwa",
+      "https://qurango.net/radio/fatwa"
     ]
   },
   {
     "id": "husary",
-    "name": "إذاعة الشيخ محمود خليل الحصري",
-    "cat": "كبار القراء",
+    "pinned": true,
+    "name": "🎙️ إذاعة الشيخ محمود خليل الحصري",
+    "cat": "كبار القراء (مصر)",
     "urls": [
-      "https://qurango.net/radio/mahmoud_khalil_alhussary",
-      "https://backup.qurango.net/radio/mahmoud_khalil_alhussary"
+      "https://backup.qurango.net/radio/mahmoud_khalil_alhussary",
+      "https://qurango.net/radio/mahmoud_khalil_alhussary"
     ]
   },
   {
     "id": "minshawi",
-    "name": "إذاعة الشيخ محمد صديق المنشاوي",
-    "cat": "كبار القراء",
+    "pinned": true,
+    "name": "🎙️ إذاعة الشيخ محمد صديق المنشاوي",
+    "cat": "كبار القراء (مصر)",
     "urls": [
-      "https://qurango.net/radio/mohammed_siddiq_alminshawi",
-      "https://backup.qurango.net/radio/mohammed_siddiq_alminshawi"
+      "https://backup.qurango.net/radio/mohammed_siddiq_alminshawi",
+      "https://qurango.net/radio/mohammed_siddiq_alminshawi"
     ]
   },
   {
     "id": "abdulbasit",
-    "name": "إذاعة الشيخ عبد الباسط عبد الصمد (مجود)",
-    "cat": "كبار القراء",
+    "pinned": true,
+    "name": "🎙️ إذاعة الشيخ عبد الباسط عبد الصمد (مجود)",
+    "cat": "كبار القراء (مصر)",
     "urls": [
-      "https://qurango.net/radio/abdulbasit_abdulsamad_mojawwad",
-      "https://backup.qurango.net/radio/abdulbasit_abdulsamad_mojawwad"
+      "https://backup.qurango.net/radio/abdulbasit_abdulsamad_mojawwad",
+      "https://qurango.net/radio/abdulbasit_abdulsamad_mojawwad"
+    ]
+  },
+  {
+    "id": "mustafa_ismail",
+    "pinned": true,
+    "name": "🎙️ إذاعة الشيخ مصطفى إسماعيل",
+    "cat": "كبار القراء (مصر)",
+    "urls": [
+      "https://backup.qurango.net/radio/mustafa_ismail",
+      "https://qurango.net/radio/mustafa_ismail"
+    ]
+  },
+  {
+    "id": "rifaat",
+    "pinned": true,
+    "name": "🎙️ إذاعة الشيخ محمد رفعت (تراث مصر)",
+    "cat": "كبار القراء (مصر)",
+    "urls": [
+      "https://backup.qurango.net/radio/mohammed_refaat",
+      "https://qurango.net/radio/mohammed_refaat"
+    ]
+  },
+  {
+    "id": "tablawi",
+    "pinned": true,
+    "name": "🎙️ إذاعة الشيخ محمد محمود الطبلاوي",
+    "cat": "كبار القراء (مصر)",
+    "urls": [
+      "https://backup.qurango.net/radio/mohammad_altablaway",
+      "https://qurango.net/radio/mohammad_altablaway"
     ]
   },
   {
     "id": "afasy",
-    "name": "إذاعة الشيخ مشاري راشد العفاسي",
+    "pinned": true,
+    "name": "🎙️ إذاعة الشيخ مشاري راشد العفاسي",
     "cat": "كبار القراء",
     "urls": [
-      "https://qurango.net/radio/mishary_alafasi",
-      "https://backup.qurango.net/radio/mishary_alafasi"
+      "https://backup.qurango.net/radio/mishary_alafasi",
+      "https://qurango.net/radio/mishary_alafasi"
     ]
   },
   {
     "id": "maher",
-    "name": "إذاعة الشيخ ماهر المعيقلي",
+    "pinned": true,
+    "name": "🎙️ إذاعة الشيخ ماهر المعيقلي",
     "cat": "كبار القراء",
     "urls": [
-      "https://qurango.net/radio/maher",
-      "https://backup.qurango.net/radio/maher"
+      "https://backup.qurango.net/radio/maher",
+      "https://qurango.net/radio/maher"
+    ]
+  },
+  {
+    "id": "dosari",
+    "pinned": true,
+    "name": "🎙️ إذاعة الشيخ ياسر الدوسري",
+    "cat": "كبار القراء",
+    "urls": [
+      "https://backup.qurango.net/radio/yasser_aldosari",
+      "https://qurango.net/radio/yasser_aldosari"
     ]
   },
   {
     "id": "manarah_continuous",
-    "name": "إذاعة منارة المتواصلة (تلاوة مضمونة 100% بدون تقطيع)",
+    "pinned": true,
+    "name": "🌟 إذاعة منارة المتواصلة (تلاوة مضمونة 100% بدون تقطيع)",
     "cat": "بث فائق الثبات",
     "mode": "continuous_surahs",
     "urls": []

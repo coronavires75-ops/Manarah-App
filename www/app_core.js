@@ -4596,13 +4596,14 @@ switchAzkarSub('sabah');
   renderLastQuranUI();
   updateKhatmahSummary();
 
-  // ---- 5. LIVE ISLAMIC RADIO PLAYER (MULTI-MIRROR FAILOVER + LIVE API + GUARANTEED STREAM) ----
-  let allRadioStations = (typeof ISLAMIC_RADIOS_DB !== 'undefined') ? [...ISLAMIC_RADIOS_DB] : [];
+  // ---- 5. LIVE ISLAMIC RADIO PLAYER (FIXED v9.3.4 — PINNED OFFICIAL CAIRO/MAKKAH STREAMS + RACE-FREE FAILOVER) ----
+  let allRadioStations = (typeof ISLAMIC_RADIOS_DB !== 'undefined') ? ISLAMIC_RADIOS_DB.map(r => ({ ...r, urls: Array.isArray(r.urls) ? [...r.urls] : [] })) : [];
   let activeRadioId = null;
   let activeRadioMirrorIdx = 0;
   let radioConnectTimer = null;
+  let radioReqToken = 0;
   let continuousSurahIdx = 1;
-  const CONTINUOUS_RECITERS = ['ar.alafasy', 'ar.husary', 'ar.minshawi', 'ar.abdulbasitmurattal', 'ar.mahermuaiqly'];
+  const CONTINUOUS_RECITERS = ['ar.husary', 'ar.minshawi', 'ar.abdulbasitmurattal', 'ar.alafasy', 'ar.mahermuaiqly'];
 
   function getStationUrls(st) {
     if (!st) return [];
@@ -4612,6 +4613,32 @@ switchAzkarSub('sabah');
       return httpsUrl === st.url ? [st.url] : [httpsUrl, st.url];
     }
     return [];
+  }
+
+  function updateRadioMediaSession(title, subtitle) {
+    try {
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: title || 'إذاعة القرآن الكريم — منارة',
+          artist: subtitle || 'تطبيق منارة — بث مباشر',
+          artwork: [{ src: 'icon.png', sizes: '512x512', type: 'image/png' }]
+        });
+      }
+    } catch (e) {}
+  }
+
+  function renderRadioMirrorsBar(station) {
+    const row = $('radioMirrorsRow');
+    if (!row) return;
+    const urls = getStationUrls(station);
+    if (!station || station.mode === 'continuous_surahs' || urls.length <= 1) {
+      row.style.display = 'none';
+      row.innerHTML = '';
+      return;
+    }
+    row.style.display = 'flex';
+    row.innerHTML = '<span class="meta" style="font-size:0.74rem;font-weight:800;align-self:center;">📡 تبديل السيرفر:</span>' +
+      urls.map((_, i) => `<button type="button" class="chip ${i === activeRadioMirrorIdx ? 'active' : ''}" style="font-size:0.73rem;padding:3px 9px;" onclick="switchActiveRadioMirror(${i})">خادم ${i + 1}</button>`).join('');
   }
 
   window.renderRadiosList = function() {
@@ -4624,7 +4651,7 @@ switchAzkarSub('sabah');
       ? allRadioStations.filter(r => normalizeAr(`${r.name} ${r.cat}`).includes(q))
       : allRadioStations;
 
-    grid.innerHTML = list.slice(0, 60).map(r => `
+    grid.innerHTML = list.slice(0, 80).map(r => `
       <div class="radio-card ${activeRadioId === r.id ? 'playing' : ''}" onclick="playIslamicRadio('${escapeJs(r.id)}')">
         <div>
           <div style="font-weight:800;font-size:0.86rem;">${r.name}</div>
@@ -4642,6 +4669,8 @@ switchAzkarSub('sabah');
   function playContinuousSurah(surahNumber) {
     const player = $('radioAudioPlayer');
     if (!player) return;
+    const myToken = ++radioReqToken;
+    clearRadioTimer();
     continuousSurahIdx = ((surahNumber - 1) % 114) + 1;
     const reciter = (document.getElementById('reciterSelect') && document.getElementById('reciterSelect').value) || CONTINUOUS_RECITERS[0];
     const surahName = (typeof SURAHS !== 'undefined' && SURAHS[continuousSurahIdx - 1]) ? SURAHS[continuousSurahIdx - 1] : String(continuousSurahIdx);
@@ -4651,8 +4680,11 @@ switchAzkarSub('sabah');
     player.load();
     $('radioNowPlaying').textContent = `⏳ جاري تشغيل سورة ${surahName} (بث منارة المتواصل)...`;
     player.play().then(() => {
+      if (myToken !== radioReqToken) return;
       $('radioNowPlaying').textContent = `🔴 يبث الآن: سورة ${surahName} — إذاعة منارة المتواصلة`;
+      updateRadioMediaSession(`سورة ${surahName}`, 'إذاعة منارة المتواصلة');
     }).catch(() => {
+      if (myToken !== radioReqToken) return;
       $('radioNowPlaying').textContent = `⚠️ اضغط زر التشغيل ▶️ في المشغّل أعلاه لبدء تلاوة سورة ${surahName}.`;
     });
   }
@@ -4661,9 +4693,11 @@ switchAzkarSub('sabah');
     const player = $('radioAudioPlayer');
     if (!player || !station) return;
     clearRadioTimer();
+    const myToken = ++radioReqToken;
 
     if (station.mode === 'continuous_surahs') {
       if ($('radioRetryBtn')) $('radioRetryBtn').style.display = 'none';
+      renderRadioMirrorsBar(station);
       const randStart = Math.floor(Math.random() * 114) + 1;
       playContinuousSurah(randStart);
       return;
@@ -4671,43 +4705,39 @@ switchAzkarSub('sabah');
 
     const urls = getStationUrls(station);
     if (!urls.length || mirrorIdx >= urls.length) {
-      if (station.fallbackContinuous) {
-        const pool = station.reciterPool || ['ar.husary', 'ar.minshawi', 'ar.abdulbasitmurattal'];
-        const chosenRec = pool[Math.floor(Math.random() * pool.length)];
-        const sel = document.getElementById('reciterSelect');
-        if (sel) sel.value = chosenRec;
-        const randSurah = Math.floor(Math.random() * 114) + 1;
-        station._usingContinuousFallback = true;
-        playContinuousSurah(randSurah);
-        $('radioNowPlaying').textContent = `🔴 يبث الآن (تلاوة قراء مصر المتواصلة — HTTPS مضمون): ${station.name}`;
-        return;
-      }
-      $('radioNowPlaying').textContent = `⚠️ تعذّر الاتصال بـ «${station.name}» حالياً (قد يكون خادم البث المباشر مشغولاً) — اضغط «تجربة خادم آخر» أو اختر محطة أخرى.`;
+      $('radioNowPlaying').textContent = `⚠️ تعذّر الاتصال بـ «${station.name}» حالياً على كل السيرفرات — اضغط «🔁 تجربة خادم آخر» أو جرّب «إذاعة منارة المتواصلة».`;
       if ($('radioRetryBtn')) $('radioRetryBtn').style.display = 'inline-flex';
+      renderRadioMirrorsBar(station);
       return;
     }
 
     activeRadioMirrorIdx = mirrorIdx;
-    const streamUrl = urls[mirrorIdx];
+    const rawUrl = urls[mirrorIdx];
+    // Bypass stale mobile cache for live radio edge redirects without breaking query strings
+    const sep = rawUrl.includes('?') ? '&' : '?';
+    const streamUrl = rawUrl.includes('radiojar.com') ? `${rawUrl}${sep}_r=${Date.now()}` : rawUrl;
     const mirrorNote = urls.length > 1 ? ` (خادم ${mirrorIdx + 1}/${urls.length})` : '';
     $('radioNowPlaying').textContent = `⏳ جاري الاتصال بـ: ${station.name}${mirrorNote}...`;
-    if ($('radioRetryBtn')) $('radioRetryBtn').style.display = 'none';
+    if ($('radioRetryBtn')) $('radioRetryBtn').style.display = urls.length > 1 ? 'inline-flex' : 'none';
+    renderRadioMirrorsBar(station);
 
     player.pause();
     player.src = streamUrl;
     player.load();
 
-    // Auto-failover if stream stalls for more than 8 seconds
+    // Auto-failover ONLY if this exact request token stalls > 9 seconds
     radioConnectTimer = setTimeout(() => {
-      if (activeRadioId === station.id && player.readyState < 2) {
+      if (myToken !== radioReqToken || activeRadioId !== station.id) return;
+      if (player.readyState < 2 || player.paused) {
         tryRadioMirror(station, mirrorIdx + 1);
       }
-    }, 8000);
+    }, 9000);
 
     const playPromise = player.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {
-        // Wait for error event or allow manual tap on audio controls
+        if (myToken !== radioReqToken) return;
+        // Let error event handle real failures; if blocked by autoplay policy, user can tap ▶️
       });
     }
   }
@@ -4718,24 +4748,37 @@ switchAzkarSub('sabah');
       clearRadioTimer();
       const st = allRadioStations.find(x => x.id === activeRadioId);
       if (st && st.mode !== 'continuous_surahs') {
-        $('radioNowPlaying').textContent = `🔴 يبث الآن: ${st.name}`;
+        const urls = getStationUrls(st);
+        const srv = urls.length > 1 ? ` (خادم ${activeRadioMirrorIdx + 1})` : '';
+        $('radioNowPlaying').textContent = `🔴 يبث الآن: ${st.name}${srv}`;
+        updateRadioMediaSession(st.name, st.cat);
       }
     });
     radioPlayerEl.addEventListener('error', () => {
       if (!activeRadioId) return;
+      const errToken = radioReqToken;
       clearRadioTimer();
+      const st = allRadioStations.find(x => x.id === activeRadioId);
+      if (!st) return;
+      setTimeout(() => {
+        if (errToken !== radioReqToken || activeRadioId !== st.id) return;
+        if (st.mode === 'continuous_surahs') {
+          playContinuousSurah(continuousSurahIdx + 1);
+        } else {
+          tryRadioMirror(st, activeRadioMirrorIdx + 1);
+        }
+      }, 300);
+    });
+    radioPlayerEl.addEventListener('ended', () => {
       const st = allRadioStations.find(x => x.id === activeRadioId);
       if (!st) return;
       if (st.mode === 'continuous_surahs') {
         playContinuousSurah(continuousSurahIdx + 1);
       } else {
-        tryRadioMirror(st, activeRadioMirrorIdx + 1);
-      }
-    });
-    radioPlayerEl.addEventListener('ended', () => {
-      const st = allRadioStations.find(x => x.id === activeRadioId);
-      if (st && (st.mode === 'continuous_surahs' || st._usingContinuousFallback)) {
-        playContinuousSurah(continuousSurahIdx + 1);
+        // Live stream dropped -> auto-reconnect cleanly on next mirror
+        const urls = getStationUrls(st);
+        const nextIdx = urls.length ? ((activeRadioMirrorIdx + 1) % urls.length) : 0;
+        tryRadioMirror(st, nextIdx);
       }
     });
   }
@@ -4749,6 +4792,12 @@ switchAzkarSub('sabah');
     tryRadioMirror(st, 0);
   };
 
+  window.switchActiveRadioMirror = function(mirrorIdx) {
+    const st = allRadioStations.find(x => x.id === activeRadioId);
+    if (!st) return;
+    tryRadioMirror(st, mirrorIdx);
+  };
+
   window.retryActiveRadio = function() {
     const st = allRadioStations.find(x => x.id === activeRadioId);
     if (!st) return;
@@ -4758,11 +4807,13 @@ switchAzkarSub('sabah');
   };
 
   window.stopIslamicRadio = function() {
+    radioReqToken++;
     clearRadioTimer();
     activeRadioId = null;
     const player = $('radioAudioPlayer');
     if (player) { player.pause(); player.removeAttribute('src'); player.load(); }
     if ($('radioRetryBtn')) $('radioRetryBtn').style.display = 'none';
+    if ($('radioMirrorsRow')) { $('radioMirrorsRow').style.display = 'none'; $('radioMirrorsRow').innerHTML = ''; }
     $('radioNowPlaying').textContent = '⏹️ تم إيقاف البث المباشر.';
     renderRadiosList();
   };
@@ -4786,36 +4837,36 @@ switchAzkarSub('sabah');
       const liveList = (data && data.radios) ? data.radios : [];
       if (!liveList.length) throw 0;
 
+      // Track existing normalized names & exact URLs — NEVER overwrite pinned official stations (Cairo 98.2 FM / Makkah)!
       const existingNames = new Set(allRadioStations.map(r => normalizeAr(r.name)));
+      const existingUrls = new Set(allRadioStations.flatMap(r => getStationUrls(r)));
       let added = 0;
+
       liveList.forEach(item => {
         if (!item || !item.url || !item.name) return;
         const cleanHttps = item.url.replace(/^http:\/\//i, 'https://');
-        // Also upgrade existing matching station URLs with the freshest live URL!
-        const match = allRadioStations.find(r => normalizeAr(r.name).includes(normalizeAr(item.name).slice(0, 14)));
-        if (match && Array.isArray(match.urls) && !match.urls.includes(cleanHttps)) {
-          match.urls.unshift(cleanHttps);
-        } else if (!existingNames.has(normalizeAr(item.name))) {
-          existingNames.add(normalizeAr(item.name));
-          allRadioStations.push({
-            id: 'mp3q_' + item.id,
-            name: item.name,
-            cat: 'إذاعات القرآن الحية',
-            urls: cleanHttps === item.url ? [item.url] : [cleanHttps, item.url]
-          });
-          added++;
-        }
+        const normItemName = normalizeAr(item.name);
+        if (existingNames.has(normItemName) || existingUrls.has(cleanHttps)) return;
+
+        existingNames.add(normItemName);
+        existingUrls.add(cleanHttps);
+        allRadioStations.push({
+          id: 'mp3q_' + item.id,
+          name: item.name,
+          cat: 'إذاعات القرآن الحية',
+          urls: cleanHttps === item.url ? [item.url] : [cleanHttps, item.url]
+        });
+        added++;
       });
       renderRadiosList();
       if (btn) btn.textContent = `✅ تم التحديث (+${added} إذاعة)`;
     } catch (e) {
       if (btn) { btn.disabled = false; btn.textContent = '🔄 جلب +100 إذاعة حية'; }
-      $('radioNowPlaying').textContent = '⚠️ تعذر تحديث القائمة الإضافية الآن — المحطات الأساسية وإذاعة منارة المتواصلة جاهزة.';
+      $('radioNowPlaying').textContent = '⚠️ تعذر تحديث القائمة الإضافية الآن — إذاعة القاهرة والمحطات الأساسية جاهزة.';
     }
   };
 
   renderRadiosList();
-  // Silently sync fresh official stream URLs in background on startup
   if (navigator.onLine) {
     setTimeout(() => { if (typeof requestIdleCallback === 'function') requestIdleCallback(() => loadMoreLiveRadios(null), { timeout: 6000 }); else loadMoreLiveRadios(null); }, 4500);
   }
