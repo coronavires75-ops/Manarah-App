@@ -1,5 +1,5 @@
 /* =================== MANARAH PWA OFFLINE SERVICE WORKER (iOS / Windows / macOS / Linux) =================== */
-const CACHE_NAME = 'manarah-pwa-v9.3.1';
+const CACHE_NAME = 'manarah-pwa-v9.3.2';
 const CORE_ASSETS = [
   './',
   './index.html',

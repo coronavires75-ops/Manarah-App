@@ -6276,6 +6276,7 @@ const MANARAH_MAIN_MENU_ITEMS = [
   { id: 'hifz', ico: '🧠', title: 'رحلة الحفظ المرن', sub: 'جدول حفظ ومراجعة متباعدة وتسميع', badge: '', action: () => jumpToHifzTracker() },
   { id: 'voice_rem', ico: '🗣️', title: 'التذكير الصوتي الناطق', sub: 'صلِّ على محمد وأذكار ناطقة باختيارك', badge: 'جديد', action: () => jumpToTool('voiceReminderToolCard') },
   { id: 'courses', ico: '🎓', title: 'أكاديمية الدورات (1,401+)', sub: '42 أكاديمية • 61+ شيخ • تحميل أوفلاين', badge: 'جديد', action: () => switchTab('courses') },
+  { id: 'podcasts', ico: '🎙️', title: 'البودكاستات (مع مين؟)', sub: 'وعي، فاهم، إيه المشكلة، بدون ورق، فنجان', badge: 'جديد', action: () => openPodcastsHubDirectly() },
   { id: 'books', ico: '📚', title: 'مكتبة الكتب PDF', sub: '266 كتاباً + 8 مكتبات بدقة 4K', badge: '4K', action: () => switchTab('books') },
   { id: 'ai', ico: '🔎', title: 'الباحث الشرعي', sub: 'بحث شامل في الفتاوى والآيات والكتب', badge: '', action: () => switchTab('ai') },
   { id: 'azkar', ico: '📿', title: 'الأذكار وحصن المسلم', sub: 'أذكار الصباح والمساء والأسماء الحسنى', badge: '', action: () => switchTab('azkar') },
@@ -9978,8 +9979,9 @@ applyMushafStylePrefs();
   });
 })();
 
-/* =================== V9.3.1 MANARAH COURSES, ACADEMIES, SCHOLARS & IN-APP OFFLINE TRANSIT ENGINE =================== */
+/* =================== V9.3.2 MEGA ACADEMY, PODCASTS ("مع مين؟"), MULTI-QUALITY SELECTOR & OFFLINE TRANSIT ENGINE =================== */
 let coursesInitialized = false;
+let activeAcademyMode = 'courses'; // 'courses' | 'podcasts' | 'scholars' | 'offline'
 let courseFilterCat = 'all';
 let courseFilterPlat = 'all';
 let courseFilterScholar = 'all';
@@ -9987,12 +9989,21 @@ let courseFilterLevel = 'all';
 let courseOnlyMine = false;
 let coursesPageLimit = 24;
 let currentOpenCourseIdx = -1;
-let currentCourseEpisodesList = [];
+
+// Multi-Quality Episodes state
+let preferredMediaQuality = localStorage.getItem('manarah_media_quality') || 'auto';
+let currentGroupedEpisodes = []; // [{ baseTitle, courseTitle, variants: [{ qKey, qLabel, kind, url, sizeMb }] }]
 let currentPlayingEpIdx = -1;
 let activeBlobUrls = [];
 
+// Podcasts Filter State
+let podcastFilterGuest = 'all';
+let podcastFilterShow = 'all';
+let podcastFilterTopic = 'all';
+
 const OFFLINE_MEDIA_CACHE_NAME = 'manarah-offline-media-v1';
 const OFFLINE_MEDIA_META_KEY = 'manarah_offline_media_v1';
+const PODCAST_LISTENED_KEY = 'manarah_podcasts_done_v1';
 const COURSE_LEVEL_LABELS = ['🌱 مبتدئ', '📘 متوسط', '🎓 متقدم', '🏆 شامل'];
 const COURSE_MEDIA_LABELS = { avp: '🎬 فيديو + صوت + PDF', av: '🎬 فيديو وصوت', a: '🎧 صوتي', ap: '🎧 صوتي + PDF', v: '🎬 مرئي' };
 
@@ -10001,6 +10012,12 @@ function getCoursesProgressStore() {
 }
 function saveCoursesProgressStore(st) {
   try { localStorage.setItem('manarah_courses_prog_v1', JSON.stringify(st)); } catch (e) {}
+}
+function getPodcastListenedSet() {
+  try { return new Set(JSON.parse(localStorage.getItem(PODCAST_LISTENED_KEY) || '[]')); } catch (e) { return new Set(); }
+}
+function savePodcastListenedSet(set) {
+  try { localStorage.setItem(PODCAST_LISTENED_KEY, JSON.stringify(Array.from(set))); } catch (e) {}
 }
 function getOfflineMediaList() {
   try { return JSON.parse(localStorage.getItem(OFFLINE_MEDIA_META_KEY) || '[]'); } catch (e) { return []; }
@@ -10018,20 +10035,102 @@ function updateOfflineVaultBadge() {
   if (cEl) cEl.textContent = String(list.length);
 }
 function getPlatformById(pid) {
-  if (typeof MANARAH_COURSE_PLATFORMS === 'undefined') return { id: pid, name: pid, ico: '🎓', url: 'https://archive.org/', search: 'https://www.youtube.com/results?search_query={q}' };
+  if (typeof MANARAH_COURSE_PLATFORMS === 'undefined') return { id: pid, name: pid, ico: '🎓', url: '', search: 'https://www.youtube.com/results?search_query={q}' };
   return MANARAH_COURSE_PLATFORMS.find(p => p.id === pid) || MANARAH_COURSE_PLATFORMS[0];
 }
+function getPodcastShowById(sid) {
+  if (typeof MANARAH_PODCAST_SHOWS === 'undefined') return { id: sid, name: 'بودكاست', ico: '🎙️', hosts: '' };
+  return MANARAH_PODCAST_SHOWS.find(x => x.id === sid) || MANARAH_PODCAST_SHOWS[0];
+}
 
-// ---------------- IN-APP OFFLINE TRANSIT VAULT (خزينة المواصلات — بدون إنترنت) ----------------
-window.toggleOfflineVaultPanel = function(forceState) {
-  const card = document.getElementById('courseOfflineVaultCard');
-  if (!card) return;
-  const show = typeof forceState === 'boolean' ? forceState : (card.style.display === 'none');
-  card.style.display = show ? 'block' : 'none';
-  if (show) {
-    renderOfflineVaultList();
-    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+// ---------------- GLOBAL QUALITY PREFERENCE & MULTI-QUALITY VARIANT PICKER ----------------
+window.setPreferredMediaQuality = function(qVal) {
+  preferredMediaQuality = qVal || 'auto';
+  localStorage.setItem('manarah_media_quality', preferredMediaQuality);
+  ['globalMediaQualitySel', 'cvModalQualitySel'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.value !== preferredMediaQuality) el.value = preferredMediaQuality;
+  });
+  if (currentGroupedEpisodes.length) {
+    renderGroupedEpisodesUI();
   }
+};
+
+function classifyArchiveFileQuality(f) {
+  const fname = String(f.name || '');
+  const lower = fname.toLowerCase();
+  const fmt = String(f.format || '').toLowerCase();
+  const sizeMb = f.size ? Number((Number(f.size) / 1048576).toFixed(1)) : 0;
+
+  if (lower.endsWith('.pdf')) {
+    return { qKey: 'pdf', qLabel: '📄 كتاب/ملخص PDF', kind: 'pdf', rank: 90, sizeMb };
+  }
+  if (lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.ogv') || lower.endsWith('.mkv')) {
+    const isLowVid = lower.includes('.ia.mp4') || lower.endsWith('.ogv') || fmt.includes('512kb') || fmt.includes('360') || fmt.includes('240') || (sizeMb > 0 && sizeMb < 25);
+    return isLowVid
+      ? { qKey: 'sd_video', qLabel: '📹 فيديو متوسط', kind: 'video', rank: 20, sizeMb }
+      : { qKey: 'hd_video', qLabel: '🎬 فيديو HD عالي', kind: 'video', rank: 10, sizeMb };
+  }
+  // Audio files: MP3 / M4A / OGG
+  const isLowAudio = lower.includes('_64kb') || lower.includes('64kb') || fmt.includes('64kbps') || lower.endsWith('.ogg') || lower.endsWith('.opus');
+  const isMidAudio = lower.endsWith('.m4a') || fmt.includes('vbr') || fmt.includes('96');
+  if (isLowAudio) {
+    return { qKey: 'saver_audio', qLabel: '📶 صوت موفّر (64k/OGG)', kind: 'audio', rank: 50, sizeMb };
+  }
+  if (isMidAudio) {
+    return { qKey: 'hq_audio', qLabel: '🎧 صوت عالي (MP3/M4A)', kind: 'audio', rank: 35, sizeMb };
+  }
+  return { qKey: 'hq_audio', qLabel: '🎧 صوت عالي (MP3 128k+)', kind: 'audio', rank: 30, sizeMb };
+}
+
+function pickBestVariantForEpisode(ep, overrideKey) {
+  const vs = ep.variants || [];
+  if (!vs.length) return null;
+  const pref = overrideKey || ep.selectedQKey || preferredMediaQuality || 'auto';
+  if (pref !== 'auto') {
+    const exact = vs.find(v => v.qKey === pref);
+    if (exact) return exact;
+    if (pref === 'saver_audio') {
+      const anyAudio = vs.filter(v => v.kind === 'audio').sort((a, b) => (a.sizeMb || 999) - (b.sizeMb || 999));
+      if (anyAudio.length) return anyAudio[0];
+    }
+    if (pref === 'hq_audio') {
+      const anyAudio = vs.filter(v => v.kind === 'audio').sort((a, b) => (b.sizeMb || 0) - (a.sizeMb || 0));
+      if (anyAudio.length) return anyAudio[0];
+    }
+    if (pref === 'hd_video' || pref === 'sd_video') {
+      const anyVid = vs.filter(v => v.kind === 'video');
+      if (anyVid.length) return pref === 'hd_video' ? anyVid[0] : anyVid[anyVid.length - 1];
+    }
+  }
+  // Auto smart order: HQ audio / HD video first
+  return vs[0];
+}
+
+// ---------------- 4-MODE ACADEMY SWITCHER ----------------
+window.switchAcademyMode = function(mode) {
+  activeAcademyMode = mode || 'courses';
+  document.querySelectorAll('#academyModeTabs .chip').forEach(c => {
+    c.classList.toggle('active', c.dataset.amode === activeAcademyMode);
+  });
+  ['courses', 'podcasts', 'scholars', 'offline'].forEach(m => {
+    const el = document.getElementById('acadView_' + m);
+    if (el) el.style.display = (m === activeAcademyMode) ? 'block' : 'none';
+  });
+  if (activeAcademyMode === 'podcasts') renderPodcastsHub();
+  else if (activeAcademyMode === 'scholars') renderScholarsDirectoryView();
+  else if (activeAcademyMode === 'offline') renderOfflineVaultList();
+  else renderCoursesCatalog();
+};
+
+window.openPodcastsHubDirectly = function() {
+  switchTab('courses');
+  setTimeout(() => switchAcademyMode('podcasts'), 60);
+};
+
+// ---------------- IN-APP OFFLINE TRANSIT VAULT (خزينة المواصلات — بدون نت) ----------------
+window.toggleOfflineVaultPanel = function(forceState) {
+  switchAcademyMode(forceState === false ? 'courses' : 'offline');
 };
 
 window.renderOfflineVaultList = function() {
@@ -10043,38 +10142,32 @@ window.renderOfflineVaultList = function() {
   if (stLine) {
     stLine.textContent = list.length
       ? `محفوظ ${list.length} ملف/حلقة (${totalMb.toFixed(1)} MB) — جاهزة للتشغيل داخل منارة بدون إنترنت في المواصلات.`
-      : 'لا توجد حلقات محمّلة أوفلاين بعد — افتح أي دورة واضغط «📥 حفظ بدون نت» على أي حلقة لتشغيلها في المواصلات.';
+      : 'لا توجد حلقات محمّلة أوفلاين بعد — افتح أي دورة أو بودكاست واختر الجودة ثم اضغط «📥 حفظ بدون نت».';
   }
   if (!box) return;
   if (!list.length) {
-    box.innerHTML = '<div class="meta" style="text-align:center;padding:10px;font-size:0.83rem;">💡 افتح أي دورة أو اضغط «🌐 جلب دروس للتحميل» ثم اضغط <b>📥 حفظ بدون نت</b> بجانب أي حلقة لتُحفظ هنا وتعمل بلا إنترنت!</div>';
+    box.innerHTML = '<div class="meta" style="text-align:center;padding:12px;font-size:0.84rem;">💡 افتح أي دورة أو بودكاست أو شيخ، اختر الجودة الموفّرة للمواصلات واضغط <b>📥 حفظ بدون نت</b> لتعمل معك هنا في وضع الطيران!</div>';
     return;
   }
   box.innerHTML = list.map((item, idx) => `
     <div class="course-ep-row" style="border-color:rgba(16,185,129,0.4);">
       <div style="flex:1;min-width:160px;word-break:break-word;">
-        <span class="badge" style="background:rgba(16,185,129,0.16);color:#059669;font-size:0.68rem;">${item.kind === 'video' ? '🎬 فيديو أوفلاين' : (item.kind === 'pdf' ? '📄 PDF أوفلاين' : '🎧 صوت أوفلاين')} • ${Number(item.sizeMb || 0).toFixed(1)} MB</span>
+        <span class="badge" style="background:rgba(16,185,129,0.16);color:#059669;font-size:0.68rem;">${item.qLabel || (item.kind === 'video' ? '🎬 فيديو أوفلاين' : '🎧 صوت أوفلاين')} • ${Number(item.sizeMb || 0).toFixed(1)} MB</span>
         <strong style="display:block;font-size:0.84rem;margin-top:2px;">${item.title}</strong>
-        <div class="meta" style="font-size:0.72rem;">📚 ${item.courseTitle || 'دورة علمية'} • ${item.date || ''}</div>
+        <div class="meta" style="font-size:0.72rem;">📚 ${item.courseTitle || 'أكاديمية منارة'} • ${item.date || ''}</div>
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap;">
         <button type="button" class="btn btn-sm btn-gold" onclick="playOfflineVaultItem(${idx})">▶️ تشغيل بدون نت</button>
-        <button type="button" class="btn btn-sm btn-outline" onclick="exportOfflineVaultItem(${idx})" title="حفظ نسخة في ملفات الجهاز">⬇️</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="exportOfflineVaultItem(${idx})" title="حفظ في ملفات الجهاز">⬇️</button>
         <button type="button" class="btn btn-sm btn-outline" style="color:#DC2626;" onclick="deleteOfflineVaultItem(${idx})" title="حذف">🗑️</button>
       </div>
     </div>
   `).join('');
 };
 
-window.saveEpisodeOfflineInApp = async function(url, label, kind, courseTitle, btnEl) {
-  if (!('caches' in window)) {
-    window.open(url, '_blank', 'noopener');
-    return;
-  }
-  if (isMediaSavedOffline(url)) {
-    if (btnEl) btnEl.textContent = '✅ محفوظ بدون نت';
-    return;
-  }
+window.saveEpisodeOfflineInApp = async function(url, label, kind, courseTitle, btnEl, qLabel) {
+  if (!('caches' in window)) { window.open(url, '_blank', 'noopener'); return; }
+  if (isMediaSavedOffline(url)) { if (btnEl) btnEl.textContent = '✅ محفوظ بدون نت'; return; }
   const origTxt = btnEl ? btnEl.textContent : '';
   if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ 0%...'; }
   try {
@@ -10092,39 +10185,32 @@ window.saveEpisodeOfflineInApp = async function(url, label, kind, courseTitle, b
         chunks.push(value);
         loaded += value.length;
         if (btnEl) {
-          if (totalBytes > 0) btnEl.textContent = `⏳ ${Math.min(99, Math.round((loaded / totalBytes) * 100))}%`;
-          else btnEl.textContent = `⏳ ${(loaded / 1048576).toFixed(1)} MB`;
+          btnEl.textContent = totalBytes > 0
+            ? `⏳ ${Math.min(99, Math.round((loaded / totalBytes) * 100))}%`
+            : `⏳ ${(loaded / 1048576).toFixed(1)} MB`;
         }
       }
       blob = new Blob(chunks, { type: res.headers.get('content-type') || (kind === 'video' ? 'video/mp4' : (kind === 'pdf' ? 'application/pdf' : 'audio/mpeg')) });
     } else {
       blob = await res.blob();
     }
-
     const cache = await caches.open(OFFLINE_MEDIA_CACHE_NAME);
     await cache.put(url, new Response(blob, { headers: { 'Content-Type': blob.type || 'application/octet-stream' } }));
-
     const list = getOfflineMediaList().filter(x => x.url !== url);
     list.unshift({
-      url,
-      title: label,
-      courseTitle: courseTitle || 'أكاديمية منارة',
-      kind: kind || 'audio',
+      url, title: label, courseTitle: courseTitle || 'أكاديمية منارة',
+      kind: kind || 'audio', qLabel: qLabel || '',
       sizeMb: Number((blob.size / 1048576).toFixed(2)),
       date: new Date().toLocaleDateString('ar-EG')
     });
     saveOfflineMediaList(list);
     if (btnEl) {
-      btnEl.disabled = false;
-      btnEl.textContent = '✅ محفوظ بدون نت';
-      btnEl.style.background = '#059669';
-      btnEl.style.color = '#fff';
-      btnEl.style.borderColor = '#059669';
+      btnEl.disabled = false; btnEl.textContent = '✅ محفوظ بدون نت';
+      btnEl.style.background = '#059669'; btnEl.style.color = '#fff'; btnEl.style.borderColor = '#059669';
     }
     if (navigator.vibrate) navigator.vibrate([30, 30, 50]);
   } catch (e) {
     if (btnEl) { btnEl.disabled = false; btnEl.textContent = origTxt || '📥 حفظ بدون نت'; }
-    // Fallback: direct download to device storage if CORS blocks in-memory streaming
     const a = document.createElement('a');
     a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.download = label || 'lesson';
     document.body.appendChild(a); a.click(); a.remove();
@@ -10145,18 +10231,11 @@ async function getOfflineBlobUrl(url) {
 }
 
 window.playOfflineVaultItem = async function(idx) {
-  const list = getOfflineMediaList();
-  const item = list[idx];
+  const item = getOfflineMediaList()[idx];
   if (!item) return;
   const bUrl = await getOfflineBlobUrl(item.url);
-  if (!bUrl) {
-    alert('⚠️ تعذّر قراءة الملف من الذاكرة — أعد تحميله عند توفر الإنترنت.');
-    return;
-  }
-  if (item.kind === 'pdf') {
-    window.open(bUrl, '_blank');
-    return;
-  }
+  if (!bUrl) { alert('⚠️ تعذّر قراءة الملف من الذاكرة — أعد تحميله عند توفر الإنترنت.'); return; }
+  if (item.kind === 'pdf') { window.open(bUrl, '_blank'); return; }
   const box = document.getElementById('offlineVaultPlayerBox');
   const vEl = document.getElementById('ovVideoPlayer');
   const aEl = document.getElementById('ovAudioPlayer');
@@ -10188,12 +10267,7 @@ window.deleteOfflineVaultItem = async function(idx) {
   const list = getOfflineMediaList();
   const item = list[idx];
   if (!item) return;
-  try {
-    if ('caches' in window) {
-      const cache = await caches.open(OFFLINE_MEDIA_CACHE_NAME);
-      await cache.delete(item.url);
-    }
-  } catch (e) {}
+  try { if ('caches' in window) { const cache = await caches.open(OFFLINE_MEDIA_CACHE_NAME); await cache.delete(item.url); } } catch (e) {}
   list.splice(idx, 1);
   saveOfflineMediaList(list);
   renderOfflineVaultList();
@@ -10222,10 +10296,13 @@ window.setActivePlayerSpeed = function(prefix, rate) {
   if (a) a.playbackRate = rate;
 };
 
-// ---------------- ACADEMY INITIALIZATION, SCHOLARS & FILTERS ----------------
+// ---------------- INITIALIZATION ----------------
 window.initCoursesAcademy = function() {
   if (typeof MANARAH_COURSES_DB === 'undefined') return;
   updateOfflineVaultBadge();
+  const gq = document.getElementById('globalMediaQualitySel');
+  if (gq) gq.value = preferredMediaQuality;
+
   if (!coursesInitialized) {
     coursesInitialized = true;
     const catSel = document.getElementById('courseCatSel');
@@ -10243,9 +10320,20 @@ window.initCoursesAcademy = function() {
       schSel.innerHTML = `<option value="all">👤 كل الشيوخ (${MANARAH_COURSE_SCHOLARS.length}+)</option>` +
         MANARAH_COURSE_SCHOLARS.map(sc => `<option value="${sc.name.replace(/"/g,'&quot;')}">${sc.name} (${sc.count})</option>`).join('');
     }
+    // Podcast selects
+    const pgSel = document.getElementById('podcastGuestSel');
+    if (pgSel && typeof MANARAH_PODCAST_GUESTS !== 'undefined') {
+      pgSel.innerHTML = `<option value="all">👤 مع مين؟ (كل الضيوف — ${MANARAH_PODCAST_GUESTS.length})</option>` +
+        MANARAH_PODCAST_GUESTS.map(g => `<option value="${g.name.replace(/"/g,'&quot;')}">مع ${g.name} (${g.count})</option>`).join('');
+    }
+    const psSel = document.getElementById('podcastShowSel');
+    if (psSel && typeof MANARAH_PODCAST_SHOWS !== 'undefined') {
+      psSel.innerHTML = `<option value="all">🎙️ كل البودكاستات (${MANARAH_PODCAST_SHOWS.length})</option>` +
+        MANARAH_PODCAST_SHOWS.map(sh => `<option value="${sh.id}">${sh.ico} ${sh.name}</option>`).join('');
+    }
     renderCourseCatsAndPlats();
   }
-  renderCoursesCatalog();
+  switchAcademyMode(activeAcademyMode);
 };
 
 function renderCourseCatsAndPlats() {
@@ -10263,12 +10351,6 @@ function renderCourseCatsAndPlats() {
       </button>
     `).join('');
   }
-  const sGrid = document.getElementById('courseScholarsGrid');
-  if (sGrid && typeof MANARAH_COURSE_SCHOLARS !== 'undefined') {
-    sGrid.innerHTML = MANARAH_COURSE_SCHOLARS.map(sc => `
-      <button type="button" class="chip ${courseFilterScholar === sc.name ? 'active' : ''}" onclick="selectCourseScholar('${escapeJs(sc.name)}')">👤 ${sc.name} (${sc.count})</button>
-    `).join('');
-  }
   const pGrid = document.getElementById('coursePlatsGrid');
   if (pGrid && typeof MANARAH_COURSE_PLATFORMS !== 'undefined') {
     pGrid.innerHTML = MANARAH_COURSE_PLATFORMS.map(p => `
@@ -10277,6 +10359,206 @@ function renderCourseCatsAndPlats() {
   }
 }
 
+// ---------------- VIEW 3: FULL SCHOLARS & CONTENT CREATORS DIRECTORY ----------------
+window.renderScholarsDirectoryView = function() {
+  const grid = document.getElementById('scholarsDirectoryGrid');
+  if (!grid || typeof MANARAH_COURSE_SCHOLARS === 'undefined') return;
+  const q = normalizeAr((document.getElementById('scholarDirSearchInp') && document.getElementById('scholarDirSearchInp').value.trim()) || '');
+  const list = MANARAH_COURSE_SCHOLARS.filter(sc => !q || normalizeAr(sc.name).includes(q));
+  if (!list.length) {
+    grid.innerHTML = '<div class="loader" style="grid-column:1/-1;">لا يوجد شيخ مطابق — جرّب كتابة الاسم بشكل مختلف أو ابحث مباشرة في «الدورات والدروس».</div>';
+    return;
+  }
+  grid.innerHTML = list.map(sc => `
+    <div class="course-cat-pill" style="flex-direction:column;align-items:stretch;gap:6px;padding:10px;" onclick="openScholarProfile('${escapeJs(sc.name)}')">
+      <div style="display:flex;align-items:center;gap:7px;">
+        <span style="font-size:1.35rem;">👤</span>
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:0.82rem;font-weight:800;line-height:1.3;">${sc.name}</div>
+          <div class="meta" style="font-size:0.7rem;">🎓 ${sc.count} دورة / سلسلة / بودكاست</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:4px;">
+        <button type="button" class="btn btn-sm btn-gold" style="flex:1;padding:3px 6px;font-size:0.72rem;" onclick="event.stopPropagation();openScholarProfile('${escapeJs(sc.name)}')">📂 عرض كل محتواه</button>
+        <button type="button" class="btn btn-sm btn-outline" style="padding:3px 7px;font-size:0.72rem;" onclick="event.stopPropagation();fetchLiveSheikhLessons('${escapeJs(sc.name)}')" title="جلب دروس أوفلاين من الأرشيف">📥</button>
+      </div>
+    </div>
+  `).join('');
+};
+
+window.openScholarProfile = function(schName) {
+  courseFilterScholar = schName;
+  courseFilterCat = 'all'; courseFilterPlat = 'all'; courseFilterLevel = 'all'; courseOnlyMine = false;
+  if (document.getElementById('courseSearchInp')) document.getElementById('courseSearchInp').value = '';
+  ['courseCatSel','coursePlatSel','courseLevelSel'].forEach(id => { if (document.getElementById(id)) document.getElementById(id).value = 'all'; });
+  if (document.getElementById('courseScholarSel')) document.getElementById('courseScholarSel').value = schName;
+  coursesPageLimit = 36;
+  switchAcademyMode('courses');
+  renderCoursesCatalog();
+};
+
+window.fetchLiveSheikhLessons = function(schName) {
+  if (document.getElementById('courseSearchInp')) document.getElementById('courseSearchInp').value = schName;
+  switchAcademyMode('courses');
+  searchLiveArchiveCourses();
+};
+
+// ---------------- VIEW 2: PODCASTS HUB ("مع مين؟" + SHOW + TOPIC) ----------------
+window.onPodcastSelectChange = function() {
+  if (document.getElementById('podcastGuestSel')) podcastFilterGuest = document.getElementById('podcastGuestSel').value;
+  if (document.getElementById('podcastShowSel')) podcastFilterShow = document.getElementById('podcastShowSel').value;
+  if (document.getElementById('podcastTopicSel')) podcastFilterTopic = document.getElementById('podcastTopicSel').value;
+  renderPodcastsHub();
+};
+
+window.selectPodcastGuest = function(gName) {
+  podcastFilterGuest = (podcastFilterGuest === gName) ? 'all' : gName;
+  if (document.getElementById('podcastGuestSel')) document.getElementById('podcastGuestSel').value = podcastFilterGuest;
+  renderPodcastsHub();
+};
+
+window.selectPodcastShow = function(sId) {
+  podcastFilterShow = (podcastFilterShow === sId) ? 'all' : sId;
+  if (document.getElementById('podcastShowSel')) document.getElementById('podcastShowSel').value = podcastFilterShow;
+  renderPodcastsHub();
+};
+
+window.resetPodcastFilters = function() {
+  podcastFilterGuest = 'all'; podcastFilterShow = 'all'; podcastFilterTopic = 'all';
+  if (document.getElementById('podcastSearchInp')) document.getElementById('podcastSearchInp').value = '';
+  ['podcastGuestSel','podcastShowSel','podcastTopicSel'].forEach(id => { if (document.getElementById(id)) document.getElementById(id).value = 'all'; });
+  renderPodcastsHub();
+};
+
+window.togglePodcastListened = function(epIdx) {
+  const set = getPodcastListenedSet();
+  if (set.has(epIdx)) set.delete(epIdx); else set.add(epIdx);
+  savePodcastListenedSet(set);
+  renderPodcastsHub();
+};
+
+window.searchLivePodcastArchive = function() {
+  const q = (document.getElementById('podcastSearchInp') && document.getElementById('podcastSearchInp').value.trim()) ||
+            (podcastFilterGuest !== 'all' ? podcastFilterGuest : 'بودكاست إسلامي');
+  if (document.getElementById('courseSearchInp')) document.getElementById('courseSearchInp').value = q;
+  switchAcademyMode('courses');
+  searchLiveArchiveCourses();
+};
+
+window.renderPodcastsHub = function() {
+  if (typeof MANARAH_PODCASTS_DB === 'undefined') return;
+
+  // Render Guest ("مع مين؟") Chips
+  const gChips = document.getElementById('podcastGuestsChips');
+  if (gChips && typeof MANARAH_PODCAST_GUESTS !== 'undefined') {
+    gChips.innerHTML = MANARAH_PODCAST_GUESTS.map(g => `
+      <button type="button" class="chip ${podcastFilterGuest === g.name ? 'active' : ''}" onclick="selectPodcastGuest('${escapeJs(g.name)}')">👤 مع ${g.name} (${g.count})</button>
+    `).join('');
+  }
+
+  // Render Podcast Shows Grid
+  const sGrid = document.getElementById('podcastShowsGrid');
+  if (sGrid && typeof MANARAH_PODCAST_SHOWS !== 'undefined') {
+    const sc = {};
+    MANARAH_PODCASTS_DB.forEach(p => { sc[p[1]] = (sc[p[1]] || 0) + 1; });
+    sGrid.innerHTML = MANARAH_PODCAST_SHOWS.map(sh => `
+      <button type="button" class="course-cat-pill ${podcastFilterShow === sh.id ? 'active' : ''}" onclick="selectPodcastShow('${sh.id}')">
+        <span style="font-size:1.3rem;">${sh.ico}</span>
+        <div style="min-width:0;">
+          <div style="font-size:0.78rem;font-weight:800;line-height:1.3;">${sh.name}</div>
+          <div class="meta" style="font-size:0.67rem;">${sc[sh.id] || 0} حلقات • ${sh.cat}</div>
+        </div>
+      </button>
+    `).join('');
+  }
+
+  // Filter Episodes
+  const qNorm = normalizeAr((document.getElementById('podcastSearchInp') && document.getElementById('podcastSearchInp').value.trim()) || '');
+  const listened = getPodcastListenedSet();
+  const list = [];
+  for (let i = 0; i < MANARAH_PODCASTS_DB.length; i++) {
+    const ep = MANARAH_PODCASTS_DB[i];
+    if (podcastFilterGuest !== 'all' && ep[2] !== podcastFilterGuest) continue;
+    if (podcastFilterShow !== 'all' && ep[1] !== podcastFilterShow) continue;
+    if (podcastFilterTopic !== 'all' && ep[3] !== podcastFilterTopic) continue;
+    if (qNorm) {
+      const sh = getPodcastShowById(ep[1]);
+      if (!normalizeAr(ep[0] + ' ' + ep[2] + ' ' + ep[3] + ' ' + sh.name).includes(qNorm)) continue;
+    }
+    list.push({ idx: i, ep });
+  }
+
+  const hdr = document.getElementById('podcastsListHeading');
+  if (hdr) {
+    hdr.textContent = podcastFilterGuest !== 'all'
+      ? `🎙️ حلقات البودكاست مع ${podcastFilterGuest}`
+      : (podcastFilterShow !== 'all' ? `🎙️ حلقات ${getPodcastShowById(podcastFilterShow).name}` : '🎙️ جميع حلقات البودكاست المختارة');
+  }
+  if (document.getElementById('podcastsCountBadge')) document.getElementById('podcastsCountBadge').textContent = `${list.length} حلقة`;
+
+  const grid = document.getElementById('podcastsEpisodesGrid');
+  if (!grid) return;
+  if (!list.length) {
+    grid.innerHTML = '<div class="loader" style="grid-column:1/-1;">لا توجد حلقات مطابقة — جرّب زر <b>«🌐 جلب حلقات أوفلاين»</b> أو اعرض الكل.</div>';
+    return;
+  }
+  grid.innerHTML = list.map(({ idx, ep }) => {
+    const sh = getPodcastShowById(ep[1]);
+    const done = listened.has(idx);
+    return `<div class="course-card ${done ? 'enrolled' : ''}">
+      <div>
+        <div class="course-meta-row" style="margin-bottom:5px;">
+          <span class="badge" style="background:rgba(124,58,237,0.14);color:#7C3AED;">${sh.ico} ${sh.name}</span>
+          <span class="badge">${ep[3]}</span>
+          <span class="badge">⏱️ ~${ep[4]} د</span>
+        </div>
+        <h4 style="margin:0 0 4px;font-size:0.92rem;line-height:1.45;">${ep[0]}</h4>
+        <div class="meta" style="font-size:0.79rem;font-weight:700;color:var(--gold);">👤 مع ${ep[2]}</div>
+      </div>
+      <div class="card-actions" style="margin-top:4px;">
+        <button type="button" class="btn btn-sm btn-gold" style="flex:1;" onclick="openPodcastEpisodeViewer(${idx})">▶️ تشغيل وحفظ أوفلاين</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="togglePodcastListened(${idx})">${done ? '✅ سمعتها' : '⬜'}</button>
+      </div>
+    </div>`;
+  }).join('');
+};
+
+window.openPodcastEpisodeViewer = function(epIdx) {
+  if (typeof MANARAH_PODCASTS_DB === 'undefined' || !MANARAH_PODCASTS_DB[epIdx]) return;
+  const ep = MANARAH_PODCASTS_DB[epIdx];
+  const sh = getPodcastShowById(ep[1]);
+  currentOpenCourseIdx = -1;
+  const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(sh.name + ' ' + ep[2] + ' ' + ep[0])}`;
+  if (document.getElementById('cvModalTitle')) document.getElementById('cvModalTitle').textContent = `🎙️ ${ep[0]}`;
+  const body = document.getElementById('cvModalBody');
+  if (!body) return;
+  body.innerHTML = `
+    <div class="fed-box" style="margin-bottom:10px;border-color:#7C3AED;">
+      <div class="course-meta-row" style="margin-bottom:6px;">
+        <span class="badge" style="background:rgba(124,58,237,0.16);color:#7C3AED;">${sh.ico} ${sh.name}</span>
+        <span class="badge">👤 مع ${ep[2]}</span>
+        <span class="badge">${ep[3]}</span>
+        <span class="badge">⏱️ ~${ep[4]} دقيقة</span>
+      </div>
+      <div class="card-actions" style="gap:6px;margin-top:6px;">
+        <a class="btn btn-sm btn-gold" href="${ytUrl}" target="_blank" rel="noopener">▶️ مشاهدة الحلقة كاملة (YouTube)</a>
+        <button type="button" class="btn btn-sm btn-outline" onclick="fetchArchiveMediaForCourse('${escapeJs(ep[0])}', '${escapeJs(ep[2])}', true)">📦 جلب ملفات صوت/فيديو أوفلاين</button>
+      </div>
+    </div>
+    ${buildInAppMediaPlayerMarkup()}
+    <div class="tool-box" style="box-shadow:none;border-color:#059669;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+        <strong style="color:#059669;font-size:0.88rem;">📥 حلقات وملفات البودكاست المتاحة للتشغيل والحفظ بدون نت:</strong>
+        ${buildQualityPickerInlineHtml()}
+      </div>
+      <div id="cvArchiveMediaBox"><div class="loader">⏳ جاري جلب حلقات «${ep[2]}» بجودات متعددة للتشغيل والحفظ أوفلاين...</div></div>
+    </div>
+  `;
+  openModal('courseViewerModal');
+  fetchArchiveMediaForCourse(sh.name + ' ' + ep[0], ep[2], true);
+};
+
+// ---------------- VIEW 1: COURSES CATALOG & FILTERS ----------------
 window.selectCourseCategory = function(catIdx) {
   courseFilterCat = (String(courseFilterCat) === String(catIdx)) ? 'all' : String(catIdx);
   if (document.getElementById('courseCatSel')) document.getElementById('courseCatSel').value = courseFilterCat;
@@ -10288,14 +10570,6 @@ window.selectCourseCategory = function(catIdx) {
 window.selectCoursePlatform = function(pid) {
   courseFilterPlat = (courseFilterPlat === pid) ? 'all' : pid;
   if (document.getElementById('coursePlatSel')) document.getElementById('coursePlatSel').value = courseFilterPlat;
-  coursesPageLimit = 24;
-  renderCourseCatsAndPlats();
-  renderCoursesCatalog();
-};
-
-window.selectCourseScholar = function(schName) {
-  courseFilterScholar = (courseFilterScholar === schName) ? 'all' : schName;
-  if (document.getElementById('courseScholarSel')) document.getElementById('courseScholarSel').value = courseFilterScholar;
   coursesPageLimit = 24;
   renderCourseCatsAndPlats();
   renderCoursesCatalog();
@@ -10376,22 +10650,29 @@ window.renderCoursesCatalog = function() {
   if (document.getElementById('coursesListHeading')) {
     document.getElementById('coursesListHeading').textContent = courseOnlyMine
       ? `📌 دوراتي المسجّلة (${matches.length})`
-      : (courseFilterScholar !== 'all' ? `👤 دورات ودروس ${courseFilterScholar} (${matches.length})` : `🎓 الدورات والدروس المتاحة (${matches.length.toLocaleString('ar-EG')})`);
+      : (courseFilterScholar !== 'all' ? `👤 دورات ودروس ${courseFilterScholar} (${matches.length})` : `🎓 الدورات والدروس (${matches.length.toLocaleString('ar-EG')})`);
   }
   if (document.getElementById('coursesShownBadge')) {
     document.getElementById('coursesShownBadge').textContent = `عرض ${shown.length} من ${matches.length}`;
   }
 
+  const extraSheikhFetchBar = (courseFilterScholar !== 'all')
+    ? `<div class="fed-box" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:4px;">
+        <span style="font-size:0.84rem;font-weight:700;">👤 هل تريد المزيد من خطب ودروس <b>${courseFilterScholar}</b> للتحميل أوفلاين؟</span>
+        <button type="button" class="btn btn-sm btn-gold" onclick="fetchLiveSheikhLessons('${escapeJs(courseFilterScholar)}')">🌐 جلب كل دروس الشيخ من الأرشيف</button>
+      </div>`
+    : '';
+
   if (!shown.length) {
-    grid.innerHTML = `<div class="loader" style="grid-column:1/-1;">
-      لا توجد نتائج مطابقة في الدليل المحلي — اضغط زر <b>«🌐 جلب دروس للتحميل»</b> للبحث والتشغيل والتحميل أوفلاين من الأرشيف!<br/>
+    grid.innerHTML = extraSheikhFetchBar + `<div class="loader" style="grid-column:1/-1;">
+      لا توجد نتائج مطابقة في الدليل المحلي — اضغط <b>«🌐 جلب دروس للتحميل»</b> لتشغيلها وحفظها أوفلاين من الأرشيف!<br/>
       <button type="button" class="btn btn-sm btn-gold" style="margin-top:8px;" onclick="searchLiveArchiveCourses()">🌐 جلب دروس للتحميل أوفلاين الآن</button>
     </div>`;
     if (document.getElementById('coursesLoadMoreWrap')) document.getElementById('coursesLoadMoreWrap').innerHTML = '';
     return;
   }
 
-  grid.innerHTML = shown.map(({ idx, c }) => {
+  grid.innerHTML = extraSheikhFetchBar + shown.map(({ idx, c }) => {
     const plat = getPlatformById(c[2]);
     const cat = MANARAH_COURSE_CATS[c[3]] || { ico: '🎓', name: '' };
     const p = prog[idx] || {};
@@ -10461,25 +10742,47 @@ window.closeCourseViewerModal = function() {
   const vEl = document.getElementById('cvVideoPlayer');
   if (aEl) { aEl.pause(); aEl.src = ''; }
   if (vEl) { vEl.pause(); vEl.src = ''; }
-  const ifr = document.getElementById('cvInAppIframe');
-  if (ifr) ifr.src = 'about:blank';
   currentOpenCourseIdx = -1;
   closeModal('courseViewerModal');
 };
 
-window.openInAppAcademyFrame = function(url, label) {
-  const box = document.getElementById('cvInAppIframeBox');
-  const ifr = document.getElementById('cvInAppIframe');
-  const ttl = document.getElementById('cvIframeTitle');
-  const ext = document.getElementById('cvIframeExtLink');
-  if (!box || !ifr) return;
-  box.style.display = 'block';
-  if (ttl) ttl.textContent = '🌐 عرض داخل منارة: ' + label;
-  if (ext) ext.href = url;
-  ifr.src = url;
-  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-};
+function buildQualityPickerInlineHtml() {
+  const q = preferredMediaQuality || 'auto';
+  return `<select id="cvModalQualitySel" class="tool-input" style="padding:3px 7px;font-size:0.74rem;font-weight:700;width:auto;" onchange="setPreferredMediaQuality(this.value)">
+    <option value="auto" ${q==='auto'?'selected':''}>⚡ تلقائي</option>
+    <option value="hd_video" ${q==='hd_video'?'selected':''}>🎬 فيديو HD</option>
+    <option value="sd_video" ${q==='sd_video'?'selected':''}>📹 فيديو متوسط</option>
+    <option value="hq_audio" ${q==='hq_audio'?'selected':''}>🎧 صوت عالي</option>
+    <option value="saver_audio" ${q==='saver_audio'?'selected':''}>📶 صوت موفّر</option>
+  </select>`;
+}
 
+function buildInAppMediaPlayerMarkup() {
+  return `
+    <div id="cvPlayerBox" class="tool-box" style="display:none;box-shadow:none;margin-bottom:10px;border-color:var(--gold);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+        <strong id="cvNowPlayingTitle" style="color:var(--gold);font-size:0.84rem;flex:1;">▶️ جاري التشغيل داخل منارة...</strong>
+        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:0.72rem;" onclick="seekActivePlayer('cv', -15)">⏪ 15ث</button>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:0.72rem;" onclick="seekActivePlayer('cv', 15)">15ث ⏩</button>
+          <select class="tool-input" style="padding:2px 5px;font-size:0.74rem;width:auto;" onchange="setActivePlayerSpeed('cv', Number(this.value))">
+            <option value="0.75">0.75x</option>
+            <option value="1" selected>1x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2x</option>
+          </select>
+          <label style="font-size:0.72rem;display:inline-flex;align-items:center;gap:3px;cursor:pointer;">
+            <input type="checkbox" id="cvAutoNextChk" checked /> تلقائي
+          </label>
+        </div>
+      </div>
+      <video id="cvVideoPlayer" controls playsinline style="display:none;width:100%;max-height:300px;border-radius:10px;background:#000;"></video>
+      <audio id="cvAudioPlayer" controls style="display:none;width:100%;"></audio>
+    </div>`;
+}
+
+// CLEAN COURSE VIEWER — NO UGLY ARCHIVE.ORG IFRAME BANNER! AUTO-LOADS PLAYABLE EPISODES WITH QUALITY PICKER!
 window.openCourseViewer = function(idx, skipAutoFetch) {
   if (typeof MANARAH_COURSES_DB === 'undefined' || !MANARAH_COURSES_DB[idx]) return;
   currentOpenCourseIdx = idx;
@@ -10507,56 +10810,23 @@ window.openCourseViewer = function(idx, skipAutoFetch) {
         <span class="badge">${c[5]} درساً</span>
       </div>
       <div style="font-weight:800;font-size:0.95rem;margin-bottom:4px;">👤 المحاضر: ${c[1]}</div>
-      <div class="meta" style="font-size:0.78rem;margin-bottom:8px;">💡 شغّل الحلقات بالأسفل داخل «منارة» أو اضغط <b>📥 حفظ بدون نت</b> لمشاهدتها وسماعها في المواصلات.</div>
+      <div class="meta" style="font-size:0.78rem;margin-bottom:8px;">💡 اختر الجودة (فيديو HD / متوسط / صوت موفّر للمواصلات) وشغّل أو احفظ أوفلاين مباشرة داخل «منارة».</div>
       <div class="card-actions" style="gap:6px;">
-        <button type="button" class="btn btn-sm btn-gold" onclick="fetchArchiveMediaForCourse('${escapeJs(c[0])}', '${escapeJs(c[1])}', true)">📦 جلب الحلقات للتحميل أوفلاين</button>
-        <button type="button" class="btn btn-sm btn-outline" onclick="openInAppAcademyFrame('${escapeJs(plat.url || platSearchUrl)}', '${escapeJs(plat.name)}')">${plat.ico} فتح المنصة داخل منارة</button>
-        <a class="btn btn-sm btn-outline" href="${ytPlaylistUrl}" target="_blank" rel="noopener">▶️ يوتيوب</a>
+        <a class="btn btn-sm btn-gold" href="${ytPlaylistUrl}" target="_blank" rel="noopener">▶️ قائمة التشغيل (YouTube)</a>
+        ${c[2] !== 'archive' ? `<a class="btn btn-sm btn-outline" href="${platSearchUrl}" target="_blank" rel="noopener">${plat.ico} ${plat.name}</a>` : ''}
         <button type="button" class="btn btn-sm btn-outline" onclick="toggleEnrollCourse(${idx})">${prog.enrolled ? '📌 في دوراتي ✓' : '➕ حفظ'}</button>
       </div>
     </div>
 
-    <!-- Built-in In-App Video & Audio Player (Online + Offline Blob Support + Speed + Seek + Auto-Next!) -->
-    <div id="cvPlayerBox" class="tool-box" style="display:none;box-shadow:none;margin-bottom:10px;border-color:var(--gold);">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-        <strong id="cvNowPlayingTitle" style="color:var(--gold);font-size:0.85rem;flex:1;">▶️ جاري التشغيل داخل منارة...</strong>
-        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:0.72rem;" onclick="seekActivePlayer('cv', -15)">⏪ 15ث</button>
-          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:0.72rem;" onclick="seekActivePlayer('cv', 15)">15ث ⏩</button>
-          <select class="tool-input" style="padding:2px 5px;font-size:0.74rem;width:auto;" onchange="setActivePlayerSpeed('cv', Number(this.value))">
-            <option value="0.75">0.75x</option>
-            <option value="1" selected>1x</option>
-            <option value="1.25">1.25x</option>
-            <option value="1.5">1.5x</option>
-            <option value="2">2x</option>
-          </select>
-          <label style="font-size:0.72rem;display:inline-flex;align-items:center;gap:3px;cursor:pointer;">
-            <input type="checkbox" id="cvAutoNextChk" checked /> تلقائي للتالي
-          </label>
-        </div>
-      </div>
-      <video id="cvVideoPlayer" controls playsinline style="display:none;width:100%;max-height:300px;border-radius:10px;background:#000;"></video>
-      <audio id="cvAudioPlayer" controls style="display:none;width:100%;"></audio>
-    </div>
+    ${buildInAppMediaPlayerMarkup()}
 
-    <!-- In-App Embedded Academy Portal Viewer -->
-    <div id="cvInAppIframeBox" class="tool-box" style="display:none;box-shadow:none;margin-bottom:10px;border-color:var(--gold);">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-        <strong id="cvIframeTitle" style="font-size:0.82rem;color:var(--gold);">🌐 عرض داخل منارة</strong>
-        <div style="display:flex;gap:5px;">
-          <a id="cvIframeExtLink" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.72rem;" href="#" target="_blank" rel="noopener">↗️ فتح خارجي</a>
-          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.72rem;" onclick="document.getElementById('cvInAppIframeBox').style.display='none';document.getElementById('cvInAppIframe').src='about:blank';">✕</button>
-        </div>
-      </div>
-      <iframe id="cvInAppIframe" src="about:blank" style="width:100%;height:340px;border:1px solid var(--border);border-radius:10px;background:#fff;" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
-    </div>
-
-    <!-- Live Playable & Offline-Downloadable Episodes inside Manarah -->
+    <!-- Playable & Offline-Downloadable Episodes with Quality Selector (Auto-Expanded!) -->
     <div class="tool-box" style="box-shadow:none;margin-bottom:10px;border-color:#059669;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-        <strong style="color:#059669;font-size:0.9rem;">📥 الحلقات المتاحة للتشغيل والحفظ أوفلاين (MP3 / MP4 / PDF):</strong>
+        <strong style="color:#059669;font-size:0.88rem;">📥 الحلقات المتاحة للتشغيل والحفظ أوفلاين:</strong>
+        ${buildQualityPickerInlineHtml()}
       </div>
-      <div id="cvArchiveMediaBox"><div class="loader">⏳ جاري تجهيز الحلقات للتشغيل والتحميل بدون نت داخل منارة...</div></div>
+      <div id="cvArchiveMediaBox"><div class="loader">⏳ جاري استخراج الحلقات والجودات المتاحة داخل منارة...</div></div>
     </div>
 
     <!-- Personal Course Progress Tracker & Notes -->
@@ -10581,25 +10851,26 @@ window.openCourseViewer = function(idx, skipAutoFetch) {
 
   openModal('courseViewerModal');
   if (!skipAutoFetch) {
-    fetchArchiveMediaForCourse(c[0], c[1], false);
+    // Auto-expand the best matching series immediately so the user sees clean Arabic episodes right away!
+    fetchArchiveMediaForCourse(c[0], c[1], true);
   }
 };
 
-window.fetchArchiveMediaForCourse = async function(title, scholar, expandFirst) {
+window.fetchArchiveMediaForCourse = async function(title, scholar, autoExpandBest) {
   const box = document.getElementById('cvArchiveMediaBox');
   if (!box) return;
-  box.innerHTML = '<div class="loader">⏳ جاري البحث عن الحلقات القابلة للتشغيل والحفظ أوفلاين داخل منارة...</div>';
-  const cleanQ = String(title || '').replace(/[—–\-()\[\]،:]/g, ' ').replace(/\s+/g, ' ').trim();
+  box.innerHTML = '<div class="loader">⏳ جاري استخراج الحلقات والجودات المتاحة للتشغيل والتحميل بدون نت...</div>';
+  const cleanQ = String(title || '').replace(/[—–\-()\[\]،:؟]/g, ' ').replace(/\s+/g, ' ').trim();
   const shortQ = cleanQ.split(' ').slice(0, 4).join(' ');
-  const schShort = String(scholar || '').replace(/د\.|م\.|الشيخ|أ\.|الإمام/g, '').trim().split(' ').slice(0, 2).join(' ');
+  const schShort = String(scholar || '').replace(/د\.|م\.|الشيخ|أ\.|الإمام|مع /g, '').trim().split(' ').slice(0, 2).join(' ');
 
   try {
-    const qExpr = `(${shortQ} ${schShort}) AND mediatype:(audio OR movies OR texts) AND NOT access-restricted-item:true`;
+    const qExpr = `(${shortQ} ${schShort}) AND mediatype:(audio OR movies) AND NOT access-restricted-item:true`;
     const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(qExpr)}&fl[]=identifier,title,mediatype,creator&rows=8&output=json`;
     const data = await fetch(url).then(r => r.json());
     let docs = (data && data.response && data.response.docs) || [];
     if (!docs.length) {
-      const url2 = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(shortQ + ' AND mediatype:(audio OR movies OR texts)')}&fl[]=identifier,title,mediatype,creator&rows=8&output=json`;
+      const url2 = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(shortQ + ' AND mediatype:(audio OR movies)')}&fl[]=identifier,title,mediatype,creator&rows=8&output=json`;
       const data2 = await fetch(url2).then(r => r.json());
       docs = (data2 && data2.response && data2.response.docs) || [];
     }
@@ -10609,117 +10880,181 @@ window.fetchArchiveMediaForCourse = async function(title, scholar, expandFirst) 
       docs = (data3 && data3.response && data3.response.docs) || [];
     }
     if (!docs.length) {
-      box.innerHTML = `<div class="meta" style="font-size:0.82rem;line-height:1.7;">لم تتوفر ملفات مباشرة لهذا العنوان حالياً — يمكنك فتح المنصة داخل منارة أو يوتيوب بالأعلى.</div>`;
+      box.innerHTML = `<div class="meta" style="font-size:0.82rem;line-height:1.7;">لم نجد ملفات صوت/فيديو مرفوعة لهذا العنوان حالياً — يمكنك مشاهدته مباشرة عبر زر <b>«▶️ قائمة التشغيل (YouTube)»</b> بالأعلى.</div>`;
       return;
     }
-    if (expandFirst && docs[0]) {
-      const t0 = Array.isArray(docs[0].title) ? docs[0].title[0] : (docs[0].title || docs[0].identifier);
-      loadArchiveCourseEpisodes(docs[0].identifier, t0, title);
+
+    // Store alternative collections so user can switch between series cleanly
+    window.__cvAltCollections = docs.slice(0, 6).map(d => ({
+      id: d.identifier,
+      title: Array.isArray(d.title) ? d.title[0] : (d.title || d.identifier),
+      mt: d.mediatype === 'movies' ? '🎬 فيديو' : '🎧 صوتي'
+    }));
+
+    if (autoExpandBest && docs[0]) {
+      loadArchiveCourseEpisodes(docs[0].identifier, window.__cvAltCollections[0].title, title);
       return;
     }
-    box.innerHTML = docs.slice(0, 6).map(d => {
-      const t = Array.isArray(d.title) ? d.title[0] : (d.title || d.identifier);
-      const mt = d.mediatype === 'movies' ? '🎬 فيديو' : (d.mediatype === 'audio' ? '🎧 صوتي' : '📄 PDF');
-      return `<div class="course-ep-row">
+
+    box.innerHTML = window.__cvAltCollections.map(d => `
+      <div class="course-ep-row">
         <div style="flex:1;min-width:160px;">
-          <span class="badge" style="font-size:0.68rem;">${mt}</span>
-          <strong style="display:block;font-size:0.83rem;margin-top:2px;">${t}</strong>
+          <span class="badge" style="font-size:0.68rem;">${d.mt}</span>
+          <strong style="display:block;font-size:0.83rem;margin-top:2px;">${d.title}</strong>
         </div>
-        <div style="display:flex;gap:5px;">
-          <button type="button" class="btn btn-sm btn-gold" onclick="loadArchiveCourseEpisodes('${escapeJs(d.identifier)}', '${escapeJs(t)}', '${escapeJs(title)}')">📂 فتح الحلقات والتحميل</button>
-        </div>
-      </div>`;
-    }).join('');
+        <button type="button" class="btn btn-sm btn-gold" onclick="loadArchiveCourseEpisodes('${escapeJs(d.id)}', '${escapeJs(d.title)}', '${escapeJs(title)}')">📂 عرض الحلقات</button>
+      </div>
+    `).join('');
   } catch (e) {
-    box.innerHTML = `<div class="meta" style="font-size:0.82rem;">⚠️ أنت حالياً بدون اتصال أو تعذّر الاتصال بالخادم — افتح <b>📥 تحميلاتي بدون نت</b> من أعلى الصفحة لتشغيل حلقاتك المحفوظة!</div>`;
+    box.innerHTML = `<div class="meta" style="font-size:0.82rem;">⚠️ أنت بدون اتصال حالياً — افتح تبويب <b>📥 تحميلاتي بدون نت</b> لتشغيل الحلقات المحفوظة!</div>`;
   }
 };
 
 window.loadArchiveCourseEpisodes = async function(identifier, itemTitle, courseName) {
   const box = document.getElementById('cvArchiveMediaBox');
   if (!box) return;
-  box.innerHTML = `<div class="loader">⏳ جاري استخراج الحلقات القابلة للتشغيل والحفظ بدون نت لـ «${itemTitle}»...</div>`;
+  box.innerHTML = `<div class="loader">⏳ جاري استخراج الحلقات وتصنيف الجودات المتاحة لـ «${itemTitle}»...</div>`;
   try {
     const meta = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`).then(r => r.json());
     const files = (meta && meta.files) || [];
-    const playable = files.filter(f => {
+    const mediaFiles = files.filter(f => {
       const n = String(f.name || '').toLowerCase();
-      return (n.endsWith('.mp3') || n.endsWith('.mp4') || n.endsWith('.m4a') || n.endsWith('.ogg') || n.endsWith('.pdf')) && !n.includes('_thumb') && !n.includes('__ia_thumb');
-    }).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar', { numeric: true }));
+      return (n.endsWith('.mp3') || n.endsWith('.mp4') || n.endsWith('.m4a') || n.endsWith('.ogg') || n.endsWith('.ogv') || n.endsWith('.webm') || n.endsWith('.pdf'))
+        && !n.includes('_thumb') && !n.includes('__ia_thumb') && !n.includes('_spectrogram');
+    });
 
-    if (!playable.length) {
-      box.innerHTML = `<div class="meta" style="font-size:0.82rem;">لا توجد حلقات MP3/MP4/PDF مباشرة هنا — جرّب سلسلة أخرى أو افتح المنصة داخل منارة.</div>`;
+    if (!mediaFiles.length) {
+      box.innerHTML = `<div class="meta" style="font-size:0.82rem;">لا توجد حلقات MP3/MP4 قابلة للتشغيل هنا — جرّب سلسلة أخرى أو زر يوتيوب بالأعلى.</div>`;
       return;
     }
 
-    currentCourseEpisodesList = playable.slice(0, 100).map(f => {
-      const fname = f.name;
-      const lower = fname.toLowerCase();
+    // Group multiple qualities/formats of the SAME episode together cleanly!
+    const groupsMap = new Map();
+    mediaFiles.forEach(f => {
+      const fname = String(f.name || '');
+      const baseKey = fname
+        .replace(/(_64kb|_vbr|\.ia)?\.(mp3|mp4|m4a|ogg|ogv|webm|pdf)$/i, '')
+        .trim();
+      const qInfo = classifyArchiveFileQuality(f);
       const dlUrl = `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(fname).replace(/%2F/g, '/')}`;
-      const kind = lower.endsWith('.mp4') ? 'video' : (lower.endsWith('.pdf') ? 'pdf' : 'audio');
-      const label = (f.title || fname).replace(/\.(mp3|mp4|m4a|ogg|pdf)$/i, '');
-      const sizeMb = f.size ? (Number(f.size) / 1048576).toFixed(1) : '';
-      return { url: dlUrl, label, kind, sizeMb, courseTitle: courseName || itemTitle };
+      const displayTitle = (f.title || baseKey).replace(/\.(mp3|mp4|m4a|ogg|ogv|webm|pdf)$/i, '');
+      if (!groupsMap.has(baseKey)) {
+        groupsMap.set(baseKey, { baseKey, label: displayTitle, courseTitle: courseName || itemTitle, selectedQKey: '', variants: [] });
+      }
+      const g = groupsMap.get(baseKey);
+      // Avoid duplicate same qKey within same episode
+      if (!g.variants.some(v => v.qKey === qInfo.qKey && v.sizeMb === qInfo.sizeMb)) {
+        g.variants.push({ ...qInfo, url: dlUrl });
+      }
     });
 
-    const zipAllUrl = `https://archive.org/compress/${encodeURIComponent(identifier)}/formats=VBR%20MP3,MPEG4,TEXT%20PDF`;
-    box.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-        <span class="badge" style="background:rgba(16,185,129,0.16);color:#059669;">✅ ${currentCourseEpisodesList.length} حلقة جاهزة للتشغيل والحفظ بدون نت</span>
-        <a class="btn btn-sm btn-outline" href="${zipAllUrl}" target="_blank" rel="noopener">📦 تحميل الكل (ZIP)</a>
-      </div>
-      <div style="max-height:310px;overflow-y:auto;">
-        ${currentCourseEpisodesList.map((ep, idx) => {
-          const saved = isMediaSavedOffline(ep.url);
-          return `<div class="course-ep-row" id="cvEp_${idx}">
-            <div style="flex:1;min-width:140px;word-break:break-word;">
-              <b>${idx + 1}.</b> ${ep.label}${ep.sizeMb ? `<span class="meta" style="font-size:0.7rem;"> (${ep.sizeMb} MB)</span>` : ''}
-            </div>
-            <div style="display:flex;gap:4px;flex-wrap:wrap;">
-              ${ep.kind === 'pdf'
-                ? `<a class="btn btn-sm btn-gold" href="${ep.url}" target="_blank" rel="noopener">📖 فتح</a>`
-                : `<button type="button" class="btn btn-sm btn-gold" onclick="playCourseEpisodeInApp(${idx})">${ep.kind === 'video' ? '▶️ مشاهدة' : '🎧 استماع'}</button>`
-              }
-              <button type="button" class="btn btn-sm btn-outline" style="${saved ? 'background:#059669;color:#fff;border-color:#059669;' : ''}" onclick="saveEpisodeOfflineInApp('${escapeJs(ep.url)}', '${escapeJs(ep.label)}', '${ep.kind}', '${escapeJs(ep.courseTitle)}', this)">${saved ? '✅ محفوظ بدون نت' : '📥 حفظ بدون نت'}</button>
-            </div>
-          </div>`;
-        }).join('')}
-      </div>
-    `;
+    currentGroupedEpisodes = Array.from(groupsMap.values())
+      .map(g => {
+        g.variants.sort((a, b) => a.rank - b.rank);
+        return g;
+      })
+      .sort((a, b) => a.baseKey.localeCompare(b.baseKey, 'ar', { numeric: true }))
+      .slice(0, 100);
+
+    window.__cvCurrentIdentifier = identifier;
+    window.__cvCurrentItemTitle = itemTitle;
+    renderGroupedEpisodesUI();
   } catch (e) {
     box.innerHTML = `<div class="meta">⚠️ تعذّر استخراج الحلقات حالياً — تأكد من اتصال الإنترنت.</div>`;
   }
 };
 
+window.onEpisodeQualityChanged = function(epIdx, qKey) {
+  if (!currentGroupedEpisodes[epIdx]) return;
+  currentGroupedEpisodes[epIdx].selectedQKey = qKey;
+  renderGroupedEpisodesUI();
+  if (currentPlayingEpIdx === epIdx) {
+    playCourseEpisodeInApp(epIdx);
+  }
+};
+
+function renderGroupedEpisodesUI() {
+  const box = document.getElementById('cvArchiveMediaBox');
+  if (!box) return;
+  const identifier = window.__cvCurrentIdentifier || '';
+  const itemTitle = window.__cvCurrentItemTitle || '';
+  const zipAllUrl = `https://archive.org/compress/${encodeURIComponent(identifier)}/formats=VBR%20MP3,MPEG4,TEXT%20PDF`;
+
+  const altSwitcher = (window.__cvAltCollections && window.__cvAltCollections.length > 1)
+    ? `<div style="margin-bottom:8px;">
+        <div class="meta" style="font-size:0.72rem;font-weight:700;margin-bottom:4px;">📚 سلاسل أخرى لنفس الموضوع (اختر للتبديل):</div>
+        <div class="chips" style="margin:0;">
+          ${window.__cvAltCollections.map(d => `<button type="button" class="chip ${d.id === identifier ? 'active' : ''}" style="font-size:0.72rem;padding:3px 8px;" onclick="loadArchiveCourseEpisodes('${escapeJs(d.id)}', '${escapeJs(d.title)}', '${escapeJs(itemTitle)}')">${d.mt} ${d.title.slice(0, 34)}</button>`).join('')}
+        </div>
+      </div>`
+    : '';
+
+  box.innerHTML = `
+    ${altSwitcher}
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+      <span class="badge" style="background:rgba(16,185,129,0.16);color:#059669;">✅ ${currentGroupedEpisodes.length} حلقة جاهزة بجودات متعددة</span>
+      <a class="btn btn-sm btn-outline" href="${zipAllUrl}" target="_blank" rel="noopener">📦 تحميل الكل (ZIP)</a>
+    </div>
+    <div style="max-height:310px;overflow-y:auto;">
+      ${currentGroupedEpisodes.map((ep, idx) => {
+        const chosen = pickBestVariantForEpisode(ep);
+        if (!chosen) return '';
+        const saved = isMediaSavedOffline(chosen.url);
+        const qSelectHtml = ep.variants.length > 1
+          ? `<select class="tool-input" style="padding:2px 5px;font-size:0.71rem;width:auto;" onchange="onEpisodeQualityChanged(${idx}, this.value)">
+              ${ep.variants.map(v => `<option value="${v.qKey}" ${v.url === chosen.url ? 'selected' : ''}>${v.qLabel}${v.sizeMb ? ` (${v.sizeMb}MB)` : ''}</option>`).join('')}
+            </select>`
+          : `<span class="badge" style="font-size:0.66rem;">${chosen.qLabel}${chosen.sizeMb ? ` • ${chosen.sizeMb} MB` : ''}</span>`;
+
+        return `<div class="course-ep-row ${currentPlayingEpIdx === idx ? 'playing' : ''}" id="cvEp_${idx}">
+          <div style="flex:1;min-width:140px;word-break:break-word;">
+            <b>${idx + 1}.</b> ${ep.label}
+            <div style="margin-top:3px;">${qSelectHtml}</div>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+            ${chosen.kind === 'pdf'
+              ? `<a class="btn btn-sm btn-gold" href="${chosen.url}" target="_blank" rel="noopener">📖 فتح</a>`
+              : `<button type="button" class="btn btn-sm btn-gold" onclick="playCourseEpisodeInApp(${idx})">${chosen.kind === 'video' ? '▶️ مشاهدة' : '🎧 استماع'}</button>`
+            }
+            <button type="button" class="btn btn-sm btn-outline" style="${saved ? 'background:#059669;color:#fff;border-color:#059669;' : ''}" onclick="saveEpisodeOfflineInApp('${escapeJs(chosen.url)}', '${escapeJs(ep.label)}', '${chosen.kind}', '${escapeJs(ep.courseTitle)}', this, '${escapeJs(chosen.qLabel)}')">${saved ? '✅ محفوظ' : '📥 حفظ بدون نت'}</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
 window.playCourseEpisodeInApp = async function(epIdx) {
-  const ep = currentCourseEpisodesList[epIdx];
+  const ep = currentGroupedEpisodes[epIdx];
   if (!ep) return;
+  const chosen = pickBestVariantForEpisode(ep);
+  if (!chosen) return;
   currentPlayingEpIdx = epIdx;
+
   const box = document.getElementById('cvPlayerBox');
   const vEl = document.getElementById('cvVideoPlayer');
   const aEl = document.getElementById('cvAudioPlayer');
   const tEl = document.getElementById('cvNowPlayingTitle');
   if (!box || !vEl || !aEl) return;
 
-  // Prefer offline cached blob automatically if saved!
-  const offlineBlobUrl = await getOfflineBlobUrl(ep.url);
-  const srcUrl = offlineBlobUrl || ep.url;
+  const offlineBlobUrl = await getOfflineBlobUrl(chosen.url);
+  const srcUrl = offlineBlobUrl || chosen.url;
 
   box.style.display = 'block';
-  if (tEl) tEl.textContent = (offlineBlobUrl ? '📴 (بدون نت) ' : (ep.kind === 'video' ? '🎬 ' : '🎧 ')) + ep.label;
+  if (tEl) tEl.textContent = (offlineBlobUrl ? '📴 (بدون نت) ' : '') + `${ep.label} • ${chosen.qLabel}`;
   document.querySelectorAll('#cvArchiveMediaBox .course-ep-row.playing').forEach(r => r.classList.remove('playing'));
   const row = document.getElementById('cvEp_' + epIdx);
   if (row) row.classList.add('playing');
 
   const onEndedNext = () => {
     const chk = document.getElementById('cvAutoNextChk');
-    if (chk && chk.checked && epIdx + 1 < currentCourseEpisodesList.length) {
-      const nxt = currentCourseEpisodesList[epIdx + 1];
+    if (chk && chk.checked && epIdx + 1 < currentGroupedEpisodes.length) {
+      const nxt = pickBestVariantForEpisode(currentGroupedEpisodes[epIdx + 1]);
       if (nxt && nxt.kind !== 'pdf') playCourseEpisodeInApp(epIdx + 1);
     }
   };
 
-  if (ep.kind === 'video') {
+  if (chosen.kind === 'video') {
     aEl.pause(); aEl.style.display = 'none'; aEl.onended = null;
     vEl.style.display = 'block'; vEl.src = srcUrl; vEl.onended = onEndedNext;
     vEl.play().catch(() => {});
@@ -10738,12 +11073,12 @@ window.searchLiveArchiveCourses = async function() {
   const list = document.getElementById('courseLiveArchiveList');
   if (!card || !list) return;
   card.style.display = 'block';
-  list.innerHTML = '<div class="loader" style="grid-column:1/-1;">⏳ جاري جلب الدروس والدورات الجاهزة للتشغيل والتحميل بدون نت داخل منارة...</div>';
+  list.innerHTML = '<div class="loader" style="grid-column:1/-1;">⏳ جاري جلب الدروس والخطب والبودكاستات الجاهزة للتشغيل والتحميل بجودات متعددة...</div>';
   card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   try {
     const qExpr = `(${q}) AND mediatype:(audio OR movies) AND NOT access-restricted-item:true`;
-    const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(qExpr)}&fl[]=identifier,title,mediatype,creator&rows=20&output=json`;
+    const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(qExpr)}&fl[]=identifier,title,mediatype,creator&rows=24&output=json`;
     const data = await fetch(url).then(r => r.json());
     const docs = (data && data.response && data.response.docs) || [];
     if (!docs.length) {
@@ -10756,7 +11091,7 @@ window.searchLiveArchiveCourses = async function() {
       const mt = d.mediatype === 'movies' ? '🎬 فيديو' : '🎧 صوتي';
       return `<div class="course-card">
         <div>
-          <span class="badge">${mt} • قابل للحفظ بدون نت</span>
+          <span class="badge">${mt} • جودات متعددة • أوفلاين</span>
           <h4 style="margin:6px 0 3px;font-size:0.9rem;">${t}</h4>
           <div class="meta" style="font-size:0.76rem;">👤 ${by}</div>
         </div>
@@ -10766,37 +11101,24 @@ window.searchLiveArchiveCourses = async function() {
       </div>`;
     }).join('');
   } catch (e) {
-    list.innerHTML = '<div class="loader" style="grid-column:1/-1;">⚠️ تعذّر الاتصال بالخادم — تأكد من الإنترنت أو افتح «📥 تحميلاتي بدون نت».</div>';
+    list.innerHTML = '<div class="loader" style="grid-column:1/-1;">⚠️ تعذّر الاتصال بالخادم — تأكد من الإنترنت أو افتح تبويب «📥 تحميلاتي بدون نت».</div>';
   }
 };
 
 window.openDirectArchiveCourseModal = function(identifier, title) {
   currentOpenCourseIdx = -1;
+  window.__cvAltCollections = [];
   if (document.getElementById('cvModalTitle')) document.getElementById('cvModalTitle').textContent = `📦 ${title}`;
   const body = document.getElementById('cvModalBody');
   if (!body) return;
   body.innerHTML = `
-    <div id="cvPlayerBox" class="tool-box" style="display:none;box-shadow:none;margin-bottom:10px;border-color:var(--gold);">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-        <strong id="cvNowPlayingTitle" style="color:var(--gold);font-size:0.85rem;flex:1;">▶️ جاري التشغيل...</strong>
-        <div style="display:flex;gap:4px;align-items:center;">
-          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:0.72rem;" onclick="seekActivePlayer('cv', -15)">⏪ 15ث</button>
-          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:0.72rem;" onclick="seekActivePlayer('cv', 15)">15ث ⏩</button>
-          <select class="tool-input" style="padding:2px 5px;font-size:0.74rem;width:auto;" onchange="setActivePlayerSpeed('cv', Number(this.value))">
-            <option value="0.75">0.75x</option>
-            <option value="1" selected>1x</option>
-            <option value="1.25">1.25x</option>
-            <option value="1.5">1.5x</option>
-            <option value="2">2x</option>
-          </select>
-          <label style="font-size:0.72rem;display:inline-flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" id="cvAutoNextChk" checked /> تلقائي</label>
-        </div>
-      </div>
-      <video id="cvVideoPlayer" controls playsinline style="display:none;width:100%;max-height:300px;border-radius:10px;background:#000;"></video>
-      <audio id="cvAudioPlayer" controls style="display:none;width:100%;"></audio>
-    </div>
+    ${buildInAppMediaPlayerMarkup()}
     <div class="tool-box" style="box-shadow:none;border-color:#059669;">
-      <div id="cvArchiveMediaBox"><div class="loader">⏳ جاري تجهيز الحلقات للتشغيل والحفظ بدون نت...</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+        <strong style="color:#059669;font-size:0.88rem;">📥 الحلقات المتاحة للتشغيل والحفظ أوفلاين:</strong>
+        ${buildQualityPickerInlineHtml()}
+      </div>
+      <div id="cvArchiveMediaBox"><div class="loader">⏳ جاري استخراج الحلقات والجودات المتاحة...</div></div>
     </div>
   `;
   openModal('courseViewerModal');
