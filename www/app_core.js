@@ -2474,7 +2474,7 @@ function countZikr(btn) {
     localStorage.setItem('manarah_prayer_loc', JSON.stringify({ mode: 'city', city, country }));
     $('ptOut').textContent = '⏳ جارٍ جلب المواقيت…';
     try {
-      const res = await getJson(`https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}`);
+      const res = await getJson(`https://api.aladhan.com/v1/timingsByCity/${getAladhanDateStrNow()}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}${/egypt|مصر/i.test(country)?'&method=5':''}`);
       renderPrayerResult(res.data);
       await fetchPrayerCalendarByCity(city, country);
       if (localStorage.getItem('manarah_adhan_enabled') === '1') {
@@ -2492,7 +2492,7 @@ function countZikr(btn) {
       async ({ coords }) => {
         localStorage.setItem('manarah_prayer_loc', JSON.stringify({ mode: 'gps', lat: coords.latitude, lon: coords.longitude }));
         try {
-          const res = await getJson(`https://api.aladhan.com/v1/timings?latitude=${coords.latitude}&longitude=${coords.longitude}`);
+          const res = await getJson(`https://api.aladhan.com/v1/timings/${getAladhanDateStrNow()}?latitude=${coords.latitude}&longitude=${coords.longitude}`);
           renderPrayerResult(res.data);
           await fetchPrayerCalendarByCoords(coords.latitude, coords.longitude);
           if (localStorage.getItem('manarah_adhan_enabled') === '1') {
@@ -3341,7 +3341,7 @@ function countZikr(btn) {
         const city = $('city').value.trim() || 'Cairo';
         const country = $('country').value.trim() || 'Egypt';
         try {
-          const res = await getJson(`https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}`);
+          const res = await getJson(`https://api.aladhan.com/v1/timingsByCity/${getAladhanDateStrNow()}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}${/egypt|مصر/i.test(country)?'&method=5':''}`);
           renderPrayerResult(res.data);
           await fetchPrayerCalendarByCity(city, country);
         } catch (e) {
@@ -3733,47 +3733,134 @@ switchAzkarSub('sabah');
     }
   };
 
-  // ---- 1. HOME PRAYER COUNTDOWN & HIJRI DATE ----
+  // ---- 1. HOME PRAYER COUNTDOWN, LIVE DATE AUTO-SYNC & HIJRI OFFSET (v9.2.5 FIX) ----
   let homeTimings = null;
+  let lastRenderedHomeDateKey = '';
+  let lastFetchedPrayerDateKey = '';
   const STRIP_PRAYERS = [
     ['Fajr', 'الفجر'], ['Sunrise', 'الشروق'], ['Dhuhr', 'الظهر'],
     ['Asr', 'العصر'], ['Maghrib', 'المغرب'], ['Isha', 'العشاء']
   ];
 
-  function updateHomeDateLine(hijriStr) {
-    const now = new Date();
-    const greg = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-    let hText = hijriStr || '';
-    if (!hText) {
-      try {
-        hText = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(now);
-      } catch (e) { hText = ''; }
+  function getLocalDateKeyNow() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function getAladhanDateStrNow() {
+    const d = new Date();
+    return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+  }
+  function getHijriOffsetDays() {
+    const v = Number(localStorage.getItem('manarah_hijri_offset') || '0');
+    return isNaN(v) ? 0 : Math.max(-2, Math.min(2, v));
+  }
+  function computeLocalHijriParts(offsetDays) {
+    const dt = new Date();
+    if (offsetDays) dt.setDate(dt.getDate() + offsetDays);
+    try {
+      const fullStr = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+        day: 'numeric', month: 'long', year: 'numeric'
+      }).format(dt);
+      const dayNumStr = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', { day: 'numeric' }).format(dt);
+      const dayNum = parseInt(String(dayNumStr).replace(/[^\d]/g, ''), 10) || 0;
+      return { text: fullStr, dayNum };
+    } catch (e) {
+      return { text: '', dayNum: 0 };
     }
-    if ($('homeDateLine')) $('homeDateLine').textContent = `📅 ${hText ? hText + ' • ' : ''}${greg}`;
+  }
 
-    // Special Day Banner (Friday / White Days)
+  window.adjustHijriDayOffset = function(delta) {
+    const next = Math.max(-2, Math.min(2, getHijriOffsetDays() + delta));
+    localStorage.setItem('manarah_hijri_offset', String(next));
+    updateHomeDateLine('');
+    const sign = next > 0 ? '+' + next : String(next);
+    if ($('homeDateLine')) {
+      const orig = $('homeDateLine').textContent;
+      $('homeDateLine').title = `تعديل الهجري: ${sign} يوم`;
+    }
+  };
+
+  function updateDailyHadithAndDua() {
+    const d = new Date();
+    const localDayNum = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+    if (typeof DAILY_HADITHS_DB !== 'undefined' && DAILY_HADITHS_DB.length) {
+      const h = DAILY_HADITHS_DB[localDayNum % DAILY_HADITHS_DB.length];
+      if ($('homeHadithText')) $('homeHadithText').textContent = h.text;
+      if ($('homeHadithRef')) $('homeHadithRef').textContent = h.ref;
+    }
+    if (typeof DAILY_DUAS_DB !== 'undefined' && DAILY_DUAS_DB.length) {
+      const du = DAILY_DUAS_DB[localDayNum % DAILY_DUAS_DB.length];
+      if ($('homeDuaText')) $('homeDuaText').textContent = du;
+    }
+  }
+
+  function updateHomeDateLine(hijriStrFromApi, apiHijriDayNum) {
+    const now = new Date();
+    lastRenderedHomeDateKey = getLocalDateKeyNow();
+    const greg = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const offset = getHijriOffsetDays();
+    const localH = computeLocalHijriParts(offset);
+
+    let hText = '';
+    let hDayNum = 0;
+    if (offset === 0 && hijriStrFromApi) {
+      hText = hijriStrFromApi;
+      hDayNum = Number(apiHijriDayNum) || localH.dayNum;
+    } else {
+      hText = localH.text || hijriStrFromApi || '';
+      hDayNum = localH.dayNum || Number(apiHijriDayNum) || 0;
+    }
+
+    if ($('homeDateLine')) {
+      const offTag = offset !== 0 ? ` (${offset > 0 ? '+' : ''}${offset})` : '';
+      $('homeDateLine').textContent = `📅 ${hText ? hText + offTag + ' • ' : ''}${greg}`;
+    }
+
+    // Special Day Banner (Friday / Monday-Thursday Sunnah Fasting / White Days 13-14-15) — ALWAYS resets cleanly!
     const banner = $('homeSpecialBanner');
     if (banner) {
       const notes = [];
-      if (now.getDay() === 5) notes.push('🌿 اليوم الجمعة: لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ وساعة الاستجابة.');
-      if (hText && /(^|\s)(13|14|15|١٣|١٤|١٥)(\s|$)/.test(hText)) notes.push('🌕 اليوم من الأيام البيض — يُستحب صيامه.');
+      const dow = now.getDay();
+      if (dow === 5) notes.push('🌿 اليوم الجمعة: لا تنسَ قراءة سورة الكهف والإكثار من الصلاة على النبي ﷺ وساعة الاستجابة.');
+      if (dow === 1) notes.push('🌙 اليوم الإثنين — يُستحب صيامه اقتداءً بالنبي ﷺ.');
+      if (dow === 4) notes.push('🌙 اليوم الخميس — يُستحب صيامه وتُعرض فيه الأعمال.');
+      if (hDayNum === 13 || hDayNum === 14 || hDayNum === 15) {
+        notes.push(`🌕 اليوم (${hDayNum} هجرياً) من الأيام البيض — يُستحب صيامه.`);
+      }
       if (notes.length) {
         banner.style.display = 'block';
         banner.textContent = notes.join('  |  ');
+      } else {
+        banner.style.display = 'none';
+        banner.textContent = '';
       }
     }
   }
   updateHomeDateLine('');
+  updateDailyHadithAndDua();
 
   window.syncHomePrayerDashboard = function(apiData) {
+    const todayKey = getLocalDateKeyNow();
     if (apiData && apiData.timings) {
       homeTimings = apiData.timings;
+      lastFetchedPrayerDateKey = todayKey;
+      localStorage.setItem('manarah_last_timings_date', todayKey);
       if (apiData.date && apiData.date.hijri) {
         const h = apiData.date.hijri;
-        updateHomeDateLine(`${h.day} ${h.month.ar} ${h.year} هـ`);
+        // Verify API response date matches today before adopting API Hijri string
+        const g = apiData.date.gregorian;
+        const apiKey = g ? `${g.year}-${String(g.month && g.month.number || '').padStart(2,'0')}-${String(g.day || '').padStart(2,'0')}` : todayKey;
+        if (apiKey === todayKey) {
+          updateHomeDateLine(`${h.day} ${h.month.ar} ${h.year} هـ`, Number(h.day));
+        } else {
+          updateHomeDateLine('');
+        }
+      } else {
+        updateHomeDateLine('');
       }
     } else if (window.prayerTimes) {
       homeTimings = window.prayerTimes;
+      updateHomeDateLine('');
     }
     const loc = JSON.parse(localStorage.getItem('manarah_prayer_loc') || '{"city":"Cairo","country":"Egypt"}');
     if ($('homeLocPill')) {
@@ -3782,7 +3869,47 @@ switchAzkarSub('sabah');
     tickNextPrayerCountdown();
   };
 
+  window.refreshTodayDateAndPrayers = async function(forceFetch) {
+    const todayKey = getLocalDateKeyNow();
+    updateHomeDateLine('');
+    updateDailyHadithAndDua();
+    if (typeof renderIbadah === 'function') { try { renderIbadah(); } catch (e) {} }
+    if (typeof renderHifzTrackerUI === 'function') { try { renderHifzTrackerUI(); } catch (e) {} }
+
+    const savedDate = localStorage.getItem('manarah_last_timings_date') || '';
+    if (!forceFetch && lastFetchedPrayerDateKey === todayKey && homeTimings) return;
+    if (window.prayerTimes && savedDate === todayKey && !forceFetch) {
+      homeTimings = window.prayerTimes;
+      window.syncHomePrayerDashboard(null);
+      return;
+    }
+
+    const loc = JSON.parse(localStorage.getItem('manarah_prayer_loc') || '{"mode":"city","city":"Cairo","country":"Egypt"}');
+    const dateParam = getAladhanDateStrNow();
+    const isEgypt = /egypt|مصر/i.test(String(loc.country || 'Egypt'));
+    const methodQ = isEgypt ? '&method=5' : '';
+    try {
+      const url = (loc.mode === 'gps' && loc.lat && loc.lon)
+        ? `https://api.aladhan.com/v1/timings/${dateParam}?latitude=${loc.lat}&longitude=${loc.lon}${methodQ}`
+        : `https://api.aladhan.com/v1/timingsByCity/${dateParam}?city=${encodeURIComponent(loc.city || 'Cairo')}&country=${encodeURIComponent(loc.country || 'Egypt')}${methodQ}`;
+      const res = await fetch(url, { cache: 'no-store' }).then(r => r.json());
+      if (res && res.data) {
+        window.prayerTimes = res.data.timings;
+        localStorage.setItem('manarah_last_timings', JSON.stringify(res.data.timings));
+        localStorage.setItem('manarah_last_timings_date', todayKey);
+        window.syncHomePrayerDashboard(res.data);
+      }
+    } catch (e) {
+      if (window.prayerTimes) window.syncHomePrayerDashboard(null);
+    }
+  };
+
   function tickNextPrayerCountdown() {
+    // AUTOMATIC MIDNIGHT / NEW-DAY ROLLOVER DETECTION!
+    const currentKey = getLocalDateKeyNow();
+    if (currentKey !== lastRenderedHomeDateKey) {
+      window.refreshTodayDateAndPrayers(true);
+    }
     if (!homeTimings) return;
     const now = new Date();
     const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
@@ -3800,7 +3927,6 @@ switchAzkarSub('sabah');
       }
     }
     if (!nextKey) {
-      // Next is tomorrow's Fajr
       const raw = String(homeTimings.Fajr || '05:00').split(' ')[0];
       const [h, m] = raw.split(':').map(Number);
       nextKey = 'Fajr'; nextName = 'الفجر (غداً)';
@@ -3824,36 +3950,23 @@ switchAzkarSub('sabah');
   }
   setInterval(tickNextPrayerCountdown, 1000);
 
-  // Auto-load prayer times silently on startup for live home countdown
-  (async function autoBootPrayerTimes() {
-    if (window.prayerTimes) window.syncHomePrayerDashboard(null);
-    const loc = JSON.parse(localStorage.getItem('manarah_prayer_loc') || '{"mode":"city","city":"Cairo","country":"Egypt"}');
-    try {
-      const url = (loc.mode === 'gps' && loc.lat && loc.lon)
-        ? `https://api.aladhan.com/v1/timings?latitude=${loc.lat}&longitude=${loc.lon}`
-        : `https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(loc.city || 'Cairo')}&country=${encodeURIComponent(loc.country || 'Egypt')}`;
-      const res = await fetch(url).then(r => r.json());
-      if (res && res.data) {
-        window.prayerTimes = res.data.timings;
-        localStorage.setItem('manarah_last_timings', JSON.stringify(res.data.timings));
-        window.syncHomePrayerDashboard(res.data);
-      }
-    } catch (e) {}
-  })();
-
-  // ---- 2. DAILY HADITH & DUA ----
-  const dayIdx = Math.floor(Date.now() / 864e5);
-  if (typeof DAILY_HADITHS_DB !== 'undefined' && DAILY_HADITHS_DB.length) {
-    const h = DAILY_HADITHS_DB[dayIdx % DAILY_HADITHS_DB.length];
-    if ($('homeHadithText')) $('homeHadithText').textContent = h.text;
-    if ($('homeHadithRef')) $('homeHadithRef').textContent = h.ref;
-  }
-  if (typeof DAILY_DUAS_DB !== 'undefined' && DAILY_DUAS_DB.length) {
-    const d = DAILY_DUAS_DB[dayIdx % DAILY_DUAS_DB.length];
-    if ($('homeDuaText')) $('homeDuaText').textContent = d;
+  // Auto-sync whenever the user wakes the phone or returns to Manarah on a new day!
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) window.refreshTodayDateAndPrayers(getLocalDateKeyNow() !== lastFetchedPrayerDateKey);
+  });
+  window.addEventListener('focus', () => {
+    if (getLocalDateKeyNow() !== lastRenderedHomeDateKey) window.refreshTodayDateAndPrayers(true);
+  });
+  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+    window.Capacitor.Plugins.App.addListener('appStateChange', st => {
+      if (st && st.isActive) window.refreshTodayDateAndPrayers(getLocalDateKeyNow() !== lastFetchedPrayerDateKey);
+    });
   }
 
-  // ---- 3. DAILY IBADAH TRACKER + STREAK ----
+  // Initial boot fetch for today's exact prayer times & Hijri date
+  window.refreshTodayDateAndPrayers(true);
+
+// ---- 3. DAILY IBADAH TRACKER + STREAK ----
   const IBADAH_ITEMS = [
     { id: 'fajr', label: '🌅 صلاة الفجر' },
     { id: 'dhuhr', label: '☀️ صلاة الظهر' },
@@ -8140,17 +8253,131 @@ function renderMushafAyahsList(ayahs, customStatusLabel) {
   applyMushafPageStyle();
 }
 
+
+let currentMushafMode = localStorage.getItem('manarah_mushaf_mode') || 'dar_maarifa_signature';
+
+// 25 AUTHENTIC WORLD MUSHAF EDITIONS (Scanned + Iconic Interactive Designs + Global Qira'at)
+const WORLD_MUSHAF_EDITIONS = [
+  { id: 'dar_maarifa_signature', flag: '🌟', name: 'مصحف التجويد الشامي (الشكل المخصوص)', region: 'دار المعرفة الملوّن • دمشق', api: 'quran-tajweed', tajweed: true, preset: { theme: 'tajweed_dar_signature', font: 'Amiri Quran', frame: 'dar_maarifa_floral', ayahBadge: 'teal_rosette', surahHeader: 'dar_maarifa_banner', ruledLines: false, fontSize: 25, lineHeight: 2.35 } },
+  { id: 'tajweed_scan', flag: '🎨', name: 'مصحف التجويد المصوّر (دار المعرفة)', region: 'نسخة مصوّرة ملونة — دمشق', scan: true, api: 'quran-tajweed', tajweed: true, preset: { theme: 'tajweed_dar_signature', font: 'Amiri Quran', frame: 'dar_maarifa_floral', ayahBadge: 'teal_rosette', surahHeader: 'dar_maarifa_banner' } },
+  { id: 'madinah_scan', flag: '🇸🇦', name: 'مصحف المدينة المنورة (مصوّر)', region: 'مجمع الملك فهد — حفص', scan: true, api: 'quran-uthmani', tajweed: false, preset: { theme: 'madinah_classic', font: 'Amiri Quran', frame: 'ornate_double', ayahBadge: 'rosette_classic', surahHeader: 'classic_cartouche' } },
+  { id: 'tajweed_dar_signature', name: 'مصحف التجويد الشامي (الشكل المخصوص)', tag: 'وردي × فيروزي × ذهب', bg: '#FFFFFF', text: '#141414', border: '#C23B6A', accent: '#0F766E', barBg: 'linear-gradient(90deg,#FDF2D9,#F7D7DF,#E3F6F5,#F7D7DF,#FDF2D9)', lineCol: 'rgba(15,139,141,0.16)', dark: false },
+  { id: 'madinah_classic', flag: '🇸🇦', name: 'مصحف المدينة الكلاسيكي', region: 'السعودية • حفص عن عاصم', api: 'quran-uthmani', tajweed: false, preset: { theme: 'madinah_classic', font: 'Amiri Quran', frame: 'ornate_double', ayahBadge: 'rosette_classic', surahHeader: 'classic_cartouche', ruledLines: false } },
+  { id: 'madinah_new', flag: '🇸🇦', name: 'مصحف المدينة الحديث 1441هـ', region: 'الطبعة الخضراء/الزرقاء الجديدة', api: 'quran-uthmani', tajweed: false, preset: { theme: 'rawda_emerald', font: 'Amiri Quran', frame: 'royal_triple', ayahBadge: 'medallion_gold', surahHeader: 'royal_solid', ruledLines: false } },
+  { id: 'qatar_mushaf', flag: '🇶🇦', name: 'مصحف قطر التراثي', region: 'قطر • خط عبيدة البنكي', api: 'quran-uthmani', tajweed: false, preset: { theme: 'qatar_heritage', font: 'Amiri', frame: 'islamic_corners', ayahBadge: 'medallion_gold', surahHeader: 'gold_ribbon', ruledLines: false } },
+  { id: 'kuwait_mushaf', flag: '🇰🇼', name: 'مصحف دولة الكويت', region: 'الكويت • الطبعة الزمردية', api: 'quran-uthmani', tajweed: false, preset: { theme: 'soft_mint', font: 'Scheherazade New', frame: 'ornate_double', ayahBadge: 'octagram', surahHeader: 'classic_cartouche', ruledLines: false } },
+  { id: 'uae_khalifa', flag: '🇦🇪', name: 'مصحف الشيخ خليفة / الخليج', region: 'الإمارات والخليج • مذهّب', api: 'quran-uthmani', tajweed: false, preset: { theme: 'ottoman_gold', font: 'Amiri Quran', frame: 'royal_triple', ayahBadge: 'medallion_gold', surahHeader: 'gold_ribbon', ruledLines: false } },
+  { id: 'shamarly_scan', flag: '🇪🇬', name: 'مصحف الشمرلي المصري (مصوّر)', region: 'مصر • الطبعة المصرية التراثية', scan: true, api: 'quran-uthmani', tajweed: false, preset: { theme: 'shammarly_vintage', font: 'Amiri', frame: 'ornate_double', ayahBadge: 'rosette_classic', surahHeader: 'dotted_heritage' } },
+  { id: 'shamarly_interactive', flag: '🇪🇬', name: 'مصحف الشمرلي التفاعلي', region: 'مصر • عاجي × أخضر تراثي', api: 'quran-uthmani', tajweed: false, preset: { theme: 'shammarly_vintage', font: 'Amiri', frame: 'ornate_double', ayahBadge: 'rosette_classic', surahHeader: 'dotted_heritage', ruledLines: false } },
+  { id: 'azhar_mushaf', flag: '🇪🇬', name: 'مصحف الأزهر / دار السلام', region: 'مصر • طبعة الأزهر الشريف', api: 'quran-tajweed', tajweed: true, preset: { theme: 'azhar_classic', font: 'Scheherazade New', frame: 'islamic_corners', ayahBadge: 'circle_ring', surahHeader: 'royal_solid', ruledLines: false } },
+  { id: 'quds_hashemi', flag: '🇵🇸', name: 'مصحف المسجد الأقصى / الهاشمي', region: 'فلسطين والأردن • ذهبي وزيتوني', api: 'quran-uthmani', tajweed: false, preset: { theme: 'shammarly_vintage', font: 'Amiri Quran', frame: 'ottoman_arch', ayahBadge: 'octagram', surahHeader: 'gold_ribbon', ruledLines: false } },
+  { id: 'damascus_mushaf', flag: '🇸🇾', name: 'المصحف الشامي الدمشقي', region: 'سوريا • خط عثمان طه', api: 'quran-uthmani', tajweed: false, preset: { theme: 'damascus_parchment', font: 'Amiri Quran', frame: 'tajweed_ribbon', ayahBadge: 'teal_rosette', surahHeader: 'dar_maarifa_banner', ruledLines: false } },
+  { id: 'warsh_scan', flag: '🇲🇦', name: 'مصحف ورش — المحمدي المغربي', region: 'المغرب • برواية ورش عن نافع', scan: true, api: 'quran-uthmani', tajweed: false, preset: { theme: 'andalusi_antique', font: 'Amiri', frame: 'ottoman_arch', ayahBadge: 'diamond_badge', surahHeader: 'dotted_heritage' } },
+  { id: 'warsh_algeria', flag: '🇩🇿', name: 'مصحف الجزائر (ورش الأزرق)', region: 'الجزائر • رواية ورش عن نافع', scan: true, api: 'quran-uthmani', tajweed: false, preset: { theme: 'rawda_emerald', font: 'Amiri', frame: 'islamic_corners', ayahBadge: 'octagram', surahHeader: 'classic_cartouche' } },
+  { id: 'qaloon_scan', flag: '🇹🇳', name: 'مصحف قالون — التونسي/الليبي', region: 'تونس وليبيا • رواية قالون', scan: true, api: 'quran-uthmani', tajweed: false, preset: { theme: 'sky_blue', font: 'Amiri', frame: 'ornate_double', ayahBadge: 'circle_ring', surahHeader: 'classic_cartouche' } },
+  { id: 'duri_sudan', flag: '🇸🇩', name: 'مصحف الدوري — السوداني', region: 'السودان وأفريقيا • رواية الدوري', scan: true, api: 'quran-uthmani', tajweed: false, preset: { theme: 'sepia_warm', font: 'Lateef', frame: 'manuscript_dots', ayahBadge: 'square_badge', surahHeader: 'dotted_heritage' } },
+  { id: 'indopak_15', flag: '🇵🇰', name: 'المصحف الهندي الباكستاني (IndoPak)', region: 'باكستان والهند • 15 سطراً نستعليق', api: 'quran-uthmani', tajweed: false, preset: { theme: 'pure_white', font: 'Noto Nastaliq Urdu', frame: 'royal_triple', ayahBadge: 'circle_ring', surahHeader: 'floral_brackets', ruledLines: true, fontSize: 22, lineHeight: 2.75 } },
+  { id: 'turkish_ottoman', flag: '🇹🇷', name: 'المصحف العثماني التركي (ديانت)', region: 'تركيا • خط الحافظ عثمان المذهّب', api: 'quran-uthmani', tajweed: false, preset: { theme: 'royal_navy', font: 'Amiri Quran', frame: 'ottoman_arch', ayahBadge: 'medallion_gold', surahHeader: 'royal_solid', ruledLines: false } },
+  { id: 'indonesia_kemenag', flag: '🇮🇩', name: 'مصحف إندونيسيا وماليزيا (كيميناج)', region: 'جنوب شرق آسيا • رسم إندونيسي', api: 'quran-tajweed', tajweed: true, preset: { theme: 'soft_mint', font: 'Scheherazade New', frame: 'tajweed_ribbon', ayahBadge: 'teal_rosette', surahHeader: 'dar_maarifa_banner', ruledLines: true } },
+  { id: 'persian_naskh', flag: '🇮🇷', name: 'مصحف النيريزي / النسخ المزخرف', region: 'آسيا الوسطى • نسخ كلاسيكي مزخرف', api: 'quran-uthmani', tajweed: false, preset: { theme: 'lavender_calm', font: 'Lateef', frame: 'ottoman_arch', ayahBadge: 'diamond_badge', surahHeader: 'floral_brackets', ruledLines: false } },
+  { id: 'hifz_lined', flag: '🧠', name: 'مصحف التحفيظ المسطّر (15 سطراً)', region: 'مخصّص للحفظ والمراجعة والتثبيت', api: 'quran-tajweed', tajweed: true, preset: { theme: 'madinah_classic', font: 'Scheherazade New', frame: 'minimal_line', ayahBadge: 'medallion_gold', surahHeader: 'classic_cartouche', ruledLines: true, fontSize: 26, lineHeight: 2.45 } },
+  { id: 'tahajjud_large', flag: '📖', name: 'مصحف التهجد والقيام (خط كبير)', region: 'مقروء بوضوح أثناء الصلاة والقيام', api: 'quran-uthmani', tajweed: false, preset: { theme: 'pure_white', font: 'Scheherazade New', frame: 'borderless', ayahBadge: 'medallion_gold', surahHeader: 'minimal_underline', ruledLines: false, fontSize: 34, lineHeight: 2.35, fontWeight: 700 } },
+  { id: 'simple_modern', flag: '✍️', name: 'المصحف بالإملاء الحديث المبسّط', region: 'رسم إملائي واضح للمبتدئين والأطفال', api: 'quran-simple', tajweed: false, preset: { theme: 'sky_blue', font: 'Cairo', frame: 'soft_shadow', ayahBadge: 'western_digits', surahHeader: 'minimal_underline', ruledLines: false, fontSize: 24, lineHeight: 2.25 } },
+  { id: 'night_oled', flag: '🌙', name: 'مصحف القيام الليلي (OLED)', region: 'أسود فاخر مريح للعين بالليل', api: 'quran-tajweed', tajweed: true, preset: { theme: 'oled_gold', font: 'Amiri Quran', frame: 'islamic_corners', ayahBadge: 'medallion_gold', surahHeader: 'gold_ribbon', ruledLines: false } }
+];
+
+const MUSHAF_SCAN_SOURCES = {
+  madinah_scan: [
+    p => `https://everyquran.com/data/quran_image/hafs_smart/${p}.png`,
+    p => `https://www.mp3quran.net/api/quran/images/hafs/${String(p).padStart(3,'0')}.jpg`,
+    p => `https://quranenc.com/assets/quran/pages/hafs/${p}.png`
+  ],
+  tajweed_scan: [
+    p => `https://everyquran.com/data/quran_image/tajweed/${p}.png`,
+    p => `https://www.mp3quran.net/api/quran/images/tajweed/${String(p).padStart(3,'0')}.jpg`
+  ],
+  warsh_scan: [
+    p => `https://everyquran.com/data/quran_image/warsh/${p}.png`,
+    p => `https://www.mp3quran.net/api/quran/images/warsh/${String(p).padStart(3,'0')}.jpg`
+  ],
+  warsh_algeria: [
+    p => `https://everyquran.com/data/quran_image/warsh/${p}.png`,
+    p => `https://www.mp3quran.net/api/quran/images/warsh/${String(p).padStart(3,'0')}.jpg`
+  ],
+  qaloon_scan: [
+    p => `https://everyquran.com/data/quran_image/qaloon/${p}.png`,
+    p => `https://www.mp3quran.net/api/quran/images/qaloon/${String(p).padStart(3,'0')}.jpg`
+  ],
+  shamarly_scan: [
+    p => `https://everyquran.com/data/quran_image/shamarly/${p}.png`,
+    p => `https://www.mp3quran.net/api/quran/images/shamarly/${String(p).padStart(3,'0')}.jpg`
+  ],
+  duri_sudan: [
+    p => `https://everyquran.com/data/quran_image/douri/${p}.png`,
+    p => `https://www.mp3quran.net/api/quran/images/douri/${String(p).padStart(3,'0')}.jpg`
+  ]
+};
+
+function getWorldEditionById(id) {
+  return WORLD_MUSHAF_EDITIONS.find(x => x.id === id) || WORLD_MUSHAF_EDITIONS[0];
+}
+
+window.switchMushafEditionMode = function(mode) {
+  const ed = getWorldEditionById(mode);
+  currentMushafMode = ed.id;
+  localStorage.setItem('manarah_mushaf_mode', currentMushafMode);
+  mushafPageTajweed = !!ed.tajweed;
+  localStorage.setItem('manarah_mushaf_page_tajweed', mushafPageTajweed ? '1' : '0');
+
+  // Apply this World Edition's signature visual styling (theme, frame, font, ayah badge, surah header)
+  if (ed.preset && typeof getMushafStylePrefs === 'function') {
+    const st = { ...getMushafStylePrefs(), ...ed.preset };
+    saveMushafStylePrefs(st);
+    applyMushafStylePrefs(st);
+  }
+  const sel = document.getElementById('mpEditionQuickSel');
+  if (sel) sel.value = currentMushafMode;
+  if (typeof renderMushafStyleStudioUI === 'function' && document.getElementById('mushafStyleModal') && document.getElementById('mushafStyleModal').classList.contains('open')) {
+    renderMushafStyleStudioUI();
+    showMushafStyleToast(ed.name);
+  }
+  loadMushafPage(currentMushafPage);
+};
+
+window.onMushafScanImgError = function(imgEl, pageNum, mode, nextTry) {
+  const srcs = MUSHAF_SCAN_SOURCES[mode] || [];
+  if (nextTry < srcs.length) {
+    imgEl.dataset.try = String(nextTry + 1);
+    imgEl.src = srcs[nextTry](pageNum);
+  } else {
+    const wrap = imgEl.parentElement;
+    if (wrap) {
+      wrap.innerHTML = (window.__lastDigitalMushafHtml || '');
+    }
+  }
+};
+
 window.loadMushafPage = async function(pageNum) {
   const p = Math.max(1, Math.min(604, Number(pageNum) || 1));
   currentMushafPage = p;
   localStorage.setItem('manarah_mushaf_last_page', String(p));
   stopMushafPageAudio();
 
-  const edition = mushafPageTajweed ? 'quran-tajweed' : 'quran-uthmani';
+  const edObj = getWorldEditionById(currentMushafMode);
+  const selEl = document.getElementById('mpEditionQuickSel');
+  if (selEl && selEl.value !== currentMushafMode) selEl.value = currentMushafMode;
+  const edition = edObj.api || (mushafPageTajweed ? 'quran-tajweed' : 'quran-uthmani');
   const cacheKey = `${p}_${edition}`;
   const body = document.getElementById('mpPageBody');
+  const strip = document.getElementById('mpTajweedStrip');
+  if (strip) strip.style.display = (!edObj.scan && edition === 'quran-tajweed') ? 'flex' : 'none';
   if (mushafPageCache[cacheKey]) {
     renderMushafAyahsList(mushafPageCache[cacheKey]);
+    if (MUSHAF_SCAN_SOURCES[currentMushafMode]) {
+      window.__lastDigitalMushafHtml = body ? body.innerHTML : '';
+      const srcs = MUSHAF_SCAN_SOURCES[currentMushafMode];
+      if (body) body.innerHTML = `<img class="mushaf-scan-img" src="${srcs[0](p)}" data-try="1" alt="صفحة ${p}" onerror="onMushafScanImgError(this, ${p}, '${currentMushafMode}', Number(this.dataset.try||1))" />`;
+    }
     return;
   }
   if (body) body.innerHTML = `<div class="loader">⏳ جاري فتح صفحة ${p} من المصحف الشريف...</div>`;
@@ -8160,6 +8387,11 @@ window.loadMushafPage = async function(pageNum) {
     if (!ayahs.length) throw 0;
     mushafPageCache[cacheKey] = ayahs;
     renderMushafAyahsList(ayahs);
+    if (MUSHAF_SCAN_SOURCES[currentMushafMode]) {
+      window.__lastDigitalMushafHtml = body ? body.innerHTML : '';
+      const srcs = MUSHAF_SCAN_SOURCES[currentMushafMode];
+      if (body) body.innerHTML = `<img class="mushaf-scan-img" src="${srcs[0](p)}" data-try="1" alt="صفحة ${p}" onerror="onMushafScanImgError(this, ${p}, '${currentMushafMode}', Number(this.dataset.try||1))" />`;
+    }
     // Quietly prefetch next page for instant flip!
     if (p < 604 && !mushafPageCache[`${p + 1}_${edition}`]) {
       fetch(`https://api.alquran.cloud/v1/page/${p + 1}/${edition}`).then(r => r.json()).then(d => {
@@ -8435,7 +8667,8 @@ const MANARAH_QURAN_FONTS = [
   { id: 'IBM Plex Sans Arabic', label: 'IBM العربي (دقيق ومنظّم)', css: "'IBM Plex Sans Arabic', sans-serif" },
   { id: 'Alexandria', label: 'الإسكندرية (حديث وأنيق)', css: "'Alexandria', sans-serif" },
   { id: 'Readex Pro', label: 'ريدكس (مخصص للقراءة الطويلة)', css: "'Readex Pro', sans-serif" },
-  { id: 'Changa', label: 'تشانجا (عريض وبارز)', css: "'Changa', sans-serif" }
+  { id: 'Changa', label: 'تشانجا (عريض وبارز)', css: "'Changa', sans-serif" },
+  { id: 'Noto Nastaliq Urdu', label: 'نستعليق (المصحف الهندي الباكستاني)', css: "'Noto Nastaliq Urdu', 'Lateef', serif" }
 ];
 
 function ensureMushafFontsLoaded() {
@@ -8443,17 +8676,17 @@ function ensureMushafFontsLoaded() {
   const lnk = document.createElement('link');
   lnk.id = 'manarahQuranFontsLink';
   lnk.rel = 'stylesheet';
-  lnk.href = 'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Aref+Ruqaa:wght@400;700&family=Harmattan:wght@400;600;700&family=Lateef:wght@400;600;700&family=Markazi+Text:wght@400;600;700&family=Reem+Kufi:wght@400;600;700&family=Scheherazade+New:wght@400;600;700&display=swap';
+  lnk.href = 'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Aref+Ruqaa:wght@400;700&family=Harmattan:wght@400;600;700&family=Lateef:wght@400;600;700&family=Markazi+Text:wght@400;600;700&family=Reem+Kufi:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&family=Scheherazade+New:wght@400;600;700&display=swap';
   document.head.appendChild(lnk);
 }
 
 function getMushafStylePrefs() {
   const def = {
-    theme: 'madinah_classic',
+    theme: 'tajweed_dar_signature',
     font: 'Amiri Quran',
-    frame: 'ornate_double',
-    ayahBadge: 'rosette_classic',
-    surahHeader: 'classic_cartouche',
+    frame: 'dar_maarifa_floral',
+    ayahBadge: 'teal_rosette',
+    surahHeader: 'dar_maarifa_banner',
     fontSize: Number(localStorage.getItem('manarah_mushaf_page_font') || '25') || 25,
     lineHeight: 2.3,
     fontWeight: 400,
@@ -8486,6 +8719,7 @@ function formatMushafAyahEndBadge(num) {
   const st = getMushafStylePrefs();
   const b = st.ayahBadge || 'rosette_classic';
   const arN = toArabicIndicDigits(num);
+  if (b === 'teal_rosette') return `<span class="mp-ayah-end badge-teal_rosette">${arN}</span>`;
   if (b === 'western_digits') return `<span class="mp-ayah-end badge-western_digits">(${num})</span>`;
   if (b === 'octagram') return `<span class="mp-ayah-end badge-octagram">۞${arN}</span>`;
   if (b === 'plain_brackets') return `<span class="mp-ayah-end badge-plain_brackets">﴿${arN}﴾</span>`;
@@ -8569,15 +8803,16 @@ window.applyMushafStylePrefs = function(cfg) {
     #surahAyahs .quran-text { color: ${th.text} !important; }
   `;
 
-  const allFrames = ['frame-ornate_double','frame-islamic_corners','frame-tajweed_ribbon','frame-ottoman_arch','frame-royal_triple','frame-manuscript_dots','frame-side_bars','frame-soft_shadow','frame-minimal_line','frame-borderless'];
-  const allHdrs = ['shdr-classic_cartouche','shdr-royal_solid','shdr-gold_ribbon','shdr-floral_brackets','shdr-dotted_heritage','shdr-minimal_underline'];
+  const allFrames = ['frame-dar_maarifa_floral','frame-ornate_double','frame-islamic_corners','frame-tajweed_ribbon','frame-ottoman_arch','frame-royal_triple','frame-manuscript_dots','frame-side_bars','frame-soft_shadow','frame-minimal_line','frame-borderless'];
+  const allHdrs = ['shdr-dar_maarifa_banner','shdr-classic_cartouche','shdr-royal_solid','shdr-gold_ribbon','shdr-floral_brackets','shdr-dotted_heritage','shdr-minimal_underline'];
 
   ['mushafPageSheet', 'msLivePreviewSheet'].forEach(sid => {
     const sh = document.getElementById(sid);
     if (!sh) return;
     sh.classList.remove(...allFrames, ...allHdrs);
     sh.classList.add('frame-' + (st.frame || 'ornate_double'));
-    sh.classList.add('shdr-' + (st.surahHeader || 'classic_cartouche'));
+    sh.classList.add('shdr-' + (st.surahHeader || 'dar_maarifa_banner'));
+    sh.classList.toggle('mp-light-ink', !th.dark);
   });
 
   const tBtn = document.getElementById('mpThemeToggleBtn');
@@ -8586,6 +8821,17 @@ window.applyMushafStylePrefs = function(cfg) {
 
 window.renderMushafStyleStudioUI = function() {
   const st = getMushafStylePrefs();
+
+  const wGrid = document.getElementById('msWorldEditionsGrid');
+  if (wGrid && typeof WORLD_MUSHAF_EDITIONS !== 'undefined') {
+    wGrid.innerHTML = WORLD_MUSHAF_EDITIONS.map(ed => `
+      <div class="ms-theme-card ${currentMushafMode === ed.id ? 'active' : ''}" onclick="switchMushafEditionMode('${ed.id}')">
+        <div style="font-size:1.35rem;line-height:1.2;">${ed.flag}</div>
+        <div class="ms-theme-name">${ed.name}</div>
+        <div class="ms-theme-tag">${ed.region}</div>
+      </div>
+    `).join('');
+  }
 
   const thGrid = document.getElementById('msThemeGrid');
   if (thGrid) {

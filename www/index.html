@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;700&family=Almarai:wght@400;700;800&family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Rubik:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-    <link id="manarahQuranFontsLink" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Aref+Ruqaa:wght@400;700&family=Harmattan:wght@400;600;700&family=Lateef:wght@400;600;700&family=Markazi+Text:wght@400;600;700&family=Reem+Kufi:wght@400;600;700&family=Scheherazade+New:wght@400;600;700&display=swap" rel="stylesheet">
+    <link id="manarahQuranFontsLink" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Aref+Ruqaa:wght@400;700&family=Harmattan:wght@400;600;700&family=Lateef:wght@400;600;700&family=Markazi+Text:wght@400;600;700&family=Reem+Kufi:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&family=Scheherazade+New:wght@400;600;700&display=swap" rel="stylesheet">
   <style id="manarahStyles">
     :root {
       --primary: #0E3454;
@@ -1764,6 +1764,117 @@
       box-shadow: none !important;
     }
 
+  
+    .mushaf-scan-img {
+      width: 100%;
+      max-width: 680px;
+      height: auto;
+      display: block;
+      margin: 4px auto 8px;
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.16);
+    }
+    .mushaf-ornate-sheet.mp-night .mushaf-scan-img {
+      filter: invert(0.91) hue-rotate(180deg) contrast(1.06);
+    }
+
+  
+    /* === V9.2.5 ICONIC DAR AL-MAARIFA COLORED TAJWEED MUSHAF (EXACT REPLICA OF 253867_2.jpg) === */
+    .dm-bookmark-ribbon {
+      display: none;
+      position: absolute;
+      top: 10px;
+      right: 26px;
+      width: 15px;
+      height: 54px;
+      background: linear-gradient(180deg, #E85D2A 0%, #D9481E 75%, #B83512 100%);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+      box-shadow: 0 3px 8px rgba(184,53,18,0.4);
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    /* Full 4-Sided Floral Arabesque Frame (Magenta #B83362 + Turquoise #0F8B8D + Gold #D9A73E) */
+    .mushaf-ornate-sheet.frame-dar_maarifa_floral {
+      background-color: #FFFFFF !important;
+      color: #161616 !important;
+      border: 14px solid #C23B6A !important;
+      border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' fill='%23FFF5E4'/%3E%3Crect x='2' y='2' width='56' height='56' fill='none' stroke='%23B83362' stroke-width='3'/%3E%3Crect x='7' y='7' width='46' height='46' fill='none' stroke='%230F8B8D' stroke-width='2.5'/%3E%3Cpath d='M30 4 L36 14 L30 24 L24 14 Z M30 36 L36 46 L30 56 L24 46 Z M4 30 L14 24 L24 30 L14 36 Z M36 30 L46 24 L56 30 L46 36 Z' fill='%23D9A73E' stroke='%23B83362' stroke-width='1'/%3E%3Ccircle cx='12' cy='12' r='4.5' fill='%230F8B8D' stroke='%23D9A73E' stroke-width='1.5'/%3E%3Ccircle cx='48' cy='12' r='4.5' fill='%230F8B8D' stroke='%23D9A73E' stroke-width='1.5'/%3E%3Ccircle cx='12' cy='48' r='4.5' fill='%230F8B8D' stroke='%23D9A73E' stroke-width='1.5'/%3E%3Ccircle cx='48' cy='48' r='4.5' fill='%230F8B8D' stroke='%23D9A73E' stroke-width='1.5'/%3E%3Ccircle cx='30' cy='30' r='5' fill='%23B83362' stroke='%23D9A73E' stroke-width='1.5'/%3E%3C/svg%3E") 20 round !important;
+      outline: 2px solid #D9A73E !important;
+      outline-offset: -3px !important;
+      border-radius: 6px !important;
+      padding: 12px 13px 10px !important;
+      box-shadow: 0 10px 30px rgba(184,51,98,0.18), inset 0 0 0 2px #D9A73E, inset 0 0 0 5px rgba(15,139,141,0.22) !important;
+    }
+    .mushaf-ornate-sheet.frame-dar_maarifa_floral .dm-bookmark-ribbon {
+      display: block !important;
+    }
+    .mushaf-ornate-sheet.frame-dar_maarifa_floral .mushaf-page-meta-bar {
+      background: linear-gradient(90deg, #FDF2D9 0%, #F7D7DF 22%, #E3F6F5 50%, #F7D7DF 78%, #FDF2D9 100%) !important;
+      border: 2px solid #C89B3C !important;
+      outline: 1px solid #B83362 !important;
+      outline-offset: -4px !important;
+      border-radius: 10px !important;
+      color: #2B1A1F !important;
+      padding: 6px 14px !important;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .mushaf-ornate-sheet.frame-dar_maarifa_floral .mp-page-num-pill {
+      background: radial-gradient(circle, #FFFDF7 55%, #F2D68A 100%) !important;
+      color: #8A1E43 !important;
+      border: 2px solid #B83362 !important;
+      box-shadow: 0 0 0 2px #D9A73E;
+      padding: 1px 12px !important;
+    }
+    .mushaf-ornate-sheet.frame-dar_maarifa_floral .mushaf-tajweed-strip {
+      background: linear-gradient(180deg, #FFFDF5, #F9EED4) !important;
+      border: 1.5px solid #C89B3C !important;
+      outline: 1px solid rgba(184,51,98,0.45) !important;
+      outline-offset: -3px !important;
+      border-radius: 9px !important;
+      padding: 6px 8px !important;
+      color: #2D1F14 !important;
+      opacity: 1 !important;
+    }
+    /* Dar Al-Maarifa Iconic Surah Title Cartouche (Turquoise + Magenta + Gold with Ivory Center) */
+    .mushaf-ornate-sheet.shdr-dar_maarifa_banner .mushaf-surah-cartouche {
+      background:
+        radial-gradient(circle at 12% 50%, #B83362 0 10px, #D9A73E 11px 14px, transparent 15px),
+        radial-gradient(circle at 88% 50%, #B83362 0 10px, #D9A73E 11px 14px, transparent 15px),
+        linear-gradient(90deg, #0D7B7E 0%, #149699 18%, #FFFDF5 24%, #FFFDF5 76%, #149699 82%, #0D7B7E 100%) !important;
+      color: #16302B !important;
+      border: 2.5px solid #C89B3C !important;
+      outline: 1.5px solid #B83362 !important;
+      outline-offset: -5px !important;
+      border-radius: 12px !important;
+      padding: 7px 18px !important;
+      box-shadow: 0 3px 10px rgba(13,123,126,0.18) !important;
+    }
+    /* Teal/Turquoise Ornate Circular Ayah Rosette matching 253867_2.jpg */
+    .mp-ayah-end.badge-teal_rosette {
+      background: radial-gradient(circle, #FFFFFF 48%, #D6F2F0 72%, #0E7C7B 100%) !important;
+      color: #0B4F4E !important;
+      border: 2px solid #0E7C7B !important;
+      box-shadow: 0 0 0 1.5px #D9A73E !important;
+      border-radius: 50% !important;
+      min-width: 1.7em;
+      height: 1.7em;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px !important;
+      font-family: 'Amiri', serif !important;
+      font-size: 0.66em !important;
+      font-weight: 700 !important;
+      margin: 0 3px !important;
+    }
+    /* Keep crisp vivid Dar Al-Maarifa Tajweed ink on light Mushaf sheets even when app UI is in dark mode */
+    .mushaf-ornate-sheet.mp-light-ink .tj-madd-strong { color: #B91C1C !important; }
+    .mushaf-ornate-sheet.mp-light-ink .tj-madd-soft { color: #D96B00 !important; }
+    .mushaf-ornate-sheet.mp-light-ink .tj-ghunnah { color: #15803D !important; }
+    .mushaf-ornate-sheet.mp-light-ink .tj-qalqalah { color: #0284C7 !important; }
+    .mushaf-ornate-sheet.mp-light-ink .tj-silent { color: #9CA3AF !important; }
+
   </style>
 </head>
 <body>
@@ -1832,7 +1943,12 @@
       <div class="next-prayer-card">
         <div class="np-top">
           <div>
-            <div style="font-size:0.84rem;color:#D4E3F2;" id="homeDateLine">📅 جاري تحميل التاريخ الهجري والميلادي...</div>
+            <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;">
+              <div style="font-size:0.84rem;color:#D4E3F2;" id="homeDateLine">📅 جاري تحميل التاريخ الهجري والميلادي...</div>
+              <button type="button" onclick="adjustHijriDayOffset(-1)" title="إنقاص يوم هجري" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.25);border-radius:7px;padding:1px 6px;font-size:0.7rem;cursor:pointer;">-1هـ</button>
+              <button type="button" onclick="adjustHijriDayOffset(1)" title="زيادة يوم هجري" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.25);border-radius:7px;padding:1px 6px;font-size:0.7rem;cursor:pointer;">+1هـ</button>
+              <button type="button" onclick="refreshTodayDateAndPrayers(true)" title="تحديث التاريخ والمواقيت الآن" style="background:rgba(200,155,60,0.28);color:#FDE68A;border:1px solid rgba(200,155,60,0.55);border-radius:7px;padding:1px 6px;font-size:0.7rem;cursor:pointer;">🔄</button>
+            </div>
             <div style="font-size:1.15rem;font-weight:800;margin-top:4px;" id="homeNextPrayerLabel">🕌 الصلاة القادمة: جاري الحساب...</div>
             <div class="np-countdown" id="homeCountdown">--:--:--</div>
           </div>
@@ -2155,6 +2271,49 @@
             </div>
             <span class="badge" id="mpStatusBadge">صفحة 1 من 604</span>
           </div>
+          <!-- Quick World Mushaf Editions Switcher (25 Global Editions + Signature Colored Tajweed Design) -->
+          <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:7px;">
+            <span class="meta" style="font-size:0.76rem;font-weight:800;">🌍 نوع المصحف:</span>
+            <select id="mpEditionQuickSel" class="tool-input" style="flex:1;min-width:205px;padding:6px 8px;font-size:0.8rem;font-weight:800;" onchange="switchMushafEditionMode(this.value)">
+              <optgroup label="🌟 الشكل المخصوص والمصاحف الملونة بالتجويد">
+                <option value="dar_maarifa_signature">🌟 مصحف التجويد الشامي الفاخر (الشكل المخصوص — دار المعرفة)</option>
+                <option value="tajweed_scan">🎨 مصحف التجويد الملون المصوّر (دار المعرفة — دمشق)</option>
+              </optgroup>
+              <optgroup label="🕌 مصاحف الحرمين والجزيرة العربية">
+                <option value="madinah_scan">🇸🇦 مصحف المدينة المنورة (مجمع الملك فهد — مصوّر أصلي)</option>
+                <option value="madinah_classic">🇸🇦 مصحف المدينة الكلاسيكي التفاعلي (حفص عن عاصم)</option>
+                <option value="madinah_new">🇸🇦 مصحف المدينة الحديث (الطبعة الخضراء 1441هـ)</option>
+                <option value="qatar_mushaf">🇶🇦 مصحف قطر التراثي (خط عبيدة البنكي)</option>
+                <option value="kuwait_mushaf">🇰🇼 مصحف دولة الكويت (الطبعة الزمردية)</option>
+                <option value="uae_khalifa">🇦🇪 مصحف الشيخ خليفة / الخليج المذهّب</option>
+              </optgroup>
+              <optgroup label="🇪🇬 مصاحف مصر والشام وفلسطين والأردن">
+                <option value="shamarly_scan">🇪🇬 مصحف الشمرلي المصري (مصوّر أصلي)</option>
+                <option value="shamarly_interactive">🇪🇬 مصحف الشمرلي التفاعلي (عاجي × أخضر تراثي)</option>
+                <option value="azhar_mushaf">🇪🇬 مصحف الأزهر الشريف / دار السلام المصري</option>
+                <option value="quds_hashemi">🇵🇸🇯🇴 مصحف المسجد الأقصى / المصحف الهاشمي</option>
+                <option value="damascus_mushaf">🇸🇾 المصحف الشامي الدمشقي (خط عثمان طه)</option>
+              </optgroup>
+              <optgroup label="🌍 مصاحف المغرب العربي وأفريقيا (القراءات)">
+                <option value="warsh_scan">🇲🇦 مصحف ورش عن نافع — المصحف المحمدي المغربي</option>
+                <option value="warsh_algeria">🇩🇿 مصحف الجزائر — برواية ورش (الأزرق)</option>
+                <option value="qaloon_scan">🇹🇳🇱🇾 مصحف قالون عن نافع — التونسي والليبي</option>
+                <option value="duri_sudan">🇸🇩 مصحف الدوري عن أبي عمرو — المصحف السوداني</option>
+              </optgroup>
+              <optgroup label="🌏 مصاحف آسيا وتركيا وجنوب شرق آسيا">
+                <option value="indopak_15">🇵🇰🇮🇳 المصحف الهندي والباكستاني (15 سطراً — IndoPak)</option>
+                <option value="turkish_ottoman">🇹🇷 المصحف العثماني التركي (ديانت / الحافظ عثمان)</option>
+                <option value="indonesia_kemenag">🇮🇩🇲🇾 مصحف إندونيسيا وماليزيا (كيميناج)</option>
+                <option value="persian_naskh">🇮🇷 مصحف النيريزي / النسخ الفارسي المزخرف</option>
+              </optgroup>
+              <optgroup label="✨ مصاحف متخصصة (للحفظ، التهجد، الإملاء الحديث، الليل)">
+                <option value="hifz_lined">🧠 مصحف التحفيظ المسطّر (15 سطراً للحفظ)</option>
+                <option value="tahajjud_large">📖 مصحف التهجد والقيام (خط كبير جداً)</option>
+                <option value="simple_modern">✍️ المصحف بالإملاء الحديث المبسّط (سهل القراءة)</option>
+                <option value="night_oled">🌙 مصحف القيام الليلي الفاخر (أسود OLED)</option>
+              </optgroup>
+            </select>
+          </div>
           <!-- Jump by Page / Surah / Juz / Rub' -->
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px;">
             <select id="mpSurahJumpSel" class="tool-input" style="padding:5px 7px;font-size:0.8rem;" onchange="jumpMushafToSurah(Number(this.value))"></select>
@@ -2176,6 +2335,7 @@
           <span class="mp-corner mp-c-tl" aria-hidden="true">✦</span>
           <span class="mp-corner mp-c-br" aria-hidden="true">✦</span>
           <span class="mp-corner mp-c-bl" aria-hidden="true">✦</span>
+          <div class="dm-bookmark-ribbon" aria-hidden="true" title="علامة الوقف"></div>
           <div class="mushaf-page-meta-bar">
             <span id="mpMetaJuz">الجزء الأول</span>
             <span class="mp-page-num-pill" id="mpMetaPageNum">١</span>
@@ -2184,11 +2344,11 @@
           <div id="mpPageHighlightBanner" style="display:none;background:var(--gold-soft);border:1px solid var(--gold);border-radius:10px;padding:6px 10px;margin:6px 0;font-size:0.78rem;font-weight:700;text-align:center;"></div>
           <div id="mpPageBody" class="mushaf-page-body">⏳ جاري فتح صفحة المصحف...</div>
           <div id="mpTajweedStrip" class="mushaf-tajweed-strip">
-            <span><i style="background:#C0182E"></i>مد لازم/واجب</span>
-            <span><i style="background:#D46A00"></i>مد طبيعي/جائز</span>
-            <span><i style="background:#15803D"></i>غنة/إخفاء/إدغام</span>
+            <span><i style="background:#B91C1C"></i>مد لازم/متصل</span>
+            <span><i style="background:#D96B00"></i>مد منفصل/طبيعي</span>
+            <span><i style="background:#15803D"></i>غنة/إخفاء/إدغام/إقلاب</span>
             <span><i style="background:#0284C7"></i>قلقلة</span>
-            <span><i style="background:#94A3B8"></i>لا يُلفظ</span>
+            <span><i style="background:#9CA3AF"></i>اللون الرمادي لا يُلفظ</span>
           </div>
         </div>
 
@@ -3026,11 +3186,11 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
     </aside>
   </div>
 
-  <!-- MEGA Mushaf Styles, Frames & Quranic Calligraphy Fonts Studio Modal (v9.2.3) -->
+  <!-- MEGA Mushaf Styles, Frames & Quranic Calligraphy Fonts Studio Modal (v9.2.5) -->
   <div id="mushafStyleModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('mushafStyleModal')">
     <div class="modal" style="max-width:670px;">
       <div class="modal-header">
-        <h3>📖 استوديو أشكال المصحف الشامل (v9.2.3)</h3>
+        <h3>📖 استوديو أشكال المصحف الشامل (v9.2.5)</h3>
         <button class="icon-btn" onclick="closeModal('mushafStyleModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -3051,6 +3211,12 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
           <div id="msLivePreviewBody" class="mushaf-page-body" style="min-height:0;padding:4px 2px;"></div>
         </div>
 
+        <!-- 0. World Mushaf Editions Gallery (25 Global Editions + Signature Dar Al-Maarifa Colored Tajweed) -->
+        <div class="fed-box" style="margin-bottom:12px;border:1.5px solid var(--gold);">
+          <strong style="color:var(--gold);font-size:0.95rem;display:block;margin-bottom:7px;">🌍 0. مكتبة المصاحف العالمية (25 نوع مصحف حول العالم + الشكل المخصوص):</strong>
+          <div id="msWorldEditionsGrid" class="ms-theme-grid" style="max-height:240px;overflow-y:auto;padding:2px;"></div>
+        </div>
+
         <!-- 1. 24 Mushaf Editions & Color Themes -->
         <div class="fed-box" style="margin-bottom:12px;">
           <strong style="color:var(--gold);font-size:0.93rem;display:block;margin-bottom:8px;">📜 1. أشكال وطبعات المصحف (24 تصميماً نهارياً وتراثياً وليلياً):</strong>
@@ -3067,6 +3233,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
         <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
           <strong style="color:var(--gold);font-size:0.93rem;display:block;margin-bottom:7px;">🖼️ 3. شكل إطار وزخرفة صفحة المصحف (10 إطارات):</strong>
           <div class="chips" id="msFrameChips">
+            <button type="button" class="chip" data-msframe="dar_maarifa_floral" onclick="updateMushafStyleField('frame', 'dar_maarifa_floral')">🌸 زخرفة التجويد الشامي (الشكل المخصوص)</button>
             <button type="button" class="chip" data-msframe="ornate_double" onclick="updateMushafStyleField('frame', 'ornate_double')">🏛️ المدينة المزدوج</button>
             <button type="button" class="chip" data-msframe="islamic_corners" onclick="updateMushafStyleField('frame', 'islamic_corners')">✦ زوايا إسلامية</button>
             <button type="button" class="chip" data-msframe="tajweed_ribbon" onclick="updateMushafStyleField('frame', 'tajweed_ribbon')">🎀 إطار التجويد</button>
@@ -3084,6 +3251,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
         <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
           <strong style="color:var(--gold);font-size:0.93rem;display:block;margin-bottom:7px;">🔢 4. شكل أرقام وفواصل الآيات (8 أشكال):</strong>
           <div class="chips" id="msBadgeChips">
+            <button type="button" class="chip" data-msbadge="teal_rosette" onclick="updateMushafStyleField('ayahBadge', 'teal_rosette')">🟢 وردة التجويد الفيروزية (الشكل المخصوص)</button>
             <button type="button" class="chip" data-msbadge="rosette_classic" onclick="updateMushafStyleField('ayahBadge', 'rosette_classic')">﴿١﴾ زخرفة دائرية</button>
             <button type="button" class="chip" data-msbadge="medallion_gold" onclick="updateMushafStyleField('ayahBadge', 'medallion_gold')">🏅 ميدالية ذهبية</button>
             <button type="button" class="chip" data-msbadge="octagram" onclick="updateMushafStyleField('ayahBadge', 'octagram')">۞ نجمة إسلامية</button>
@@ -3099,6 +3267,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
         <div class="tool-box" style="box-shadow:none;margin-bottom:12px;">
           <strong style="color:var(--gold);font-size:0.93rem;display:block;margin-bottom:7px;">🏷️ 5. شكل زخرفة عنوان السورة (6 أشكال):</strong>
           <div class="chips" id="msSurahHdrChips">
+            <button type="button" class="chip" data-mshdr="dar_maarifa_banner" onclick="updateMushafStyleField('surahHeader', 'dar_maarifa_banner')">🌸 زخرفة السورة الشامية (الشكل المخصوص)</button>
             <button type="button" class="chip" data-mshdr="classic_cartouche" onclick="updateMushafStyleField('surahHeader', 'classic_cartouche')">❁ زخرفة كلاسيكية</button>
             <button type="button" class="chip" data-mshdr="royal_solid" onclick="updateMushafStyleField('surahHeader', 'royal_solid')">👑 شريط ملكي ممتلئ</button>
             <button type="button" class="chip" data-mshdr="gold_ribbon" onclick="updateMushafStyleField('surahHeader', 'gold_ribbon')">✨ شريط ذهبي</button>
@@ -3261,7 +3430,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="layoutStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layoutStudioModal')">
     <div class="modal" style="max-width:590px;">
       <div class="modal-header">
-        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.3)</h3>
+        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.5)</h3>
         <button class="icon-btn" onclick="closeModal('layoutStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -3376,7 +3545,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والخلفيات (v9.2.3)</h3>
+        <h3>🎨 استوديو المظهر والخلفيات (v9.2.5)</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">
