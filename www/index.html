@@ -1875,6 +1875,153 @@
     .mushaf-ornate-sheet.mp-light-ink .tj-qalqalah { color: #0284C7 !important; }
     .mushaf-ornate-sheet.mp-light-ink .tj-silent { color: #9CA3AF !important; }
 
+  
+    /* === V9.2.7 DEDICATED MIZAN YOUMAK (SELF-ACCOUNTABILITY) STYLES === */
+    .mizan-hero-card {
+      background: linear-gradient(135deg, #0A253D 0%, #123F66 55%, #1A5276 100%);
+      color: #fff;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      border: 1.5px solid rgba(223,177,75,0.5);
+      box-shadow: 0 10px 26px rgba(10,37,61,0.2);
+    }
+    .mizan-heatmap-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+    .mizan-day-cell {
+      background: rgba(255,255,255,0.1);
+      border: 1.5px solid rgba(255,255,255,0.16);
+      border-radius: 11px;
+      padding: 6px 3px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.16s;
+      color: #fff;
+    }
+    .mizan-day-cell.lv-high { background: rgba(16,185,129,0.34); border-color: #34D399; }
+    .mizan-day-cell.lv-mid { background: rgba(223,177,75,0.32); border-color: #F6D365; }
+    .mizan-day-cell.lv-low { background: rgba(56,189,248,0.22); border-color: #7DD3FC; }
+    .mizan-day-cell.selected {
+      box-shadow: 0 0 0 2px #F6D365;
+      transform: translateY(-2px);
+    }
+    .mizan-day-cell .d-name { font-size:0.66rem; opacity:0.9; display:block; }
+    .mizan-day-cell .d-pct { font-size:0.78rem; font-weight:800; display:block; margin-top:2px; }
+
+    .mizan-mini-prayers {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+    .mizan-mini-dot {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 3px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .mizan-mini-dot.st-jamaah { background: rgba(16,185,129,0.16); border-color: #10B981; color: #059669; }
+    .mizan-mini-dot.st-ontime { background: rgba(200,155,60,0.18); border-color: var(--gold); color: var(--gold); }
+    .mizan-mini-dot.st-qada { background: rgba(245,158,11,0.14); border-color: #D97706; color: #D97706; }
+
+    .mizan-prayers-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mizan-prayer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 13px;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+    }
+    .mizan-prayer-row.st-jamaah { border-color: #10B981; background: rgba(16,185,129,0.08); }
+    .mizan-prayer-row.st-ontime { border-color: var(--gold); background: var(--gold-soft); }
+    .mizan-prayer-row.st-qada { border-color: #D97706; background: rgba(245,158,11,0.08); }
+    .mizan-prayer-title { font-weight: 800; font-size: 0.92rem; display: flex; align-items: center; gap: 6px; }
+    .mizan-prayer-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+    .mp-lvl-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      border-radius: 9px;
+      padding: 4px 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.14s;
+    }
+    .mp-lvl-btn.active-jamaah { background: #059669; color: #fff; border-color: #059669; }
+    .mp-lvl-btn.active-ontime { background: var(--gold); color: #101820; border-color: var(--gold); }
+    .mp-lvl-btn.active-qada { background: #D97706; color: #fff; border-color: #D97706; }
+    .mp-lvl-btn.active-missed { background: #DC2626; color: #fff; border-color: #DC2626; }
+
+    .mizan-check-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 7px;
+    }
+    .mizan-check-tile {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .mizan-check-tile.checked {
+      border-color: #10B981;
+      background: rgba(16,185,129,0.13);
+      color: #059669;
+    }
+    [data-theme="dark"] .mizan-check-tile.checked { color: #34D399; }
+
+    .mizan-qada-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+      gap: 8px;
+    }
+    .mizan-qada-box {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 9px 8px;
+      text-align: center;
+    }
+    .mizan-qada-cnt { font-size: 1.25rem; font-weight: 800; color: var(--gold); margin: 3px 0 6px; }
+
+    .mizan-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 8px;
+    }
+    .mizan-stat-card {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .mizan-stat-val { font-size: 1.2rem; font-weight: 800; color: var(--gold); }
+    .mizan-stat-lbl { font-size: 0.74rem; color: var(--muted); font-weight: 700; margin-top: 2px; }
+
   </style>
 </head>
 <body>
@@ -1923,16 +2070,17 @@
 
   <!-- Desktop Navigation -->
   <nav class="desktop-nav">
-    <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">🏠 يومك</button>
-    <button class="nav-btn" data-tab="sites" onclick="switchTab('sites')">⚖️ الموسوعة الفقهية</button>
-    <button class="nav-btn" data-tab="books" onclick="switchTab('books')">📚 مكتبة الكتب (18 قسماً)</button>
+    <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">🏠 الرئيسية</button>
+    <button class="nav-btn" data-tab="mizan" onclick="switchTab('mizan')">⚖️ ميزان يومك</button>
+    <button class="nav-btn" data-tab="quran" onclick="switchTab('quran')">📖 المصحف الشريف</button>
+    <button class="nav-btn" data-tab="azkar" onclick="switchTab('azkar')">📿 حصن المسلم</button>
+    <button class="nav-btn" data-tab="sites" onclick="switchTab('sites')">🏛️ الفقه والفتاوى</button>
+    <button class="nav-btn" data-tab="hadith" onclick="switchTab('hadith')">📜 السنة والحديث</button>
+    <button class="nav-btn" data-tab="books" onclick="switchTab('books')">📚 المكتبة الإسلامية</button>
     <button class="nav-btn" data-tab="ai" onclick="switchTab('ai')">🔎 الباحث الشرعي</button>
-    <button class="nav-btn" data-tab="quran" onclick="switchTab('quran')">📖 القرآن الكريم</button>
-    <button class="nav-btn" data-tab="hadith" onclick="switchTab('hadith')">📜 موسوعة الحديث</button>
-    <button class="nav-btn" data-tab="stories" onclick="switchTab('stories')">🛡️ سير الصحابة والأنبياء</button>
-    <button class="nav-btn" data-tab="azkar" onclick="switchTab('azkar')">📿 الأذكار والأسماء</button>
-    <button class="nav-btn" data-tab="more" onclick="switchTab('more')">🧰 أدوات وفقه</button>
-    <button class="nav-btn" data-tab="saved" onclick="switchTab('saved')">🔖 المحفوظات</button>
+    <button class="nav-btn" data-tab="stories" onclick="switchTab('stories')">🛡️ السيرة والقصص</button>
+    <button class="nav-btn" data-tab="more" onclick="switchTab('more')">🧰 الأدوات الذكية</button>
+    <button class="nav-btn" data-tab="saved" onclick="switchTab('saved')">🔖 محفوظاتي</button>
   </nav>
 
   <main class="container">
@@ -1980,20 +2128,20 @@
         <div id="homeDynamicMenuGrid" class="menu-launcher-grid"></div>
       </div>
 
-      <!-- Quick Shortcuts Grid (Muslimuna Style) -->
+      <!-- Quick Shortcuts Grid -->
       <div class="shortcut-grid">
-        <button class="shortcut-tile" onclick="switchTab('quran')"><span class="s-ico">📖</span>القرآن والختمة</button>
+        <button class="shortcut-tile" onclick="switchTab('quran')"><span class="s-ico">📖</span>المصحف الشريف</button>
+        <button class="shortcut-tile" onclick="switchTab('mizan')" style="border-color:var(--gold);background:var(--gold-soft);"><span class="s-ico">⚖️</span>ميزان يومك</button>
         <button class="shortcut-tile" onclick="switchTab('azkar')"><span class="s-ico">📿</span>حصن المسلم</button>
         <button class="shortcut-tile" onclick="jumpToTool('compassToolCard')"><span class="s-ico">🧭</span>بوصلة القبلة</button>
+        <button class="shortcut-tile" onclick="jumpToHifzTracker()"><span class="s-ico">🧠</span>رحلة الحفظ</button>
+        <button class="shortcut-tile" onclick="openVoiceTasmeeModal()"><span class="s-ico">🎤</span>المُسمِّع الذكي</button>
         <button class="shortcut-tile" onclick="jumpToTool('tasbihToolCard')"><span class="s-ico">🔢</span>المسبحة الذكية</button>
         <button class="shortcut-tile" onclick="jumpToTool('radioToolCard')"><span class="s-ico">📻</span>إذاعات القرآن</button>
-        <button class="shortcut-tile" onclick="jumpToTool('cardGenToolCard')"><span class="s-ico">🎨</span>بطاقة مشاركة</button>
-        <button class="shortcut-tile" onclick="jumpToTool('quizToolCard')"><span class="s-ico">🧠</span>اختبر معلوماتك</button>
         <button class="shortcut-tile" onclick="switchTab('ai')"><span class="s-ico">🔎</span>الباحث الشرعي</button>
-        <button class="shortcut-tile" onclick="jumpToHifzTracker()"><span class="s-ico">🧠</span>متابع الحفظ</button>
-        <button class="shortcut-tile" onclick="jumpToTool('voiceReminderToolCard')"><span class="s-ico">🗣️</span>الناطق الصوتي</button>
-        <button class="shortcut-tile" onclick="switchTab('azkar')"><span class="s-ico">🔊</span>أذكار مسموعة</button>
-        <button class="shortcut-tile" onclick="openLayoutStudio()"><span class="s-ico">⊞</span>طرق العرض</button>
+        <button class="shortcut-tile" onclick="jumpToTool('voiceReminderToolCard')"><span class="s-ico">🗣️</span>التذكير الناطق</button>
+        <button class="shortcut-tile" onclick="jumpToTool('cardGenToolCard')"><span class="s-ico">🎨</span>صانع البطاقات</button>
+        <button class="shortcut-tile" onclick="jumpToTool('quizToolCard')"><span class="s-ico">🏆</span>اختبر ثقافتك</button>
       </div>
 
       <!-- Quick Salawat & Voice Reminder Mini Card on Home -->
@@ -2022,17 +2170,25 @@
         </div>
       </div>
 
-      <!-- Daily Ibadah & Prayer Tracker -->
-      <div class="card">
+      <!-- Compact Inviting Teaser Card for Dedicated "ميزان يومك" Section -->
+      <div class="card mizan-home-teaser" onclick="switchTab('mizan')" style="cursor:pointer;border-right:4px solid var(--gold);">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <h2 class="section-title" style="margin:0;">✅ متابع عباداتك اليومية</h2>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <span class="badge" id="ibadahStreakBadge">🔥 سلسلة: 0 يوم</span>
-            <span class="badge" id="ibadahPctBadge">0%</span>
+          <div>
+            <span class="badge">⚖️ ركن المحاسبة والهمّة</span>
+            <h2 class="section-title" style="margin:4px 0 2px;font-size:1.05rem;">ميزان يومك — حاسب نفسك</h2>
+            <div class="meta" id="mizanHomeSubtitle" style="font-size:0.8rem;">سجّل صلواتك، نوافل يومك، تحدي اليوم، ووقفة ما قبل النوم.</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge" id="ibadahStreakBadge">🔥 ثبات: 0 يوم</span>
+              <span class="badge" id="ibadahPctBadge" style="background:rgba(16,185,129,0.16);color:#059669;">0%</span>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" onclick="event.stopPropagation();switchTab('mizan')">⚖️ افتح ميزان يومك</button>
           </div>
         </div>
-        <div class="progress-track"><div id="ibadahProgressFill" class="progress-fill" style="width:0%;"></div></div>
-        <div class="ibadah-grid" id="ibadahGrid"></div>
+        <div class="progress-track" style="margin:9px 0 7px;"><div id="ibadahProgressFill" class="progress-fill" style="width:0%;"></div></div>
+        <div id="mizanHomeMiniPrayers" class="mizan-mini-prayers"></div>
+        <div id="mizanHomeIntentionNote" style="display:none;margin-top:7px;padding:6px 10px;border-radius:9px;background:var(--gold-soft);font-size:0.8rem;font-weight:700;"></div>
       </div>
 
       <!-- Daily Inspirations: Ayah + Hadith + Dua -->
@@ -2059,6 +2215,175 @@
             <button class="btn btn-sm btn-outline" onclick="openCardWithText(document.getElementById('homeDuaText').textContent, 'دعاء اليوم — منصة منارة')">🎨 بطاقة للدعاء</button>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- 0B. DEDICATED SELF-ACCOUNTABILITY & SPIRITUAL GROWTH CORNER: ميزان يومك (v9.2.7) -->
+    <section id="tab-mizan" class="tab-section">
+      <!-- Hero Banner with Live Score, Spiritual Rank & Day Switcher -->
+      <div class="mizan-hero-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
+          <div>
+            <div style="font-size:0.78rem;color:#F6E5B6;font-weight:700;">«حَاسِبُوا أَنْفُسَكُمْ قَبْلَ أَنْ تُحَاسَبُوا»</div>
+            <h2 style="font-size:1.3rem;margin:3px 0 2px;color:#fff;">⚖️ ميزان يومك</h2>
+            <div id="mizanViewingDateLbl" style="font-size:0.8rem;color:#D4E3F2;">اليوم — جاري التحميل...</div>
+          </div>
+          <div style="text-align:center;min-width:96px;background:rgba(255,255,255,0.1);border:1.5px solid rgba(223,177,75,0.55);border-radius:16px;padding:8px 12px;">
+            <div id="mizanHeroPct" style="font-size:1.55rem;font-weight:800;color:#F6D365;line-height:1.1;">0%</div>
+            <div id="mizanHeroRank" style="font-size:0.72rem;color:#EEF4FA;font-weight:700;margin-top:2px;">بداية طيبة</div>
+          </div>
+        </div>
+
+        <div class="progress-track" style="margin:11px 0 8px;background:rgba(255,255,255,0.16);"><div id="mizanHeroBar" class="progress-fill" style="width:0%;"></div></div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <span class="stat-pill" id="mizanStreakPill">🔥 ثبات: 0 يوم</span>
+            <span class="stat-pill" id="mizanBestStreakPill">🏆 أفضل سلسلة: 0</span>
+            <span class="stat-pill" id="mizanDeltaPill">📊 مقارنة بأمس: --</span>
+          </div>
+          <button type="button" class="btn btn-sm btn-gold" onclick="shareMizanMotivationCard()">🎨 بطاقة همّة</button>
+        </div>
+
+        <!-- 7-Day Interactive Heatmap Strip (tap any day to inspect or update!) -->
+        <div style="margin-top:12px;">
+          <div style="font-size:0.74rem;color:#D4E3F2;margin-bottom:5px;display:flex;justify-content:space-between;">
+            <span>📅 خريطة الثبات (آخر 7 أيام — اضغط أي يوم لمراجعته):</span>
+            <button type="button" id="mizanBackToTodayBtn" style="display:none;background:rgba(223,177,75,0.25);color:#FDE68A;border:1px solid #DFB14B;border-radius:8px;padding:1px 8px;font-size:0.72rem;cursor:pointer;" onclick="selectMizanDateKey(getLocalDateKeyNow())">↩️ العودة لليوم</button>
+          </div>
+          <div id="mizanWeekHeatmap" class="mizan-heatmap-row"></div>
+        </div>
+      </div>
+
+      <!-- Yesterday's Intention Reminder Banner (if written yesterday) -->
+      <div id="mizanCarriedIntentionBox" class="card" style="display:none;border-right:4px solid #10B981;background:rgba(16,185,129,0.08);padding:11px 14px;"></div>
+
+      <!-- 1. Daily Iman Challenge Card (30 Rotating Challenges) -->
+      <div class="card" style="border-right:4px solid var(--gold);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+          <span class="badge">✨ تحدي اليوم الإيماني</span>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:3px 9px;font-size:0.74rem;" onclick="cycleMizanChallenge()">🔄 تحدٍّ آخر</button>
+        </div>
+        <div id="mizanChallengeText" style="font-weight:800;font-size:0.96rem;line-height:1.7;margin-bottom:8px;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span class="meta" id="mizanChallengeHint" style="font-size:0.78rem;">خطوة صغيرة ثابتة أحب إلى الله من عمل كثير منقطع.</span>
+          <button type="button" class="btn btn-sm btn-gold" id="mizanChallengeBtn" onclick="toggleMizanChallengeDone()">✅ أتممت تحدي اليوم</button>
+        </div>
+      </div>
+
+      <!-- 2. The Five Daily Prayers with 4 Quality Levels -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <h3 class="section-title" style="margin:0;font-size:1.02rem;">🕌 الفرائض الخمس — عمود اليوم</h3>
+          <span class="badge" id="mizanFardSummaryBadge">0 / 5 صلوات</span>
+        </div>
+        <p class="meta" style="font-size:0.78rem;margin-bottom:10px;">اضغط على حالة كل صلاة لمتابعة جودة أدائها (جماعة ← في وقتها ← قضاء ← لم أصلِّها).</p>
+        <div id="mizanPrayersList" class="mizan-prayers-list"></div>
+      </div>
+
+      <!-- 3. Categorized Daily Worship & Heart Deeds -->
+      <div class="card">
+        <h3 class="section-title" style="margin:0 0 8px;font-size:1.02rem;">🌟 النوافل والرواتب — ما يُجبر به الفرض</h3>
+        <div id="mizanCatNawafil" class="mizan-check-grid"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <h3 class="section-title" style="margin:0;font-size:1.02rem;">📖 صحبة القرآن والذكر — زاد الروح</h3>
+          <div style="display:flex;gap:5px;">
+            <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;font-size:0.74rem;" onclick="switchTab('quran')">📖 المصحف</button>
+            <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;font-size:0.74rem;" onclick="switchTab('azkar')">📿 الأذكار</button>
+          </div>
+        </div>
+        <div id="mizanCatQuranZikr" class="mizan-check-grid"></div>
+      </div>
+
+      <div class="card">
+        <h3 class="section-title" style="margin:0 0 8px;font-size:1.02rem;">💛 أعمال القلوب والبر — الخبيئة الصالحة</h3>
+        <div id="mizanCatHearts" class="mizan-check-grid"></div>
+      </div>
+
+      <!-- 4. Custom Personal Habits & Orad -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <h3 class="section-title" style="margin:0;font-size:1.02rem;">🌱 أورادي وعاداتي الخاصة</h3>
+          <span class="meta" style="font-size:0.76rem;">أضف أي عبادة أو عادة تريد المواظبة عليها</span>
+        </div>
+        <div class="search-row" style="margin-bottom:10px;">
+          <input id="mizanNewHabitInp" class="tool-input" placeholder="مثال: 100 استغفار، قراءة صفحتين سيرة، ترك الغيبة..." onkeydown="if(event.key==='Enter') addMizanCustomHabit()" />
+          <button type="button" class="btn btn-gold btn-sm" onclick="addMizanCustomHabit()">➕ إضافة</button>
+        </div>
+        <div id="mizanCustomHabitsList" class="mizan-check-grid"></div>
+      </div>
+
+      <!-- 5. Quick Istighfar & Renewal of Repentance Station -->
+      <div class="card" style="border-right:4px solid #0E7490;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div>
+            <h3 class="section-title" style="margin:0;font-size:1.02rem;">💧 وقفة استغفار وتجديد التوبة</h3>
+            <p class="meta" style="font-size:0.78rem;margin-top:2px;">«وَاللَّهِ إِنِّي لَأَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ فِي الْيَوْمِ أَكْثَرَ مِنْ سَبْعِينَ مَرَّةً»</p>
+          </div>
+          <span class="badge" id="mizanIstighfarBadge" style="background:rgba(14,116,144,0.16);color:#0E7490;">استغفارك اليوم: 0</span>
+        </div>
+        <div class="fed-box" style="margin-bottom:10px;font-size:0.86rem;line-height:1.85;">
+          <strong style="color:var(--gold);display:block;margin-bottom:3px;">✨ سيد الاستغفار:</strong>
+          «اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ لَكَ بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ».
+        </div>
+        <div class="card-actions" style="justify-content:center;gap:8px;">
+          <button type="button" class="btn btn-gold" style="min-width:190px;" onclick="tapMizanIstighfar(1)">💧 أستغفر الله العظيم (+1)</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="tapMizanIstighfar(10)">+10</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetMizanIstighfarToday()">🔄 تصفير اليوم</button>
+        </div>
+      </div>
+
+      <!-- 6. Missed Prayers (Qada) Bank Tracker -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+          <h3 class="section-title" style="margin:0;font-size:1.02rem;">⏳ رصيد قضاء الصلوات الفائتة</h3>
+          <span class="badge" id="mizanQadaTotalBadge">المتبقي: 0 صلاة</span>
+        </div>
+        <p class="meta" style="font-size:0.78rem;margin-bottom:10px;">سجّل أي صلاة فاتتك سابقاً لتقضيها بهدوء وتنظيم — كلما قضيت صلاة اضغط «✅ قضيتُها».</p>
+        <div id="mizanQadaGrid" class="mizan-qada-grid"></div>
+      </div>
+
+      <!-- 7. Bedtime Reflection, Gratitude & Tomorrow's Intention + Nightly Reminder -->
+      <div class="card" style="border-right:4px solid #7C3AED;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <h3 class="section-title" style="margin:0;font-size:1.02rem;">🌙 خلوة ما قبل النوم ودفتر الامتنان</h3>
+          <span class="badge" style="background:rgba(124,58,237,0.14);color:#7C3AED;">سريّ على جهازك فقط</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div>
+            <label class="meta" style="font-size:0.8rem;font-weight:700;">🌟 نعمة أحمد الله عليها اليوم:</label>
+            <input id="mizanGratitudeInp" class="tool-input" placeholder="الحمد لله على..." />
+          </div>
+          <div>
+            <label class="meta" style="font-size:0.8rem;font-weight:700;">💭 تقصير أستغفر الله منه وأعاهد نفسي على تحسينه:</label>
+            <input id="mizanRepentInp" class="tool-input" placeholder="أستغفر الله من..." />
+          </div>
+          <div>
+            <label class="meta" style="font-size:0.8rem;font-weight:700;">🎯 نية وهدف إيماني للغد (يظهر لك صباحاً لتتذكّره):</label>
+            <input id="mizanTomorrowInp" class="tool-input" placeholder="غداً بإذن الله سأحافظ على..." />
+          </div>
+        </div>
+        <div class="card-actions" style="margin-top:10px;justify-content:space-between;align-items:center;">
+          <button type="button" class="btn btn-gold btn-sm" onclick="saveMizanReflection()">💾 حفظ وقفة اليوم</button>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <label class="meta" style="font-size:0.76rem;font-weight:700;">🔔 تذكير المحاسبة:</label>
+            <input type="time" id="mizanReminderTimeInp" class="tool-input" style="width:112px;padding:4px 6px;font-size:0.8rem;" value="22:00" />
+            <button type="button" class="btn btn-outline btn-sm" onclick="scheduleMizanNightReminder()">تفعيل</button>
+          </div>
+        </div>
+        <details class="acc-box" style="margin-top:10px;">
+          <summary>📜 أرشيف وقفاتك السابقة وخواطر الامتنان</summary>
+          <div class="acc-body" id="mizanReflectionArchive"></div>
+        </details>
+      </div>
+
+      <!-- 8. Weekly Spiritual Analytics Summary -->
+      <div class="card">
+        <h3 class="section-title" style="margin:0 0 8px;font-size:1.02rem;">📊 حصاد أسبوعك الإيماني (آخر 7 أيام)</h3>
+        <div id="mizanWeeklyStatsGrid" class="mizan-stats-grid"></div>
       </div>
     </section>
 
@@ -3138,16 +3463,17 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
 
   <!-- Mobile Bottom Nav -->
   <nav class="mobile-nav">
-    <button class="active" data-tab="home" onclick="switchTab('home')"><span class="ico">🏠</span>يومك</button>
-    <button data-tab="sites" onclick="switchTab('sites')"><span class="ico">⚖️</span>الفقه</button>
-    <button data-tab="books" onclick="switchTab('books')"><span class="ico">📚</span>الكتب</button>
-    <button data-tab="ai" onclick="switchTab('ai')"><span class="ico">🔎</span>الباحث</button>
-    <button data-tab="quran" onclick="switchTab('quran')"><span class="ico">📖</span>القرآن</button>
-    <button data-tab="hadith" onclick="switchTab('hadith')"><span class="ico">📜</span>الحديث</button>
-    <button data-tab="stories" onclick="switchTab('stories')"><span class="ico">🛡️</span>السير</button>
+    <button class="active" data-tab="home" onclick="switchTab('home')"><span class="ico">🏠</span>الرئيسية</button>
+    <button data-tab="mizan" onclick="switchTab('mizan')"><span class="ico">⚖️</span>ميزانك</button>
+    <button data-tab="quran" onclick="switchTab('quran')"><span class="ico">📖</span>المصحف</button>
     <button data-tab="azkar" onclick="switchTab('azkar')"><span class="ico">📿</span>الأذكار</button>
-    <button data-tab="more" onclick="switchTab('more')"><span class="ico">🧰</span>أدوات</button>
-    <button data-tab="saved" onclick="switchTab('saved')"><span class="ico">🔖</span>المحفوظ</button>
+    <button data-tab="sites" onclick="switchTab('sites')"><span class="ico">🏛️</span>الفقه</button>
+    <button data-tab="hadith" onclick="switchTab('hadith')"><span class="ico">📜</span>الحديث</button>
+    <button data-tab="books" onclick="switchTab('books')"><span class="ico">📚</span>المكتبة</button>
+    <button data-tab="ai" onclick="switchTab('ai')"><span class="ico">🔎</span>الباحث</button>
+    <button data-tab="stories" onclick="switchTab('stories')"><span class="ico">🛡️</span>السيرة</button>
+    <button data-tab="more" onclick="switchTab('more')"><span class="ico">🧰</span>الأدوات</button>
+    <button data-tab="saved" onclick="switchTab('saved')"><span class="ico">🔖</span>محفوظاتي</button>
   </nav>
 
   <!-- Generic Reader / Inspector Modal -->
@@ -3186,11 +3512,11 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
     </aside>
   </div>
 
-  <!-- MEGA Mushaf Styles, Frames & Quranic Calligraphy Fonts Studio Modal (v9.2.6) -->
+  <!-- MEGA Mushaf Styles, Frames & Quranic Calligraphy Fonts Studio Modal (v9.2.7) -->
   <div id="mushafStyleModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('mushafStyleModal')">
     <div class="modal" style="max-width:670px;">
       <div class="modal-header">
-        <h3>📖 استوديو أشكال المصحف الشامل (v9.2.6)</h3>
+        <h3>📖 استوديو أشكال المصحف الشامل (v9.2.7)</h3>
         <button class="icon-btn" onclick="closeModal('mushafStyleModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -3430,7 +3756,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="layoutStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('layoutStudioModal')">
     <div class="modal" style="max-width:590px;">
       <div class="modal-header">
-        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.6)</h3>
+        <h3>⊞ طرق وأنظمة عرض القوائم (v9.2.7)</h3>
         <button class="icon-btn" onclick="closeModal('layoutStudioModal')">✕</button>
       </div>
       <div class="modal-body">
@@ -3545,7 +3871,7 @@ let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!docume
   <div id="themeStudioModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('themeStudioModal')">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h3>🎨 استوديو المظهر والخلفيات (v9.2.6)</h3>
+        <h3>🎨 استوديو المظهر والخلفيات (v9.2.7)</h3>
         <button class="icon-btn" onclick="closeModal('themeStudioModal')">✕</button>
       </div>
       <div class="modal-body">

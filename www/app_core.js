@@ -53,6 +53,7 @@ function switchTab(tab) {
   if (tab === 'quran') { if (!document.getElementById('surahList').innerHTML) renderSurahList(); if (!window.__keepQuranSubOnSwitch && typeof window.closeQuranSubScreen === 'function') window.closeQuranSubScreen(); window.__keepQuranSubOnSwitch = false; }
   if (tab === 'hadith' && !allHadiths.length) loadHadithBook();
   if (tab === 'saved') renderSaved();
+  if (tab === 'mizan' && typeof window.renderMizanPage === 'function') window.renderMizanPage();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -3971,66 +3972,558 @@ switchAzkarSub('sabah');
   // Initial boot fetch for today's exact prayer times & Hijri date
   window.refreshTodayDateAndPrayers(true);
 
-// ---- 3. DAILY IBADAH TRACKER + STREAK ----
-  const IBADAH_ITEMS = [
-    { id: 'fajr', label: '🌅 صلاة الفجر' },
-    { id: 'dhuhr', label: '☀️ صلاة الظهر' },
-    { id: 'asr', label: '🌤️ صلاة العصر' },
-    { id: 'maghrib', label: '🌇 صلاة المغرب' },
-    { id: 'isha', label: '🌙 صلاة العشاء' },
-    { id: 'sunnah', label: '🕌 السنن الرواتب' },
-    { id: 'witr', label: '✨ الضحى / الوتر' },
-    { id: 'quran', label: '📖 ورد القرآن' },
-    { id: 'sabah', label: '☀️ أذكار الصباح' },
-    { id: 'masaa', label: '🌙 أذكار المساء' }
+// ---- 3. DEDICATED "ميزان يومك" (MIZAN YOUMAK — SELF-ACCOUNTABILITY & SPIRITUAL GROWTH ENGINE v9.2.7) ----
+  const MIZAN_PRAYERS = [
+    { id: 'fajr', label: 'صلاة الفجر', short: 'الفجر', ico: '🌅' },
+    { id: 'dhuhr', label: 'صلاة الظهر', short: 'الظهر', ico: '☀️' },
+    { id: 'asr', label: 'صلاة العصر', short: 'العصر', ico: '🌤️' },
+    { id: 'maghrib', label: 'صلاة المغرب', short: 'المغرب', ico: '🌇' },
+    { id: 'isha', label: 'صلاة العشاء', short: 'العشاء', ico: '🌙' }
   ];
-  function getTodayKey() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-  function getIbadahStore() {
-    try { return JSON.parse(localStorage.getItem('manarah_ibadah_log') || '{}'); } catch (e) { return {}; }
-  }
-  function computeStreak(store) {
-    let streak = 0;
-    const d = new Date();
-    for (let i = 0; i < 365; i++) {
-      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const arr = store[k] || [];
-      if (arr.length >= 5) { streak++; }
-      else if (i > 0) { break; }
-      d.setDate(d.getDate() - 1);
-    }
-    return streak;
-  }
-  function renderIbadahTracker() {
-    const store = getIbadahStore();
-    const today = getTodayKey();
-    const done = new Set(store[today] || []);
-    const pct = Math.round((done.size / IBADAH_ITEMS.length) * 100);
-    if ($('ibadahPctBadge')) $('ibadahPctBadge').textContent = `${pct}% (${done.size}/${IBADAH_ITEMS.length})`;
-    if ($('ibadahProgressFill')) $('ibadahProgressFill').style.width = pct + '%';
-    if ($('ibadahStreakBadge')) $('ibadahStreakBadge').textContent = `🔥 سلسلة: ${computeStreak(store)} يوم`;
 
-    const grid = $('ibadahGrid');
-    if (!grid) return;
-    grid.innerHTML = IBADAH_ITEMS.map(item => {
-      const isDone = done.has(item.id);
-      return `<div class="ibadah-item ${isDone ? 'checked' : ''}" onclick="toggleIbadah('${item.id}')">${isDone ? '✅' : '⬜'} ${item.label}</div>`;
-    }).join('');
+  const MIZAN_CATEGORIES = {
+    nawafil: [
+      { id: 'sunnah', label: '🕌 السنن الرواتب (12 ركعة)' },
+      { id: 'duha', label: '☀️ صلاة الضحى' },
+      { id: 'witr', label: '✨ الوتر وقيام الليل' },
+      { id: 'fasting', label: '🌙 صيام التطوع' }
+    ],
+    quranZikr: [
+      { id: 'quran', label: '📖 ورد القرآن الكريم' },
+      { id: 'sabah', label: '🌅 أذكار الصباح' },
+      { id: 'masaa', label: '🌆 أذكار المساء' },
+      { id: 'sleep_azkar', label: '🛌 أذكار النوم والملك' },
+      { id: 'salawat', label: '🕌 الصلاة على النبي ﷺ' },
+      { id: 'istighfar100', label: '💧 استغفار اليوم (100×)' }
+    ],
+    hearts: [
+      { id: 'sadaqah', label: '🤝 صدقة اليوم (ولو يسيرة)' },
+      { id: 'parents', label: '❤️ برّ الوالدين أو الدعاء لهما' },
+      { id: 'silah', label: '📞 صلة رحم أو إدخال سرور' },
+      { id: 'tongue', label: '🤐 حفظ اللسان والسمع والبصر' },
+      { id: 'khabeeah', label: '🌿 عمل خبيئة بينك وبين الله' }
+    ]
+  };
+
+  const MIZAN_CHALLENGES = [
+    'صلِّ ركعتين خفيفتين في جوف الليل أو قبل النوم وادعُ الله بما في قلبك.',
+    'تصدّق اليوم بصدقة خفية لا يعلم بها أحد، ولو بمبلغ يسير أو إطعام طائر.',
+    'استغفر الله 100 مرة بقلب حاضر واستشعر مغفرته ورحمته.',
+    'اتصل بأحد والديك أو رحمك وأدخل السرور على قلبه بكلمة طيبة.',
+    'اقرأ سورة الملك بتدبّر قبل النوم واجعلها ورداً ثابتاً كل ليلة.',
+    'صلِّ على النبي ﷺ 100 مرة اليوم بنية تفريج الهمّ ونيل الشفاعة.',
+    'احفظ لسانك اليوم كاملاً عن أي غيبة أو سخرية أو كلمة تجرح أحداً.',
+    'بكّر لصلاة واحدة على الأقل اليوم واجلس بعدها تذكر الله 5 دقائق.',
+    'اعفُ بقلبك عن شخص أساء إليك ابتغاء وجه الله ومغفرته.',
+    'احفظ 3 آيات جديدة من كتاب الله وكررها في صلاتك اليوم.',
+    'حافظ على الوضوء طوال اليوم، وكلما أحدثت توضأ وصلِّ ركعتين.',
+    'ادعُ لثلاثة من أهلك أو أصدقائك بظهر الغيب — ولك بمثلٍ بإذن الله.',
+    'اقرأ أذكار الصباح والمساء بتأنٍّ وتدبّر لمعانيها دون عجلة.',
+    'تعلّم اليوم حديثاً نبوياً واحداً وطبّقه عملياً في يومك.',
+    'أغلق هاتفك 20 دقيقة واجلس في خلوة مع القرآن والذكر فقط.',
+    'امشِ إلى المسجد على طهارة واستشعر أن كل خطوة ترفع درجة وتحطّ خطيئة.',
+    'ردّد «سبحان الله وبحمده» 100 مرة — تُحطّ بها الخطايا وإن كانت مثل زبد البحر.',
+    'قلّل من فضول الكلام والنظر اليوم واستبدله بالتسبيح والتحميد.',
+    'أعن شخصاً في حاجة أو يسّر على متعثّر بابتسامة أو خدمة صادقة.',
+    'صلِّ صلاة الضحى اليوم فهي صدقة عن كل مفصل من مفاصل جسدك.'
+  ];
+
+  let mizanSelectedDateKey = getLocalDateKeyNow();
+  let mizanChallengeOffset = 0;
+
+  function getMizanStore() {
+    let st = {};
+    try { st = JSON.parse(localStorage.getItem('manarah_mizan_v1') || '{}'); } catch (e) { st = {}; }
+    if (!st.days) st.days = {};
+    if (!Array.isArray(st.customHabits)) st.customHabits = [];
+    if (!st.qada) st.qada = { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 };
+
+    // One-time seamless migration from legacy manarah_ibadah_log so users keep their past progress & streaks!
+    if (!st._migratedLegacy) {
+      try {
+        const legacy = JSON.parse(localStorage.getItem('manarah_ibadah_log') || '{}');
+        Object.keys(legacy).forEach(dk => {
+          const arr = Array.isArray(legacy[dk]) ? legacy[dk] : [];
+          if (!arr.length) return;
+          const dayObj = st.days[dk] || { prayers: {}, checks: {}, custom: {}, istighfar: 0, challengeDone: false, reflection: {} };
+          arr.forEach(id => {
+            if (['fajr','dhuhr','asr','maghrib','isha'].includes(id)) {
+              if (!dayObj.prayers[id]) dayObj.prayers[id] = 'ontime';
+            } else {
+              dayObj.checks[id] = true;
+            }
+          });
+          st.days[dk] = dayObj;
+        });
+      } catch (e) {}
+      st._migratedLegacy = true;
+      saveMizanStore(st);
+    }
+    return st;
   }
-  window.toggleIbadah = function(id) {
-    const store = getIbadahStore();
-    const today = getTodayKey();
-    const set = new Set(store[today] || []);
-    if (set.has(id)) set.delete(id); else set.add(id);
-    store[today] = Array.from(set);
-    localStorage.setItem('manarah_ibadah_log', JSON.stringify(store));
+
+  function saveMizanStore(st) {
+    try { localStorage.setItem('manarah_mizan_v1', JSON.stringify(st)); } catch (e) {}
+  }
+
+  function getMizanDay(st, dateKey) {
+    if (!st.days[dateKey]) {
+      st.days[dateKey] = { prayers: {}, checks: {}, custom: {}, istighfar: 0, challengeDone: false, reflection: {} };
+    }
+    const d = st.days[dateKey];
+    if (!d.prayers) d.prayers = {};
+    if (!d.checks) d.checks = {};
+    if (!d.custom) d.custom = {};
+    if (!d.reflection) d.reflection = {};
+    return d;
+  }
+
+  function shiftDateKey(baseKey, deltaDays) {
+    const [y, m, d] = baseKey.split('-').map(Number);
+    const dt = new Date(y, (m || 1) - 1, (d || 1) + deltaDays);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  }
+
+  function computeMizanDayScore(st, dateKey) {
+    const d = st.days && st.days[dateKey];
+    if (!d) return { pct: 0, fardDone: 0, jamaahCount: 0, checksCount: 0 };
+    // Weighted score: 5 Fard prayers = 50 pts (jamaah=10, ontime=8, qada=4), Worship & Heart deeds + custom + challenge = 50 pts
+    let fardPts = 0, fardDone = 0, jamaahCount = 0;
+    MIZAN_PRAYERS.forEach(p => {
+      const v = d.prayers && d.prayers[p.id];
+      if (v === 'jamaah') { fardPts += 10; fardDone++; jamaahCount++; }
+      else if (v === 'ontime') { fardPts += 8; fardDone++; }
+      else if (v === 'qada') { fardPts += 4; fardDone++; }
+    });
+    const allCheckIds = [
+      ...MIZAN_CATEGORIES.nawafil.map(x => x.id),
+      ...MIZAN_CATEGORIES.quranZikr.map(x => x.id),
+      ...MIZAN_CATEGORIES.hearts.map(x => x.id)
+    ];
+    let doneChecks = 0;
+    allCheckIds.forEach(id => { if (d.checks && d.checks[id]) doneChecks++; });
+    (st.customHabits || []).forEach(h => { if (d.custom && d.custom[h.id]) doneChecks++; });
+    const bonusPts = Math.min(50, Math.round((doneChecks / Math.max(8, Math.min(12, allCheckIds.length))) * 44) + (d.challengeDone ? 6 : 0));
+    const pct = Math.min(100, fardPts + bonusPts);
+    return { pct, fardDone, jamaahCount, checksCount: doneChecks };
+  }
+
+  function computeMizanStreaks(st) {
+    const today = getLocalDateKeyNow();
+    let current = 0;
+    for (let i = 0; i < 365; i++) {
+      const dk = shiftDateKey(today, -i);
+      const sc = computeMizanDayScore(st, dk);
+      if (sc.pct >= 40) current++;
+      else if (i > 0) break;
+    }
+    // Best streak across stored dates
+    const keys = Object.keys(st.days || {}).sort();
+    let best = current, run = 0, prev = '';
+    keys.forEach(k => {
+      const sc = computeMizanDayScore(st, k);
+      if (sc.pct >= 40) {
+        run = (prev && shiftDateKey(prev, 1) === k) ? run + 1 : 1;
+        if (run > best) best = run;
+        prev = k;
+      } else {
+        run = 0; prev = '';
+      }
+    });
+    return { current, best };
+  }
+
+  function getSpiritualRankTitle(pct) {
+    if (pct >= 90) return '🏆 مُحسن مُثابر';
+    if (pct >= 75) return '🌟 مُقبِل على الله';
+    if (pct >= 55) return '🌿 صاحب همّة';
+    if (pct >= 30) return '✨ سائر على الطريق';
+    return '🌱 بداية طيبة';
+  }
+
+  function getChallengeTextForDate(dateKey) {
+    const [y, m, d] = dateKey.split('-').map(Number);
+    const idx = (Math.floor(Date.UTC(y, m - 1, d) / 864e5) + mizanChallengeOffset) % MIZAN_CHALLENGES.length;
+    return MIZAN_CHALLENGES[(idx + MIZAN_CHALLENGES.length) % MIZAN_CHALLENGES.length];
+  }
+
+  // Sync today's Mizan summary card on Home Screen
+  function renderIbadahTracker() {
+    const st = getMizanStore();
+    const today = getLocalDateKeyNow();
+    const sc = computeMizanDayScore(st, today);
+    const streaks = computeMizanStreaks(st);
+
+    if ($('ibadahPctBadge')) $('ibadahPctBadge').textContent = `${sc.pct}%`;
+    if ($('ibadahProgressFill')) $('ibadahProgressFill').style.width = sc.pct + '%';
+    if ($('ibadahStreakBadge')) $('ibadahStreakBadge').textContent = `🔥 ثبات: ${streaks.current} يوم`;
+    if ($('mizanHomeSubtitle')) {
+      $('mizanHomeSubtitle').textContent = sc.pct > 0
+        ? `${getSpiritualRankTitle(sc.pct)} • أتممت ${sc.fardDone}/5 فرائض و ${sc.checksCount} من النوافل والأذكار اليوم.`
+        : 'سجّل صلواتك، نوافل يومك، تحدي اليوم، ووقفة ما قبل النوم.';
+    }
+
+    const mini = $('mizanHomeMiniPrayers');
+    if (mini) {
+      const dayObj = st.days[today] || { prayers: {} };
+      mini.innerHTML = MIZAN_PRAYERS.map(p => {
+        const v = (dayObj.prayers && dayObj.prayers[p.id]) || '';
+        const cls = v ? ('st-' + v) : '';
+        const mark = v === 'jamaah' ? '🕌' : (v === 'ontime' ? '✅' : (v === 'qada' ? '⏳' : '⬜'));
+        return `<div class="mizan-mini-dot ${cls}">${mark} ${p.short}</div>`;
+      }).join('');
+    }
+
+    // Show yesterday's intention for today on the Home Card if present!
+    const yestKey = shiftDateKey(today, -1);
+    const yestIntention = st.days[yestKey] && st.days[yestKey].reflection && st.days[yestKey].reflection.tomorrow;
+    const noteEl = $('mizanHomeIntentionNote');
+    if (noteEl) {
+      if (yestIntention) {
+        noteEl.style.display = 'block';
+        noteEl.textContent = '🎯 نيتك لليوم (كتبتها أمس): ' + yestIntention;
+      } else {
+        noteEl.style.display = 'none';
+      }
+    }
+  }
+  window.renderIbadah = renderIbadahTracker;
+
+  window.renderMizanPage = function() {
+    const st = getMizanStore();
+    const today = getLocalDateKeyNow();
+    if (!mizanSelectedDateKey) mizanSelectedDateKey = today;
+    const dk = mizanSelectedDateKey;
+    const dayObj = getMizanDay(st, dk);
+    const sc = computeMizanDayScore(st, dk);
+    const yestSc = computeMizanDayScore(st, shiftDateKey(dk, -1));
+    const streaks = computeMizanStreaks(st);
+
+    // Date heading
+    const [yy, mm, dd] = dk.split('-').map(Number);
+    const dtObj = new Date(yy, mm - 1, dd);
+    const arDate = dtObj.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+    if ($('mizanViewingDateLbl')) $('mizanViewingDateLbl').textContent = (dk === today ? 'اليوم • ' : 'مراجعة يوم • ') + arDate;
+    if ($('mizanBackToTodayBtn')) $('mizanBackToTodayBtn').style.display = (dk === today) ? 'none' : 'inline-block';
+
+    // Hero stats
+    if ($('mizanHeroPct')) $('mizanHeroPct').textContent = sc.pct + '%';
+    if ($('mizanHeroRank')) $('mizanHeroRank').textContent = getSpiritualRankTitle(sc.pct);
+    if ($('mizanHeroBar')) $('mizanHeroBar').style.width = sc.pct + '%';
+    if ($('mizanStreakPill')) $('mizanStreakPill').textContent = `🔥 ثبات: ${streaks.current} يوم`;
+    if ($('mizanBestStreakPill')) $('mizanBestStreakPill').textContent = `🏆 أفضل سلسلة: ${streaks.best}`;
+    if ($('mizanDeltaPill')) {
+      const diff = sc.pct - yestSc.pct;
+      $('mizanDeltaPill').textContent = diff > 0 ? `📈 +${diff}% عن اليوم السابق` : (diff < 0 ? `📉 ${diff}% عن اليوم السابق` : '⚖️ مساوٍ لليوم السابق');
+    }
+
+    // 7-Day Heatmap
+    const hm = $('mizanWeekHeatmap');
+    if (hm) {
+      const cells = [];
+      for (let i = 6; i >= 0; i--) {
+        const k = shiftDateKey(today, -i);
+        const [cy, cm, cd] = k.split('-').map(Number);
+        const cdt = new Date(cy, cm - 1, cd);
+        const dShort = i === 0 ? 'اليوم' : cdt.toLocaleDateString('ar-EG', { weekday: 'short' });
+        const csc = computeMizanDayScore(st, k);
+        const lv = csc.pct >= 75 ? 'lv-high' : (csc.pct >= 45 ? 'lv-mid' : (csc.pct > 0 ? 'lv-low' : ''));
+        cells.push(`<button type="button" class="mizan-day-cell ${lv} ${k === dk ? 'selected' : ''}" onclick="selectMizanDateKey('${k}')"><span class="d-name">${dShort}</span><span class="d-pct">${csc.pct}%</span></button>`);
+      }
+      hm.innerHTML = cells.join('');
+    }
+
+    // Carried Intention from previous night
+    const prevKey = shiftDateKey(dk, -1);
+    const carried = st.days[prevKey] && st.days[prevKey].reflection && st.days[prevKey].reflection.tomorrow;
+    const cBox = $('mizanCarriedIntentionBox');
+    if (cBox) {
+      if (carried) {
+        cBox.style.display = 'block';
+        cBox.innerHTML = `<strong style="color:#059669;font-size:0.86rem;">🎯 نيتك لهذا اليوم (من خلوتك الليلة الماضية):</strong><div style="font-weight:700;margin-top:3px;">«${carried}»</div>`;
+      } else {
+        cBox.style.display = 'none';
+      }
+    }
+
+    // Daily Challenge
+    if ($('mizanChallengeText')) $('mizanChallengeText').textContent = getChallengeTextForDate(dk);
+    const chBtn = $('mizanChallengeBtn');
+    if (chBtn) {
+      chBtn.textContent = dayObj.challengeDone ? '🏆 تم إنجاز التحدي ✓' : '✅ أتممت تحدي اليوم';
+      chBtn.className = dayObj.challengeDone ? 'btn btn-sm' : 'btn btn-sm btn-gold';
+    }
+
+    // 5 Fard Prayers with 4 Quality Levels
+    if ($('mizanFardSummaryBadge')) $('mizanFardSummaryBadge').textContent = `${sc.fardDone} / 5 صلوات (${sc.jamaahCount} جماعة)`;
+    const pList = $('mizanPrayersList');
+    if (pList) {
+      pList.innerHTML = MIZAN_PRAYERS.map(p => {
+        const cur = dayObj.prayers[p.id] || '';
+        const rowCls = cur ? ('st-' + cur) : '';
+        return `<div class="mizan-prayer-row ${rowCls}">
+          <div class="mizan-prayer-title"><span>${p.ico}</span><span>${p.label}</span></div>
+          <div class="mizan-prayer-btns">
+            <button type="button" class="mp-lvl-btn ${cur === 'jamaah' ? 'active-jamaah' : ''}" onclick="setMizanPrayerLevel('${p.id}','jamaah')">🕌 جماعة</button>
+            <button type="button" class="mp-lvl-btn ${cur === 'ontime' ? 'active-ontime' : ''}" onclick="setMizanPrayerLevel('${p.id}','ontime')">✅ بوقتها</button>
+            <button type="button" class="mp-lvl-btn ${cur === 'qada' ? 'active-qada' : ''}" onclick="setMizanPrayerLevel('${p.id}','qada')">⏳ قضاء</button>
+            <button type="button" class="mp-lvl-btn ${cur === 'missed' ? 'active-missed' : ''}" onclick="setMizanPrayerLevel('${p.id}','missed')">✕ فاتت</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // Categorized Worship & Heart Deeds
+    const renderCat = (elId, items) => {
+      const el = $(elId);
+      if (!el) return;
+      el.innerHTML = items.map(it => {
+        const on = !!dayObj.checks[it.id];
+        return `<button type="button" class="mizan-check-tile ${on ? 'checked' : ''}" onclick="toggleMizanCheck('${it.id}')"><span>${it.label}</span><span>${on ? '✅' : '⬜'}</span></button>`;
+      }).join('');
+    };
+    renderCat('mizanCatNawafil', MIZAN_CATEGORIES.nawafil);
+    renderCat('mizanCatQuranZikr', MIZAN_CATEGORIES.quranZikr);
+    renderCat('mizanCatHearts', MIZAN_CATEGORIES.hearts);
+
+    // Custom Personal Habits
+    const cList = $('mizanCustomHabitsList');
+    if (cList) {
+      if (!st.customHabits.length) {
+        cList.innerHTML = '<div class="meta" style="font-size:0.8rem;grid-column:1/-1;">لم تُضف عادات خاصة بعد — أضف وردك أو عادتك الإيمانية بالأعلى لتظهر هنا يومياً.</div>';
+      } else {
+        cList.innerHTML = st.customHabits.map(h => {
+          const on = !!dayObj.custom[h.id];
+          return `<div class="mizan-check-tile ${on ? 'checked' : ''}" onclick="toggleMizanCustomHabit('${h.id}')">
+            <span>${on ? '✅' : '⬜'} ${h.label}</span>
+            <button type="button" style="background:none;border:none;color:#DC2626;cursor:pointer;font-size:0.82rem;padding:0 4px;" onclick="event.stopPropagation();deleteMizanCustomHabit('${h.id}')" title="حذف">✕</button>
+          </div>`;
+        }).join('');
+      }
+    }
+
+    // Istighfar Counter
+    if ($('mizanIstighfarBadge')) $('mizanIstighfarBadge').textContent = `استغفارك: ${dayObj.istighfar || 0}`;
+
+    // Qada Prayers Bank
+    const qTotal = Object.values(st.qada || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+    if ($('mizanQadaTotalBadge')) $('mizanQadaTotalBadge').textContent = `المتبقي: ${qTotal} صلاة`;
+    const qGrid = $('mizanQadaGrid');
+    if (qGrid) {
+      qGrid.innerHTML = MIZAN_PRAYERS.map(p => {
+        const cnt = Number((st.qada && st.qada[p.id]) || 0);
+        return `<div class="mizan-qada-box">
+          <div style="font-weight:800;font-size:0.84rem;">${p.ico} ${p.short}</div>
+          <div class="mizan-qada-cnt">${cnt}</div>
+          <div style="display:flex;gap:4px;justify-content:center;">
+            <button type="button" class="btn btn-sm btn-gold" style="padding:3px 7px;font-size:0.72rem;" onclick="adjustMizanQada('${p.id}',-1)">✅ قضيتُ</button>
+            <button type="button" class="btn btn-sm btn-outline" style="padding:3px 7px;font-size:0.72rem;" onclick="adjustMizanQada('${p.id}',1)">+1</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // Bedtime Reflection inputs
+    const ref = dayObj.reflection || {};
+    if ($('mizanGratitudeInp')) $('mizanGratitudeInp').value = ref.gratitude || '';
+    if ($('mizanRepentInp')) $('mizanRepentInp').value = ref.repent || '';
+    if ($('mizanTomorrowInp')) $('mizanTomorrowInp').value = ref.tomorrow || '';
+    if ($('mizanReminderTimeInp')) $('mizanReminderTimeInp').value = localStorage.getItem('manarah_mizan_rem_time') || '22:00';
+
+    // Reflection Archive
+    const arch = $('mizanReflectionArchive');
+    if (arch) {
+      const entries = Object.keys(st.days || {}).sort().reverse().filter(k => {
+        const r = st.days[k] && st.days[k].reflection;
+        return r && (r.gratitude || r.repent || r.tomorrow);
+      }).slice(0, 14);
+      arch.innerHTML = entries.length ? entries.map(k => {
+        const r = st.days[k].reflection;
+        return `<div class="fed-box" style="margin-bottom:7px;padding:8px 10px;font-size:0.82rem;">
+          <strong style="color:var(--gold);">📅 ${k}</strong>
+          ${r.gratitude ? `<div>🌟 <b>نعمة:</b> ${r.gratitude}</div>` : ''}
+          ${r.repent ? `<div>💭 <b>استغفار:</b> ${r.repent}</div>` : ''}
+          ${r.tomorrow ? `<div>🎯 <b>نية الغد:</b> ${r.tomorrow}</div>` : ''}
+        </div>`;
+      }).join('') : '<span class="meta" style="font-size:0.8rem;">لا توجد وقفات محفوظة بعد — اكتب أول وقفة امتنان ونية لغدٍ!</span>';
+    }
+
+    // Weekly Analytics Grid
+    const wGrid = $('mizanWeeklyStatsGrid');
+    if (wGrid) {
+      let wAvg = 0, wJamaah = 0, wFard = 0, wQuranDays = 0, wAzkarDays = 0, wIstighfar = 0;
+      for (let i = 0; i < 7; i++) {
+        const k = shiftDateKey(today, -i);
+        const s7 = computeMizanDayScore(st, k);
+        const d7 = st.days[k];
+        wAvg += s7.pct; wJamaah += s7.jamaahCount; wFard += s7.fardDone;
+        if (d7 && d7.checks && d7.checks.quran) wQuranDays++;
+        if (d7 && d7.checks && (d7.checks.sabah || d7.checks.masaa)) wAzkarDays++;
+        if (d7 && d7.istighfar) wIstighfar += Number(d7.istighfar) || 0;
+      }
+      wAvg = Math.round(wAvg / 7);
+      wGrid.innerHTML = [
+        ['متوسط الهمّة', wAvg + '%'],
+        ['صلوات الفرض', `${wFard} / 35`],
+        ['صلوات الجماعة', `${wJamaah} صلاة`],
+        ['أيام ورد القرآن', `${wQuranDays} / 7`],
+        ['أيام الأذكار', `${wAzkarDays} / 7`],
+        ['استغفار الأسبوع', wIstighfar.toLocaleString('ar-EG')]
+      ].map(([l, v]) => `<div class="mizan-stat-card"><div class="mizan-stat-val">${v}</div><div class="mizan-stat-lbl">${l}</div></div>`).join('');
+    }
+
     renderIbadahTracker();
   };
+
+  window.selectMizanDateKey = function(dk) {
+    mizanSelectedDateKey = dk;
+    renderMizanPage();
+  };
+
+  window.setMizanPrayerLevel = function(pId, lvl) {
+    const st = getMizanStore();
+    const d = getMizanDay(st, mizanSelectedDateKey);
+    const prev = d.prayers[pId] || '';
+    d.prayers[pId] = (prev === lvl) ? '' : lvl;
+    // If marked missed, gently offer to increment Qada counter? Better: auto-log only if user explicitly taps +1 in Qada
+    saveMizanStore(st);
+    if (navigator.vibrate) navigator.vibrate(18);
+    renderMizanPage();
+  };
+
+  window.toggleMizanCheck = function(id) {
+    const st = getMizanStore();
+    const d = getMizanDay(st, mizanSelectedDateKey);
+    d.checks[id] = !d.checks[id];
+    saveMizanStore(st);
+    if (navigator.vibrate) navigator.vibrate(15);
+    renderMizanPage();
+  };
+
+  window.toggleMizanChallengeDone = function() {
+    const st = getMizanStore();
+    const d = getMizanDay(st, mizanSelectedDateKey);
+    d.challengeDone = !d.challengeDone;
+    saveMizanStore(st);
+    if (d.challengeDone && navigator.vibrate) navigator.vibrate([30, 30, 50]);
+    renderMizanPage();
+  };
+
+  window.cycleMizanChallenge = function() {
+    mizanChallengeOffset = (mizanChallengeOffset + 1) % MIZAN_CHALLENGES.length;
+    renderMizanPage();
+  };
+
+  window.addMizanCustomHabit = function() {
+    const inp = $('mizanNewHabitInp');
+    const txt = (inp && inp.value || '').trim();
+    if (!txt) return;
+    const st = getMizanStore();
+    st.customHabits.push({ id: 'ch_' + Date.now(), label: txt });
+    saveMizanStore(st);
+    if (inp) inp.value = '';
+    renderMizanPage();
+  };
+
+  window.toggleMizanCustomHabit = function(id) {
+    const st = getMizanStore();
+    const d = getMizanDay(st, mizanSelectedDateKey);
+    d.custom[id] = !d.custom[id];
+    saveMizanStore(st);
+    renderMizanPage();
+  };
+
+  window.deleteMizanCustomHabit = function(id) {
+    const st = getMizanStore();
+    st.customHabits = (st.customHabits || []).filter(x => x.id !== id);
+    saveMizanStore(st);
+    renderMizanPage();
+  };
+
+  window.tapMizanIstighfar = function(inc) {
+    const st = getMizanStore();
+    const d = getMizanDay(st, mizanSelectedDateKey);
+    d.istighfar = (Number(d.istighfar) || 0) + (inc || 1);
+    if (d.istighfar >= 100) d.checks.istighfar100 = true;
+    saveMizanStore(st);
+    if (navigator.vibrate) navigator.vibrate(12);
+    renderMizanPage();
+  };
+
+  window.resetMizanIstighfarToday = function() {
+    const st = getMizanStore();
+    const d = getMizanDay(st, mizanSelectedDateKey);
+    d.istighfar = 0;
+    saveMizanStore(st);
+    renderMizanPage();
+  };
+
+  window.adjustMizanQada = function(pId, delta) {
+    const st = getMizanStore();
+    st.qada[pId] = Math.max(0, (Number(st.qada[pId]) || 0) + delta);
+    saveMizanStore(st);
+    if (navigator.vibrate) navigator.vibrate(18);
+    renderMizanPage();
+  };
+
+  window.saveMizanReflection = function() {
+    const st = getMizanStore();
+    const d = getMizanDay(st, mizanSelectedDateKey);
+    d.reflection = {
+      gratitude: ($('mizanGratitudeInp') && $('mizanGratitudeInp').value || '').trim(),
+      repent: ($('mizanRepentInp') && $('mizanRepentInp').value || '').trim(),
+      tomorrow: ($('mizanTomorrowInp') && $('mizanTomorrowInp').value || '').trim()
+    };
+    saveMizanStore(st);
+    renderMizanPage();
+    alert('🌙 تم حفظ وقفة المحاسبة ونية الغد بنجاح — بارك الله في يومك.');
+  };
+
+  window.scheduleMizanNightReminder = async function() {
+    const tVal = ($('mizanReminderTimeInp') && $('mizanReminderTimeInp').value) || '22:00';
+    localStorage.setItem('manarah_mizan_rem_time', tVal);
+    const [hh, mm] = tVal.split(':').map(Number);
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    if (!LN) {
+      alert(`✅ تم ضبط موعد تذكير «ميزان يومك» يومياً الساعة ${tVal}.`);
+      return;
+    }
+    try {
+      await LN.requestPermissions();
+      await LN.cancel({ notifications: [{ id: 9205 }] }).catch(() => {});
+      await LN.schedule({
+        notifications: [{
+          id: 9205,
+          title: '⚖️ وقفة ميزان يومك — منارة',
+          body: 'خصّص دقيقة قبل النوم لمراجعة صلواتك وأذكارك وتجديد نيتك لغدٍ 🌙',
+          channelId: 'manarah_alerts_v1',
+          schedule: { on: { hour: isNaN(hh) ? 22 : hh, minute: isNaN(mm) ? 0 : mm }, repeats: true, allowWhileIdle: true }
+        }]
+      });
+      alert(`✅ تم تفعيل تذكير محاسبة ما قبل النوم يومياً الساعة ${tVal}!`);
+    } catch (e) {
+      alert(`✅ تم حفظ وقت التذكير (${tVal}).`);
+    }
+  };
+
+  window.shareMizanMotivationCard = function() {
+    const st = getMizanStore();
+    const sc = computeMizanDayScore(st, mizanSelectedDateKey);
+    const streaks = computeMizanStreaks(st);
+    const txt = `«حَاسِبُوا أَنْفُسَكُمْ قَبْلَ أَنْ تُحَاسَبُوا»\n\nالحمد لله — همّتي اليوم في «ميزان يومك»: ${sc.pct}% (${getSpiritualRankTitle(sc.pct)})\n🔥 سلسلة الثبات: ${streaks.current} يوم`;
+    if (typeof openCardWithText === 'function') openCardWithText(txt, '⚖️ ميزان يومك — تطبيق منارة');
+    else copyText(txt);
+  };
+
+  // Backward-compatible toggleIbadah alias
+  window.toggleIbadah = function(id) {
+    if (['fajr','dhuhr','asr','maghrib','isha'].includes(id)) window.setMizanPrayerLevel(id, 'ontime');
+    else window.toggleMizanCheck(id);
+  };
+
   renderIbadahTracker();
 
-  // ---- 4. QURAN KHATMAH PLANNER & LAST READ & FONT/SEPIA ----
+// ---- 4. QURAN KHATMAH PLANNER & LAST READ & FONT/SEPIA ----
   let quranFontPx = parseInt(localStorage.getItem('manarah_quran_font') || '26', 10);
   window.changeQuranFont = function(delta) {
     quranFontPx = Math.min(40, Math.max(18, quranFontPx + delta));
@@ -5772,10 +6265,11 @@ loadUserWallpaperIdb().then(dataUrl => {
 
 /* =================== V9.1.3 MENU & LIST LAYOUT DISPLAY SYSTEM + QURAN HUB + DRAWER =================== */
 const MANARAH_MAIN_MENU_ITEMS = [
-  { id: 'quran', ico: '📖', title: 'القرآن الكريم', sub: 'المصحف المجوّد والختمة والقراء', badge: 'مُحدّث', action: () => switchTab('quran') },
-  { id: 'voice_tasmee', ico: '🎤', title: 'التسميع بالصوت', sub: 'اقرأ من حفظك ويكشف أخطاءك فوراً', badge: 'جديد', action: () => openVoiceTasmeeModal() },
-  { id: 'hifz', ico: '🧠', title: 'متابع الحفظ المرن', sub: 'جدول حفظ ومراجعة متباعدة وتسميع', badge: '', action: () => jumpToHifzTracker() },
-  { id: 'voice_rem', ico: '🗣️', title: 'الناطق والتذكير الصوتي', sub: 'صلِّ على محمد وأذكار ناطقة باختيارك', badge: 'جديد', action: () => jumpToTool('voiceReminderToolCard') },
+  { id: 'mizan', ico: '⚖️', title: 'ميزان يومك (حاسب نفسك)', sub: 'الصلوات، النوافل، تحدي اليوم، وخلوة النوم', badge: 'جديد', action: () => switchTab('mizan') },
+  { id: 'quran', ico: '📖', title: 'المصحف الشريف والختمة', sub: '25 طبعة عالمية وتجويد ملوّن و10 قراء', badge: 'مُحدّث', action: () => switchTab('quran') },
+  { id: 'voice_tasmee', ico: '🎤', title: 'المُسمِّع الصوتي الذكي', sub: 'اقرأ من حفظك ويكشف أخطاءك فوراً', badge: 'جديد', action: () => openVoiceTasmeeModal() },
+  { id: 'hifz', ico: '🧠', title: 'رحلة الحفظ المرن', sub: 'جدول حفظ ومراجعة متباعدة وتسميع', badge: '', action: () => jumpToHifzTracker() },
+  { id: 'voice_rem', ico: '🗣️', title: 'التذكير الصوتي الناطق', sub: 'صلِّ على محمد وأذكار ناطقة باختيارك', badge: 'جديد', action: () => jumpToTool('voiceReminderToolCard') },
   { id: 'books', ico: '📚', title: 'مكتبة الكتب PDF', sub: '266 كتاباً + 8 مكتبات بدقة 4K', badge: '4K', action: () => switchTab('books') },
   { id: 'ai', ico: '🔎', title: 'الباحث الشرعي', sub: 'بحث شامل في الفتاوى والآيات والكتب', badge: '', action: () => switchTab('ai') },
   { id: 'azkar', ico: '📿', title: 'الأذكار وحصن المسلم', sub: 'أذكار الصباح والمساء والأسماء الحسنى', badge: '', action: () => switchTab('azkar') },
@@ -5827,7 +6321,7 @@ function renderDynamicMenusAndDrawer() {
 
   const drawerList = document.getElementById('manarahDrawerList');
   if (drawerList) {
-    const homeRow = `<button type="button" class="drawer-item" onclick="closeManarahDrawer();switchTab('home')"><span style="font-size:1.3rem;">🏠</span><div><div>يومك (الرئيسية)</div><div class="meta" style="font-size:0.72rem;">المواقيت والورد اليومي</div></div></button>`;
+    const homeRow = `<button type="button" class="drawer-item" onclick="closeManarahDrawer();switchTab('home')"><span style="font-size:1.3rem;">🏠</span><div><div>الرئيسية</div><div class="meta" style="font-size:0.72rem;">المواقيت والورد اليومي</div></div></button>`;
     drawerList.innerHTML = homeRow + MANARAH_MAIN_MENU_ITEMS.map((item, i) => `
       <button type="button" class="drawer-item" onclick="closeManarahDrawer();runManarahMenuItem(${i})">
         <span style="font-size:1.3rem;">${item.ico}</span>
